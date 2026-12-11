@@ -43,7 +43,9 @@ Read this file, `STATUS.md`, the relevant stage of `docs/FOUL_PREDICTOR_PLAN.htm
 
 ## Subagents
 
-Use Sol implementers for scoped code and Sol default agents for independent review; use Luna scouts only for bounded read-only inventory. Do not use Astra outside the main chat. Give each agent exclusive file ownership, applicable checks, and return requirements. Agents are not alone in the codebase and must preserve others' edits. Wait for all agents and independently verify a key check before reporting their work complete.
+- **Codex:** use the custom agents in `~/.codex/agents/` (explorer, web_researcher, worker, reviewer, architect, ui_checker) as `~/.codex/AGENTS.md` describes, including its effort floors and concurrency limit. The Astra-backed reviewer and architect are allowed as subagents. Never use Luna.
+- **Claude Code:** use Workflow or Agent subagents; with ultracode, orchestrate each stage as a workflow with adversarial verification.
+- **Both:** give each agent exclusive file ownership, the checks to run and what to return. Agents are not alone in the codebase and must preserve others' edits. Wait for all agents and independently re-run a key check before reporting their work complete.
 
 ## Documentation
 
