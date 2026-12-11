@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Foul probability at possession start: which information available when a possession begins best predicts a recorded defensive foul.">
+  <title>Whistle research | Foul probability</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<aside class="contents"><a class="brand" href="#question">Whistle<br>research</a><p>Foul probability</p><nav aria-label="Page contents"><a href="#bar">The bar</a><a href="#models">Models</a><a href="#importance">Feature groups</a><a href="#calibration">Calibration</a><a href="#games">Game explorer</a><a href="#provenance">Provenance</a></nav><p class="other-pages"><a href="../v2/">Development notebook</a><a href="../index.html">Legacy game explorer</a></p></aside>
+<main id="main">
+<header id="question"><p class="edition">Recorded defensive-foul prediction · foul-predictor study</p><h1>What predicts<br>a called foul?</h1><p class="intro">Which information available at the start of a possession best predicts that the defense will be called for a foul?</p><div id="load-status" class="status" role="status">Loading the predictor data…</div><p class="boundary">The models predict recorded calls. They do not assess call correctness, referee intent or causality.</p></header>
+<div id="explorer" hidden>
+<section id="bar"><div class="section-head"><span>Pre-registered pass bar</span><h2>Is the model good enough?</h2></div><p>The bar was approved before any test-season outcome was read. It needs both conditions in each test season: McFadden skill of at least 0.02 over the training base rate, and a 95% whole-game bootstrap interval of the paired log-loss difference (model − frozen context-only reference) entirely below 0. The test seasons are 2024-25 and 2025-26, each regular season plus playoffs.</p><div id="bar-coverage" class="coverage" role="note" hidden></div><div id="bar-content"></div><dl id="study-meta" class="ledger"></dl></section>
+<section id="models"><div class="section-head"><span>Secondary metrics</span><h2>Scores on identical held-out possessions.</h2></div><p>McFadden skill is 1 − model log loss ÷ base-rate log loss. ROC AUC and PR AUC measure ranking; Brier skill compares squared error with the base rate. None of these is a pass/fail criterion.</p><div id="models-coverage" class="coverage" role="note" hidden></div><div class="table-wrap"><table><caption>Held-out possessions; higher is better for every column</caption><thead><tr><th scope="col">Model</th><th scope="col">Season</th><th scope="col">McFadden skill</th><th scope="col">ROC AUC</th><th scope="col">PR AUC</th><th scope="col">Brier skill</th></tr></thead><tbody id="model-rows"></tbody></table></div></section>
+<section id="importance"><div class="section-head"><span>Drop-group refits</span><h2>Which information carries the signal?</h2></div><p>Each feature group is removed and the model refit on the training seasons. The value is the held-out increase in mean log loss; intervals resample whole games. Values are descriptive, not causal.</p><div id="importance-content"></div></section>
+<section id="calibration"><div class="section-head"><span>Reliability</span><h2>Do the probabilities mean what they say?</h2></div><p>Possessions are sorted into equal-count bins by the main model’s probability. A calibrated model keeps each bin’s observed foul rate near its mean prediction, on the diagonal.</p><div id="calibration-content" class="calibration-grid"></div></section>
+<section id="games"><div class="section-head"><span>Game explorer</span><h2>Foul probability through one game.</h2></div>
+<div id="games-coverage" class="coverage" role="note" hidden></div>
+<div id="game-controls" class="controls"><label class="control" for="season-select">Season<select id="season-select"></select></label><label class="control wide" for="game-select">Game<select id="game-select"></select></label></div>
+<p id="game-status" class="game-status" role="status"></p>
+<div id="game-panel" hidden>
+<div class="game-head"><div><h3 id="game-title"></h3><p id="game-meta" class="meta"></p></div><span id="game-badge" class="badge" hidden></span></div>
+<div class="chart-card"><ul class="legend" aria-label="Chart key"><li><span class="key key-model" aria-hidden="true"></span>Main model</li><li><span class="key key-reference" aria-hidden="true"></span>Context reference</li><li><span class="key key-foul" aria-hidden="true"></span><span id="foul-count">Recorded foul</span></li></ul>
+<svg id="game-chart" viewBox="0 0 760 260" role="img" aria-labelledby="game-chart-title game-chart-desc" tabindex="0"></svg>
+<p id="chart-readout" class="readout" aria-live="polite"></p></div>
+<details><summary>Every possession in this game</summary><div class="table-wrap"><table><caption>Probabilities at possession start; outcome is the recorded call</caption><thead><tr><th scope="col">Possession</th><th scope="col">Period</th><th scope="col">Clock</th><th scope="col">Main model</th><th scope="col">Reference</th><th scope="col">Outcome</th></tr></thead><tbody id="possession-rows"></tbody></table></div></details>
+</div></section>
+<section id="provenance"><div class="section-head"><span>Trace the data</span><h2>Every number has a source.</h2></div><p>Byte hashes identify the exact exported inputs. The outcome-lock record shows which seasons the exporter checked before writing anything.</p><div id="provenance-content"></div><p class="method-links"><a href="../docs/EXPLORER_PREDICTOR.md">How this page is built</a><a href="../docs/FOUL_PREDICTOR_PLAN.html">Study plan</a><a href="../docs/FOUL_DATA.md">Data contract</a></p></section>
+<footer>Predictions of recorded calls from information available at possession start.</footer>
+</div></main>
+</body></html>

@@ -1,0 +1,437 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const {spawnSync} = require('node:child_process');
+const ui = require('../predictor/app.js');
+
+const ROOT = path.resolve(__dirname, '..');
+const PAGE = path.join(ROOT, 'predictor');
+const clone = value => JSON.parse(JSON.stringify(value));
+
+// Fixtures use development-season labels and synthetic-looking ids only; protected seasons (2022-23 to 2025-26)
+// never carry values here. Bar arithmetic uses fictitious far-future labels injected as the contract.
+const CONTRACT_FILE = JSON.parse(fs.readFileSync(path.join(ROOT, 'research', 'foul_predictors_2026_12_11', 'stage6', 'bar_contract.json'), 'utf8'));
+const FICTION = {...ui.CONTRACT, test_seasons: ['2098-99', '2099-00'], prospective_season: '2100-01'};
+function fixture() {
+  return {
+    schema_version: 'foul-predictor-explorer-v2', data_kind: 'study',
+    study: {spec_id: 'foul-predictor-v1', spec_sha256: 'a'.repeat(64), freeze_tag: 'foul-spec-v1-freeze', status: 'development-seasons'},
+    seasons: ['2020-21', '2021-22'],
+    models: [{name: '<img src=x onerror=alert(1)>', season: '2020-21', skill: 0.025, auc: 0.6, pr_auc: 0.3, brier_skill: null, rows: 10}],
+    importance: [
+      {group: 'endgame_pressure', season: '2020-21', delta: 0.004, lo95: 0.003, hi95: 0.005, lo995: 0.002, hi995: 0.006},
+      {group: 'referee_crew', season: '2020-21', delta: null, lo95: null, hi95: null, lo995: null, hi995: null}],
+    calibration: [{season: '2020-21', bin: 1, mean_pred: 0.1, observed: 0.12, n: 100}, {season: '2020-21', bin: 2, mean_pred: null, observed: null, n: 0}],
+    games: [{game_id: '9920000001', date: '2020-12-23', season: '2020-21', home: 'Home <b>side</b>', away: 'Away side', possessions: 4}],
+    lock: {method: 'foul_lock', seasons: ['2021-22', '2020-21']},
+    input_files: [{path: 'research/example/summary.json', sha256: 'b'.repeat(64), bytes: 10, role: 'summary'}]
+  };
+}
+function timeline() {
+  return {schema_version: 'foul-predictor-game-v1', game_id: '9920000001', season: '2020-21', possessions: [
+    {possession_number: 1, period: 1, clock: 720, p_model: 0.1, p_reference: 0.1, foul: 0},
+    {possession_number: 2, period: 1, clock: 700.4, p_model: 0.2, p_reference: null, foul: 1},
+    {possession_number: 4, period: 2, clock: null, p_model: null, p_reference: 0.15, foul: null},
+    {possession_number: 5, period: 2, clock: 650, p_model: 0.3, p_reference: 0.2, foul: 1}]};
+}
+
+test('missing values stay missing instead of becoming zero', () => {
+  for (const value of [null, undefined, NaN, Infinity, '0', '']) {
+    assert.equal(ui.number(value), 'Not available');
+    assert.equal(ui.percent(value), 'Not available');
+    assert.equal(ui.signed(value), 'Not available');
+    assert.equal(ui.clockText(value), 'Not available');
+  }
+  assert.equal(ui.number(0), '0');
+  assert.equal(ui.percent(0), '0.0%');
+  assert.equal(ui.signed(0.0123, 3), '+0.012');
+  assert.equal(ui.signed(-0.0123, 3), '−0.012');
+  assert.equal(ui.signed(-0.00001, 3), '0.000');
+  assert.equal(ui.interval(null, 1), 'Not available');
+  assert.equal(ui.clockText(0), '0:00');
+  assert.equal(ui.clockText(605.9), '10:05');
+  assert.equal(ui.periodLabel(4), 'Q4');
+  assert.equal(ui.periodLabel(6), 'OT2');
+  assert.equal(ui.periodLabel(null), 'Not available');
+  assert.equal(ui.outcomeText(1), 'Foul recorded');
+  assert.equal(ui.outcomeText(0), 'No foul recorded');
+  assert.equal(ui.outcomeText(null), 'Outcome not available');
+  assert.equal(ui.readout(timeline().possessions[2]), 'Possession 4 · Q2 Not available · Model Not available · Reference 15.0% · Outcome not available');
+});
+
+test('valid study payload is accepted unchanged', () => {
+  const data = fixture();
+  assert.equal(ui.validate(data), data);
+  const game = timeline();
+  assert.equal(ui.validateGame(game, data.games[0]), game);
+});
+
+test('unknown schemas, impossible probabilities and inconsistent records throw', () => {
+  const mutations = {
+    'old schema': d => { d.schema_version = 'foul-predictor-explorer-v1'; },
+    'unknown data kind': d => { d.data_kind = 'real'; },
+    'unknown status': d => { d.study.status = 'published'; },
+    'study without spec hash': d => { d.study.spec_sha256 = null; },
+    'malformed spec hash': d => { d.study.spec_sha256 = 'A'.repeat(64); },
+    'auc above 1': d => { d.models[0].auc = 1.2; },
+    'negative pr auc': d => { d.models[0].pr_auc = -0.1; },
+    'string metric': d => { d.models[0].skill = '0.03'; },
+    'skill above 1': d => { d.models[0].skill = 1.5; },
+    'calibration mean above 1': d => { d.calibration[0].mean_pred = 1.2; },
+    'calibration observed below 0': d => { d.calibration[0].observed = -0.1; },
+    'calibration without n': d => { delete d.calibration[0].n; },
+    'reversed interval': d => { d.importance[0].lo95 = 0.006; },
+    'half interval': d => { d.importance[0].hi95 = null; },
+    'nested intervals violated': d => { d.importance[0].lo995 = 0.0035; },
+    'season not declared': d => { d.models[0].season = '2019-20'; },
+    'bad game id': d => { d.games[0].game_id = '../../secret'; },
+    'duplicate game id': d => { d.games.push(clone(d.games[0])); },
+    'bad date': d => { d.games[0].date = 'yesterday'; },
+    'residual WMI on a game (dropped)': d => { d.games[0].residual_wmi = {}; },
+    'WMI anywhere (dropped)': d => { d.models[0].wmi = 1; },
+    'residual key (dropped)': d => { d.study.residual = 0; },
+    'unknown top-level key': d => { d.notes = 'x'; },
+    'unknown study key': d => { d.study.notes = 'x'; },
+    'unknown game key': d => { d.games[0].extra = 'x'; },
+    'bar on development seasons': d => { d.bar = {threshold_mcfadden: 0.02, seasons: [{season: '2020-21', mcfadden: 0.03, delta_logloss: -0.004, delta_logloss_ci95: [-0.005, -0.003]}, {season: '2021-22', mcfadden: 0.03, delta_logloss: -0.003, delta_logloss_ci95: [-0.004, -0.002]}]}; },
+    'bar with one season': d => { d.study.status = 'retrospective-held-out-evaluation'; d.bar = {threshold_mcfadden: 0.02, seasons: [{season: '2020-21', mcfadden: 0.03, delta_logloss: -0.004, delta_logloss_ci95: [-0.005, -0.003]}], decision: 'useful'}; },
+    'bar on undeclared seasons': d => { d.study.status = 'retrospective-held-out-evaluation'; d.bar = {threshold_mcfadden: 0.02, seasons: [{season: '2020-21'}, {season: '2021-22'}]}; },
+    'lock seasons differ': d => { d.lock.seasons = ['2020-21']; },
+    'unknown lock method': d => { d.lock.method = 'trust'; },
+    'synthetic lock on study data': d => { d.lock.method = 'synthetic'; },
+    'no inputs for study': d => { d.input_files = []; },
+    'coverage note without its season': d => { d.coverage_notes = {'2025-26': ui.CONTRACT.coverage_notes['2025-26']}; },
+    'synthetic with a real season': d => { d.data_kind = 'synthetic'; d.study.status = 'development-sample'; d.generator = {name: 'g', seed: 1}; d.lock.method = 'synthetic'; },
+    'synthetic without generator': d => { d.data_kind = 'synthetic'; d.study.status = 'development-sample'; d.seasons = ['Sample']; },
+  };
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const d = fixture(); mutate(d);
+    assert.throws(() => ui.validate(d), /Unsupported or invalid predictor data/, name);
+  }
+  for (const value of [null, [], 'data', {}]) assert.throws(() => ui.validate(value), /Unsupported or invalid/);
+});
+
+test('game timelines reject impossible probabilities, outcomes and ordering', () => {
+  const game = fixture().games[0];
+  const mutations = {
+    'p_model above 1': t => { t.possessions[0].p_model = 1.5; },
+    'negative reference': t => { t.possessions[0].p_reference = -0.01; },
+    'foul not 0/1': t => { t.possessions[0].foul = 2; },
+    'boolean foul': t => { t.possessions[0].foul = true; },
+    'possession order': t => { t.possessions[1].possession_number = 1; },
+    'period goes back': t => { t.possessions[3].period = 1; },
+    'clock beyond a period': t => { t.possessions[0].clock = 900; },
+    'wrong game': t => { t.game_id = '9920000002'; },
+    'wrong season': t => { t.season = '2021-22'; },
+    'unknown schema': t => { t.schema_version = 'other'; },
+    'empty': t => { t.possessions = []; },
+  };
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const t = timeline(); mutate(t);
+    assert.throws(() => ui.validateGame(t, game), /Unsupported or invalid/, name);
+  }
+});
+
+test('page contract mirrors bar_contract.json', () => {
+  for (const key of ['decisions', 'prospective_states', 'test_seasons', 'prospective_season', 'threshold_mcfadden', 'bar_row_fields', 'coverage_notes']) {
+    assert.deepEqual(ui.CONTRACT[key], CONTRACT_FILE[key], key);
+  }
+  assert.deepEqual(ui.CONTRACT.test_seasons, ['2024-25', '2025-26']);
+});
+
+test('bar decision follows the approved four-way rule over exactly the declared test seasons', () => {
+  const bar = (rows, labels = FICTION.test_seasons) => ({threshold_mcfadden: 0.02, seasons: rows.map(([mcfadden, hi], i) => ({season: labels[i], mcfadden, delta_logloss_ci95: [hi - 0.002, hi]}))});
+  const retro = 'retrospective-held-out-evaluation';
+  assert.equal(ui.barDecision(bar([[0.03, -0.001], [0.02, -0.001]]), retro, FICTION), 'useful');
+  assert.equal(ui.barDecision(bar([[0.03, -0.001], [0.019, -0.001]]), retro, FICTION), 'real_but_below_bar');
+  assert.equal(ui.barDecision(bar([[0.03, 0.001], [0.03, 0]]), retro, FICTION), 'unsupported');
+  assert.equal(ui.barDecision(bar([[0.03, -0.001], [0.03, 0.001]]), retro, FICTION), 'inconclusive');
+  assert.equal(ui.barDecision(bar([[0.03, -0.001], [null, -0.001]]), retro, FICTION), null);
+  assert.equal(ui.barDecision(bar([[0.03, -0.001]]), retro, FICTION), null, 'one season is not a decision');
+  assert.equal(ui.barDecision(bar([[0.03, -0.001], [0.03, -0.001]], ['2020-21', '2021-22']), retro, FICTION), null, 'other seasons are not a decision');
+  assert.equal(ui.barDecision(bar([[0.03, -0.001], [0.03, -0.001]]), 'development-seasons', FICTION), null, 'development data never decides');
+  const pro = rows => bar(rows, [FICTION.prospective_season]);
+  assert.equal(ui.barDecision(pro([[0.03, -0.001]]), 'prospective-evaluation', FICTION), 'prospectively_confirmed');
+  assert.equal(ui.barDecision(pro([[0.01, -0.001]]), 'prospective-evaluation', FICTION), 'statistical_only');
+  assert.equal(ui.barDecision(pro([[0.03, 0.001]]), 'prospective-evaluation', FICTION), 'not_confirmed');
+});
+
+test('chart geometry uses actual values, breaks lines at missing values and marks recorded fouls', () => {
+  const g = ui.chartGeometry(timeline().possessions);
+  assert.deepEqual(g.xs, [48, 222.5, 571.5, 746]);
+  assert.equal(g.yMax, 0.3);
+  assert.equal(g.model, 'M48 156 L222.5 86 M746 16');
+  assert.equal(g.reference, 'M48 156 M571.5 121 L746 86');
+  assert.deepEqual(g.fouls, [{possession_number: 2, x: 222.5, y: 86}, {possession_number: 5, x: 746, y: 16}]);
+  assert.deepEqual(g.periods, [{period: 1, label: 'Q1', x: 48}, {period: 2, label: 'Q2', x: 397}]);
+  assert.deepEqual(g.ticks, [{value: 0, y: 226}, {value: 0.15, y: 121}, {value: 0.3, y: 16}]);
+  assert.deepEqual([g.left, g.right, g.top, g.bottom], [48, 746, 16, 226]);
+  assert.equal(ui.nearestIndex(g.xs, 400), 2);
+  assert.equal(ui.nearestIndex(g.xs, -50), 0);
+  assert.equal(ui.chartGeometry([]), null);
+  const one = ui.chartGeometry([{possession_number: 7, period: 1, clock: 1, p_model: 0, p_reference: null, foul: null}]);
+  assert.deepEqual(one.xs, [397]);
+  assert.equal(one.yMax, 0.1);
+  assert.equal(one.reference, '');
+  assert.deepEqual(one.fouls, []);
+  const unknownModel = ui.chartGeometry([{possession_number: 1, period: 1, clock: 1, p_model: null, p_reference: 0.5, foul: 1}]);
+  assert.deepEqual(unknownModel.fouls, [{possession_number: 1, x: 397, y: null}]);
+  assert.equal(ui.niceMax([0.31]), 0.4);
+  assert.equal(ui.niceMax([0.95]), 1);
+});
+
+test('forest and reliability geometry stay on scale and omit missing marks', () => {
+  assert.equal(ui.intervalGeometry, undefined, 'residual WMI drawing was removed');
+  const forest = ui.forestGeometry(fixture().importance);
+  assert.ok(forest.rows[0].lo995 < forest.rows[0].lo95 && forest.rows[0].lo95 < forest.rows[0].delta && forest.rows[0].delta < forest.rows[0].hi95);
+  assert.ok(forest.zero < forest.rows[0].lo995);
+  assert.equal(forest.rows[1].delta, null);
+  const reliability = ui.calibrationGeometry(fixture().calibration);
+  assert.equal(reliability.top, 0.2);
+  assert.equal(reliability.points.length, 1);
+  assert.deepEqual(reliability.diagonal, {x1: 40, y1: 220, x2: 220, y2: 40});
+  assert.deepEqual(reliability.points[0], {bin: 1, x: 130, y: 112});
+});
+
+/* ---- rendering in a fake DOM whose innerHTML setter throws ---- */
+async function rendered(data, games = {}) {
+  const nodes = new Map();
+  function node(tagName, namespace) {
+    return {
+      tagName, namespace, children: [], attributes: {}, listeners: {}, textContent: '', hidden: undefined,
+      append(...items) { this.children.push(...items); },
+      replaceChildren(...items) { this.children = items; },
+      setAttribute(name, value) { this.attributes[name] = String(value); },
+      getAttribute(name) { return this.attributes[name]; },
+      addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); },
+      get firstChild() { return this.children[0]; },
+      set innerHTML(value) { throw new Error(`Unsafe HTML insertion: ${value}`); },
+      set outerHTML(value) { throw new Error(`Unsafe HTML insertion: ${value}`); },
+      insertAdjacentHTML(_, value) { throw new Error(`Unsafe HTML insertion: ${value}`); },
+    };
+  }
+  const document = {
+    createElement: tag => node(tag),
+    createElementNS: (namespace, tag) => node(tag, namespace),
+    getElementById(id) { if (!nodes.has(id)) nodes.set(id, node('div')); return nodes.get(id); },
+  };
+  const requests = [];
+  const fetch = async url => {
+    requests.push(url);
+    if (url === 'data.json') return {ok: true, json: async () => clone(data)};
+    const match = /^data\/games\/(\d{10})\.json$/.exec(url);
+    if (match && games[match[1]]) return {ok: true, json: async () => clone(games[match[1]])};
+    return {ok: false, status: 404, json: async () => ({})};
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(PAGE, 'app.js'), 'utf8'), {document, fetch});
+  for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve));
+  const text = n => [n.textContent, ...n.children.map(text)].join(' ');
+  const find = (n, predicate, found = []) => { if (predicate(n)) found.push(n); n.children.forEach(c => find(c, predicate, found)); return found; };
+  return {nodes, text: id => text(nodes.get(id)), find: (id, predicate) => find(nodes.get(id), predicate), requests};
+}
+
+test('study payload renders as text only, keeps missing values missing and draws the game chart', async () => {
+  const r = await rendered(fixture(), {'9920000001': timeline()});
+  assert.equal(r.nodes.get('explorer').hidden, false);
+  assert.match(r.text('load-status'), /Development seasons only/);
+  assert.match(r.text('model-rows'), /<img src=x onerror=alert\(1\)>/);
+  assert.match(r.text('model-rows'), /Not available/);
+  assert.match(r.text('bar-content'), /No bar result is included in this export/);
+  assert.equal(r.nodes.get('bar-coverage').hidden, true);
+  assert.match(r.text('importance-content'), /referee crew −?\s*Not available Not available Not available/);
+  assert.match(r.text('calibration-content'), /2 Not available Not available 0/);
+  assert.match(r.text('game-select'), /2020-12-23 · Away side at Home <b>side<\/b> · 9920000001/);
+  assert.deepEqual(r.requests, ['data.json', 'data/games/9920000001.json']);
+  assert.equal(r.nodes.get('game-panel').hidden, false);
+  assert.equal(r.nodes.get('game-badge').hidden, true);
+  const paths = r.find('game-chart', n => n.tagName === 'path');
+  const geometry = ui.chartGeometry(timeline().possessions);
+  assert.deepEqual(paths.map(p => p.attributes.d), [geometry.reference, geometry.model]);
+  assert.deepEqual(paths.map(p => p.attributes.class), ['line-reference', 'line-model']);
+  assert.equal(r.find('game-chart', n => n.attributes.class === 'foul-dot').length, 2);
+  assert.equal(r.find('game-chart', n => n.attributes.class === 'foul-rug').length, 2);
+  assert.match(r.text('game-chart'), /2 recorded fouls marked; 1 possessions with unknown outcome/);
+  assert.equal(r.nodes.has('wmi-stats'), false);
+  assert.match(r.text('possession-rows'), /4 Q2 Not available Not available 15\.0% Outcome not available/);
+  assert.match(r.text('provenance-content'), /research\/example\/summary\.json/);
+});
+
+test('a malformed payload shows the error state and renders no metrics', async () => {
+  const data = fixture(); data.calibration[0].observed = 1.2;
+  const r = await rendered(data);
+  assert.equal(r.nodes.get('explorer').hidden, true);
+  assert.match(r.text('load-status'), /could not load/);
+  assert.match(r.text('load-status'), /calibration\[0\]\.observed/);
+  assert.equal(r.nodes.has('model-rows'), false);
+  assert.deepEqual(r.requests, ['data.json']);
+});
+
+test('a missing or invalid game file shows a game error and hides the chart', async () => {
+  const missing = await rendered(fixture());
+  assert.equal(missing.nodes.get('game-panel').hidden, true);
+  assert.match(missing.text('game-status'), /could not load\. Game request failed \(404\)/);
+  const bad = timeline(); bad.possessions[1].p_model = 1.01;
+  const invalid = await rendered(fixture(), {'9920000001': bad});
+  assert.equal(invalid.nodes.get('game-panel').hidden, true);
+  assert.match(invalid.text('game-status'), /possessions\[1\]\.p_model/);
+});
+
+test('a prospective bar renders its state; the 2025-26 coverage note appears wherever 2025-26 does', async () => {
+  const d = fixture();
+  d.study.status = 'prospective-evaluation'; d.seasons = ['2026-27']; d.lock.seasons = ['2026-27'];
+  d.models = []; d.importance = []; d.calibration = []; d.games = [];
+  d.bar = {threshold_mcfadden: 0.02, decision: 'statistical_only', seasons: [{season: '2026-27', mcfadden: 0.012, delta_logloss: -0.003, delta_logloss_ci95: [-0.004, -0.002]}]};
+  const r = await rendered(d);
+  assert.match(r.text('bar-content'), /Decision: Statistical condition only/);
+  assert.match(r.text('bar-content'), /2026-27 0\.0120 No −0\.00300 −0\.00400 to −0\.00200 Yes/);
+  // Labels only: this payload carries no values for 2025-26.
+  const c = fixture(); c.seasons = ['2025-26']; c.lock.seasons = ['2025-26']; c.models = []; c.importance = []; c.calibration = []; c.games = [];
+  assert.throws(() => ui.validate(clone(c)), /coverage note is required/);
+  c.coverage_notes = {'2025-26': 'something else'};
+  assert.throws(() => ui.validate(clone(c)), /coverage note is required/);
+  c.coverage_notes = {'2025-26': ui.CONTRACT.coverage_notes['2025-26']};
+  const shown = await rendered(c);
+  for (const id of ['bar-coverage', 'models-coverage', 'games-coverage']) {
+    assert.equal(shown.nodes.get(id).hidden, false, id);
+    assert.match(shown.text(id), /2025-26 coverage\.\s+Playoffs incomplete: 60 of the 85 games are archived/);
+    assert.match(shown.text(id), /31 of the 60 archived games/);
+  }
+});
+
+test('no games and no bar have honest empty states', async () => {
+  const data = fixture(); data.games = []; delete data.bar;
+  const r = await rendered(data);
+  assert.match(r.text('game-status'), /No game timelines are included/);
+  assert.match(r.text('bar-content'), /No bar result is included in this export/);
+});
+
+/* ---- committed development sample ---- */
+const sample = JSON.parse(fs.readFileSync(path.join(PAGE, 'data.json'), 'utf8'));
+const sampleGames = Object.fromEntries(sample.games.map(g => [g.game_id, JSON.parse(fs.readFileSync(path.join(PAGE, 'data', 'games', `${g.game_id}.json`), 'utf8'))]));
+
+test('committed sample is synthetic, labelled, valid and complete', () => {
+  assert.equal(ui.validate(sample), sample);
+  assert.equal(sample.data_kind, 'synthetic');
+  assert.equal(sample.study.status, 'development-sample');
+  assert.equal(sample.bar, undefined);
+  assert.deepEqual(sample.seasons, ['Sample']);
+  assert.doesNotMatch(JSON.stringify(sample), /(?<![\d-])\d{4}-\d{2}(?![\d-])/, 'the synthetic sample carries no real season label');
+  assert.doesNotMatch(JSON.stringify(sample), /wmi|residual/i);
+  for (const game of sample.games) { assert.match(game.game_id, /^99/); assert.equal(game.date, undefined); ui.validateGame(sampleGames[game.game_id], game); }
+  const files = fs.readdirSync(path.join(PAGE, 'data', 'games')).sort();
+  assert.deepEqual(files, sample.games.map(g => `${g.game_id}.json`).sort());
+});
+
+test('committed sample renders the development-sample warning everywhere it matters', async () => {
+  const r = await rendered(sample, sampleGames);
+  assert.match(r.text('load-status'), /Development sample — not results/);
+  assert.match(r.text('load-status'), /No NBA outcome was read/);
+  assert.match(r.text('bar-content'), /A synthetic sample never carries a bar decision/);
+  assert.equal(r.nodes.get('game-badge').hidden, false);
+  assert.match(r.text('game-badge'), /Synthetic game — generated data, not an NBA result/);
+  assert.match(r.text('game-select'), /Synthetic, no date · Synthetic away 1 at Synthetic home 1/);
+});
+
+/* ---- exporter (needs the project Python; fails without it unless PREDICTOR_SKIP_PYTHON=1) ---- */
+const PYTHON = process.env.PREDICTOR_PYTHON || path.join(ROOT, '.venv', 'bin', 'python');
+const optOut = process.env.PREDICTOR_SKIP_PYTHON === '1';
+const hasPython = fs.existsSync(PYTHON);
+test('the exporter tests have a Python to run with', {skip: optOut && 'PREDICTOR_SKIP_PYTHON=1'}, () => {
+  assert.ok(hasPython, `no Python at ${PYTHON}: set PREDICTOR_PYTHON, or PREDICTOR_SKIP_PYTHON=1 to skip the exporter and lock tests explicitly`);
+});
+const skipPython = optOut ? 'PREDICTOR_SKIP_PYTHON=1' : !hasPython && 'no project Python (the test above fails)';
+const SCRIPT = path.join(ROOT, 'scripts', 'export_predictor_site.py');
+function exporter(args) { return spawnSync(PYTHON, [SCRIPT, ...args], {encoding: 'utf8', env: {...process.env, PYTHONPATH: path.join(ROOT, 'src')}}); }
+function withTemp(run) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'predictor-test-')); try { return run(dir); } finally { fs.rmSync(dir, {recursive: true, force: true}); } }
+
+test('exporter regenerates the committed synthetic sample and refuses to overwrite', {skip: skipPython}, () => withTemp(dir => {
+  const out = path.join(dir, 'sample');
+  const done = exporter(['--synthetic', '--output', out]);
+  assert.equal(done.status, 0, done.stderr);
+  const fresh = JSON.parse(fs.readFileSync(path.join(out, 'data.json'), 'utf8'));
+  ui.validate(fresh);
+  const strip = d => { const {exporter: _e, lock: _l, ...rest} = d; return rest; };
+  assert.deepEqual(strip(fresh), strip(sample), 'predictor/data.json is stale: regenerate it (docs/EXPLORER_PREDICTOR.md)');
+  for (const game of fresh.games) assert.equal(fs.readFileSync(path.join(out, 'data', 'games', `${game.game_id}.json`), 'utf8'), fs.readFileSync(path.join(PAGE, 'data', 'games', `${game.game_id}.json`), 'utf8'));
+  const again = exporter(['--synthetic', '--output', out]);
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /already exists/);
+}));
+
+test('exporter writes study data that the page accepts and refuses locked or unlisted seasons', {skip: skipPython}, () => withTemp(dir => {
+  const data = fixture();
+  const summary = {study: data.study, models: data.models, importance: data.importance, calibration: data.calibration, games: data.games};
+  fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify(summary));
+  const csv = ['game_id,season,possession_number,period,clock,p_model,p_reference,foul',
+    ...timeline().possessions.map(p => ['9920000001', '2020-21', p.possession_number, p.period, p.clock ?? '', p.p_model ?? '', p.p_reference ?? '', p.foul ?? ''].join(','))].join('\n');
+  fs.writeFileSync(path.join(dir, 'possessions.csv'), csv);
+  const args = out => ['--summary', path.join(dir, 'summary.json'), '--possessions', path.join(dir, 'possessions.csv'), '--output', path.join(dir, out)];
+  const refused = exporter(args('default'));
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /not in the allowlist \['2021-22'\]/);
+  assert.equal(fs.existsSync(path.join(dir, 'default')), false);
+  const ok = exporter([...args('study'), '--allow-season', '2020-21', '--allow-season', '2021-22', '--bundle']);
+  assert.equal(ok.status, 0, ok.stderr);
+  const written = JSON.parse(fs.readFileSync(path.join(dir, 'study', 'data.json'), 'utf8'));
+  ui.validate(written);
+  assert.equal(written.input_files.length, 2);
+  assert.match(written.input_files[0].sha256, /^[0-9a-f]{64}$/);
+  const game = JSON.parse(fs.readFileSync(path.join(dir, 'study', 'data', 'games', '9920000001.json'), 'utf8'));
+  assert.deepEqual(ui.validateGame(game, written.games[0]).possessions, timeline().possessions);
+  for (const name of ['index.html', 'app.js', 'styles.css']) assert.ok(fs.existsSync(path.join(dir, 'study', name)));
+  const bundled = fs.readFileSync(path.join(dir, 'study', 'index.html'), 'utf8');
+  for (const ref of bundled.matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(fs.existsSync(path.join(dir, 'study', ref[1])), `bundle link ${ref[1]} does not resolve`);
+  assert.doesNotMatch(bundled, /(?:href|src)="\.\.\//);
+  const refuse = (name, mutate, pattern) => {
+    const bad = clone(summary); mutate(bad);
+    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(bad));
+    const run = exporter(['--summary', path.join(dir, `${name}.json`), '--possessions', path.join(dir, 'possessions.csv'), '--output', path.join(dir, name), '--allow-season', '2020-21', '--allow-season', '2021-22']);
+    assert.equal(run.status, 2, name); assert.match(run.stderr, pattern, name); assert.equal(fs.existsSync(path.join(dir, name)), false, name);
+  };
+  // A protected label hidden in an extra key or a free-text value is found and refused by the lock.
+  refuse('hidden_key', s => { s.games[0].note = 'see 2024-25'; }, /\['2024-25'\] are not in the allowlist/);
+  refuse('hidden_name', s => { s.models[0].name = 'Main model 2024-25'; }, /\['2024-25'\] are not in the allowlist/);
+  refuse('unknown_key', s => { s.games[0].note = 'x'; }, /unknown keys \['note'\]/);
+  refuse('residual', s => { s.games[0].residual_wmi = {}; }, /residual WMI was dropped/);
+  refuse('dev_bar', s => { s.bar = {threshold_mcfadden: 0.02, seasons: []}; }, /only a retrospective held-out or prospective evaluation carries a bar/);
+  fs.writeFileSync(path.join(dir, 'nan.csv'), csv.replace('0.3', 'nan'));
+  const nan = exporter(['--summary', path.join(dir, 'summary.json'), '--possessions', path.join(dir, 'nan.csv'), '--output', path.join(dir, 'nan'), '--allow-season', '2020-21', '--allow-season', '2021-22']);
+  assert.equal(nan.status, 2);
+  assert.match(nan.stderr, /not finite/);
+  // A protected season is refused before any value is read; this summary carries no outcome values at all.
+  fs.writeFileSync(path.join(dir, 'locked.json'), JSON.stringify({study: data.study, models: [], importance: [], calibration: [], games: [{game_id: '9924000001', season: '2024-25', home: 'A', away: 'B'}]}));
+  fs.writeFileSync(path.join(dir, 'empty.csv'), 'game_id,season,possession_number,period,clock,p_model,p_reference,foul\n');
+  const locked = exporter(['--summary', path.join(dir, 'locked.json'), '--possessions', path.join(dir, 'empty.csv'), '--output', path.join(dir, 'locked')]);
+  assert.equal(locked.status, 2);
+  assert.match(locked.stderr, /\['2024-25'\] are not in the allowlist/);
+}));
+
+test('lock check: allowlist first, foul_lock when present, protected seasons refused without it', {skip: skipPython}, () => {
+  const code = `
+import importlib.util, json, sys, types
+spec = importlib.util.spec_from_file_location("exporter", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+out = {}
+def attempt(name, *args, **kw):
+    try: out[name] = m.check_lock(*args, **kw)
+    except m.ExportRefused as exc: out[name] = "refused: " + str(exc)
+attempt("fallback_dev", ["2021-22"], ["2021-22"], lock_module=None)
+attempt("fallback_protected", ["2024-25"], ["2024-25"], lock_module=None)
+attempt("not_listed", ["2020-21"], ["2021-22"], lock_module=None)
+class Locked(Exception): pass
+def refuse(seasons): raise Locked("phase 1: locked")
+attempt("lock_refuses", ["2023-24"], ["2023-24"], lock_module=types.SimpleNamespace(summarize_guard=refuse))
+attempt("lock_allows", ["2024-25"], ["2024-25"], lock_module=types.SimpleNamespace(summarize_guard=lambda s: types.SimpleNamespace(state={"lock_version": "foul-outcome-lock-v1", "phase_in_force": None, "locked_seasons": []})))
+print(json.dumps(out))`;
+  const run = spawnSync(PYTHON, ['-c', code, SCRIPT], {encoding: 'utf8'});
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout);
+  assert.equal(out.fallback_dev.method, 'allowlist');
+  assert.match(out.fallback_protected, /^refused: .*foul_lock is not importable/);
+  assert.match(out.not_listed, /^refused: .*not in the allowlist/);
+  assert.match(out.lock_refuses, /^refused: outcome lock refused \['2023-24'\]: phase 1: locked/);
+  assert.equal(out.lock_allows.method, 'foul_lock');
+  assert.deepEqual(out.lock_allows.locked_seasons, []);
+});

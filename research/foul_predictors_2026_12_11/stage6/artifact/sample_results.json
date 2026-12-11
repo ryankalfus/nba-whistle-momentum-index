@@ -1,0 +1,4319 @@
+{
+ "schema": "foul-predictor-results-v1",
+ "meta": {
+  "sample": true,
+  "notice": "SAMPLE — NOT RESULTS. Synthetic placeholder numbers from a seeded generator, used only to test the template.",
+  "spec_id": "foul-predictor-v1"
+ },
+ "seasons": {
+  "test": [
+   "Test A",
+   "Test B"
+  ],
+  "other_name": "Training or tuning (out-of-fold)",
+  "coverage_notes": {
+   "Test B": "Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals and Finals are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11."
+  }
+ },
+ "bar": {
+  "threshold_mcfadden": 0.02,
+  "interval_level": 0.95,
+  "bootstrap_resamples": 2000,
+  "base_rate_training": 0.1712,
+  "decision": "real_but_below_bar",
+  "seasons": [
+   {
+    "season": "Test A",
+    "games": 1241,
+    "possessions": 244820,
+    "mcfadden": 0.0214,
+    "mcfadden_reference": 0.0063,
+    "delta_logloss": -0.00213,
+    "delta_logloss_ci95": [
+     -0.00285,
+     -0.00141
+    ],
+    "auc": 0.586554,
+    "auc_reference": 0.550333,
+    "delta_auc": 0.036024,
+    "delta_auc_ci95": [
+     0.028024,
+     0.044024
+    ],
+    "delong_p": 0.00047,
+    "pr_auc": 0.236422,
+    "brier_skill": 0.013274,
+    "calibration_slope": 1.016308,
+    "calibration_intercept": -0.023522
+   },
+   {
+    "season": "Test B",
+    "games": 1207,
+    "possessions": 251062,
+    "mcfadden": 0.0178,
+    "mcfadden_reference": 0.0058,
+    "delta_logloss": -0.00156,
+    "delta_logloss_ci95": [
+     -0.00237,
+     -0.00075
+    ],
+    "auc": 0.595986,
+    "auc_reference": 0.54914,
+    "delta_auc": 0.035332,
+    "delta_auc_ci95": [
+     0.027332,
+     0.043332
+    ],
+    "delong_p": 0.000932,
+    "pr_auc": 0.233356,
+    "brier_skill": 0.016522,
+    "calibration_slope": 0.983317,
+    "calibration_intercept": 0.030214
+   }
+  ]
+ },
+ "model": {
+  "family": "LightGBM",
+  "config": {
+   "num_leaves": 31,
+   "learning_rate": 0.03,
+   "min_child_samples": 400,
+   "lambda_l2": 1,
+   "feature_fraction": 0.8
+  },
+  "best_iteration": 1240,
+  "tuning_season": "Tuning fold",
+  "tuning_logloss": 0.44871,
+  "tuning_calibration_slope": 0.97,
+  "platt_applied": false
+ },
+ "models": {
+  "rows": [
+   {
+    "name": "Context logistic",
+    "kind": "reference",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.00557,
+      "auc": 0.5599,
+      "delta_logloss": null,
+      "delta_logloss_ci95": null
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.00555,
+      "auc": 0.5626,
+      "delta_logloss": null,
+      "delta_logloss_ci95": null
+     }
+    ]
+   },
+   {
+    "name": "Logistic, all features",
+    "kind": "variant",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.01438,
+      "auc": 0.5768,
+      "delta_logloss": -0.000964,
+      "delta_logloss_ci95": [
+       -0.001664,
+       -0.000264
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.01561,
+      "auc": 0.5795,
+      "delta_logloss": -0.001105,
+      "delta_logloss_ci95": [
+       -0.001805,
+       -0.000405
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Gradient boosting (HGB)",
+    "kind": "variant",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.01935,
+      "auc": 0.5875,
+      "delta_logloss": -0.001535,
+      "delta_logloss_ci95": [
+       -0.002235,
+       -0.000835
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.02023,
+      "auc": 0.5929,
+      "delta_logloss": -0.001636,
+      "delta_logloss_ci95": [
+       -0.002336,
+       -0.000936
+      ]
+     }
+    ]
+   },
+   {
+    "name": "LightGBM",
+    "kind": "main",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.0192,
+      "auc": 0.5877,
+      "delta_logloss": -0.001518,
+      "delta_logloss_ci95": [
+       -0.002218,
+       -0.000818
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.01954,
+      "auc": 0.5885,
+      "delta_logloss": -0.001557,
+      "delta_logloss_ci95": [
+       -0.002257,
+       -0.000857
+      ]
+     }
+    ]
+   },
+   {
+    "name": "GRU, sequence only",
+    "kind": "variant",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.00994,
+      "auc": 0.5673,
+      "delta_logloss": -0.000453,
+      "delta_logloss_ci95": [
+       -0.001153,
+       0.000247
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.0084,
+      "auc": 0.5698,
+      "delta_logloss": -0.000276,
+      "delta_logloss_ci95": [
+       -0.000976,
+       0.000424
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Transformer, sequence only",
+    "kind": "variant",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.00944,
+      "auc": 0.5701,
+      "delta_logloss": -0.000396,
+      "delta_logloss_ci95": [
+       -0.001096,
+       0.000304
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.00872,
+      "auc": 0.5665,
+      "delta_logloss": -0.000313,
+      "delta_logloss_ci95": [
+       -0.001013,
+       0.000387
+      ]
+     }
+    ]
+   },
+   {
+    "name": "MLP, hand-built only",
+    "kind": "variant",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.01631,
+      "auc": 0.5813,
+      "delta_logloss": -0.001186,
+      "delta_logloss_ci95": [
+       -0.001886,
+       -0.000486
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.01611,
+      "auc": 0.5805,
+      "delta_logloss": -0.001163,
+      "delta_logloss_ci95": [
+       -0.001863,
+       -0.000463
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Fused sequence + hand-built",
+    "kind": "variant",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.01873,
+      "auc": 0.5872,
+      "delta_logloss": -0.001464,
+      "delta_logloss_ci95": [
+       -0.002164,
+       -0.000764
+      ]
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.01793,
+      "auc": 0.5872,
+      "delta_logloss": -0.001372,
+      "delta_logloss_ci95": [
+       -0.002072,
+       -0.000672
+      ]
+     }
+    ]
+   }
+  ],
+  "paired": [
+   {
+    "label": "Fused − hand-built-only MLP",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.000532,
+      "ci95": [
+       3.2e-05,
+       0.001032
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.000539,
+      "ci95": [
+       3.9e-05,
+       0.001039
+      ]
+     }
+    ]
+   },
+   {
+    "label": "Fused − main tree model",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.000212,
+      "ci95": [
+       -0.000712,
+       0.000288
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.000413,
+      "ci95": [
+       -8.7e-05,
+       0.000913
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "where": {
+  "groups": [
+   {
+    "title": "End game against the rest",
+    "rows": [
+     {
+      "subset": "End game (period 4 or later, last 3:00)",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.009506,
+      "mcfadden_subset_base": 0.005999,
+      "auc": 0.573249,
+      "delta_logloss": -0.001619,
+      "delta_logloss_ci95": [
+       -0.002619,
+       -0.000619
+      ],
+      "possessions": 178252
+     },
+     {
+      "subset": "End game (period 4 or later, last 3:00)",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.029916,
+      "mcfadden_subset_base": 0.021525,
+      "auc": 0.597264,
+      "delta_logloss": -0.003625,
+      "delta_logloss_ci95": [
+       -0.004625,
+       -0.002625
+      ],
+      "possessions": 194847
+     },
+     {
+      "subset": "Rest of game",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.012295,
+      "mcfadden_subset_base": 0.010967,
+      "auc": 0.633299,
+      "delta_logloss": -0.000666,
+      "delta_logloss_ci95": [
+       -0.001666,
+       0.000334
+      ],
+      "possessions": 182844
+     },
+     {
+      "subset": "Rest of game",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.033627,
+      "mcfadden_subset_base": 0.028638,
+      "auc": 0.628843,
+      "delta_logloss": -0.000407,
+      "delta_logloss_ci95": [
+       -0.001407,
+       0.000593
+      ],
+      "possessions": 16021
+     }
+    ]
+   },
+   {
+    "title": "By period",
+    "rows": [
+     {
+      "subset": "Period 1",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.038311,
+      "mcfadden_subset_base": 0.037752,
+      "auc": 0.592785,
+      "delta_logloss": -0.000728,
+      "delta_logloss_ci95": [
+       -0.001728,
+       0.000272
+      ],
+      "possessions": 112248
+     },
+     {
+      "subset": "Period 1",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.025829,
+      "mcfadden_subset_base": 0.022656,
+      "auc": 0.560427,
+      "delta_logloss": -0.00318,
+      "delta_logloss_ci95": [
+       -0.00418,
+       -0.00218
+      ],
+      "possessions": 145804
+     },
+     {
+      "subset": "Period 2",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.01361,
+      "mcfadden_subset_base": 0.011424,
+      "auc": 0.588946,
+      "delta_logloss": -0.003066,
+      "delta_logloss_ci95": [
+       -0.004066,
+       -0.002066
+      ],
+      "possessions": 74132
+     },
+     {
+      "subset": "Period 2",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.036043,
+      "mcfadden_subset_base": 0.026771,
+      "auc": 0.616121,
+      "delta_logloss": -0.000875,
+      "delta_logloss_ci95": [
+       -0.001875,
+       0.000125
+      ],
+      "possessions": 189860
+     },
+     {
+      "subset": "Period 3",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.014925,
+      "mcfadden_subset_base": 0.012952,
+      "auc": 0.621385,
+      "delta_logloss": -0.002817,
+      "delta_logloss_ci95": [
+       -0.003817,
+       -0.001817
+      ],
+      "possessions": 159067
+     },
+     {
+      "subset": "Period 3",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.03819,
+      "mcfadden_subset_base": 0.036851,
+      "auc": 0.584849,
+      "delta_logloss": -0.000196,
+      "delta_logloss_ci95": [
+       -0.001196,
+       0.000804
+      ],
+      "possessions": 112317
+     },
+     {
+      "subset": "Period 4",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.00675,
+      "mcfadden_subset_base": 0.006542,
+      "auc": 0.611335,
+      "delta_logloss": -0.003432,
+      "delta_logloss_ci95": [
+       -0.004432,
+       -0.002432
+      ],
+      "possessions": 151063
+     },
+     {
+      "subset": "Period 4",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.017404,
+      "mcfadden_subset_base": 0.016706,
+      "auc": 0.577561,
+      "delta_logloss": -0.003562,
+      "delta_logloss_ci95": [
+       -0.004562,
+       -0.002562
+      ],
+      "possessions": 59190
+     },
+     {
+      "subset": "Overtime",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.008054,
+      "mcfadden_subset_base": 0.006525,
+      "auc": 0.586135,
+      "delta_logloss": -0.003758,
+      "delta_logloss_ci95": [
+       -0.004758,
+       -0.002758
+      ],
+      "possessions": 13326
+     },
+     {
+      "subset": "Overtime",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.027238,
+      "mcfadden_subset_base": 0.024111,
+      "auc": 0.579786,
+      "delta_logloss": -0.003235,
+      "delta_logloss_ci95": [
+       -0.004235,
+       -0.002235
+      ],
+      "possessions": 134429
+     }
+    ]
+   },
+   {
+    "title": "Regular season against playoffs",
+    "rows": [
+     {
+      "subset": "Regular season",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.03838,
+      "mcfadden_subset_base": 0.02669,
+      "auc": 0.560937,
+      "delta_logloss": -0.001526,
+      "delta_logloss_ci95": [
+       -0.002526,
+       -0.000526
+      ],
+      "possessions": 43389
+     },
+     {
+      "subset": "Regular season",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.030923,
+      "mcfadden_subset_base": 0.019821,
+      "auc": 0.62531,
+      "delta_logloss": -0.001545,
+      "delta_logloss_ci95": [
+       -0.002545,
+       -0.000545
+      ],
+      "possessions": 164778
+     },
+     {
+      "subset": "Playoffs",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.028794,
+      "mcfadden_subset_base": 0.022304,
+      "auc": 0.632195,
+      "delta_logloss": -0.001079,
+      "delta_logloss_ci95": [
+       -0.002079,
+       -7.9e-05
+      ],
+      "possessions": 82134
+     },
+     {
+      "subset": "Playoffs",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.004194,
+      "mcfadden_subset_base": 0.002989,
+      "auc": 0.614473,
+      "delta_logloss": -0.003079,
+      "delta_logloss_ci95": [
+       -0.004079,
+       -0.002079
+      ],
+      "possessions": 173254
+     }
+    ]
+   },
+   {
+    "title": "By rule era",
+    "rows": [
+     {
+      "subset": "Era 1",
+      "season": "Training seasons",
+      "source": "out-of-fold, training",
+      "mcfadden_train_base": 0.037156,
+      "mcfadden_subset_base": 0.02601,
+      "auc": 0.610813,
+      "delta_logloss": -0.002999,
+      "delta_logloss_ci95": [
+       -0.003999,
+       -0.001999
+      ],
+      "possessions": 101216
+     },
+     {
+      "subset": "Era 2",
+      "season": "Training seasons",
+      "source": "out-of-fold, training",
+      "mcfadden_train_base": 0.032223,
+      "mcfadden_subset_base": 0.021272,
+      "auc": 0.572009,
+      "delta_logloss": -0.003296,
+      "delta_logloss_ci95": [
+       -0.004296,
+       -0.002296
+      ],
+      "possessions": 116313
+     },
+     {
+      "subset": "Era 3",
+      "season": "Training seasons",
+      "source": "out-of-fold, training",
+      "mcfadden_train_base": 0.035374,
+      "mcfadden_subset_base": 0.031474,
+      "auc": 0.568246,
+      "delta_logloss": -0.001044,
+      "delta_logloss_ci95": [
+       -0.002044,
+       -4.4e-05
+      ],
+      "possessions": 93333
+     },
+     {
+      "subset": "Era 4 (test seasons)",
+      "season": "Test A",
+      "source": "test season",
+      "mcfadden_train_base": 0.029554,
+      "mcfadden_subset_base": 0.019319,
+      "auc": 0.571123,
+      "delta_logloss": -0.001515,
+      "delta_logloss_ci95": [
+       -0.002515,
+       -0.000515
+      ],
+      "possessions": 172439
+     },
+     {
+      "subset": "Era 4 (test seasons)",
+      "season": "Test B",
+      "source": "test season",
+      "mcfadden_train_base": 0.015134,
+      "mcfadden_subset_base": 0.012189,
+      "auc": 0.633982,
+      "delta_logloss": -3.4e-05,
+      "delta_logloss_ci95": [
+       -0.001034,
+       0.000966
+      ],
+      "possessions": 45879
+     }
+    ]
+   }
+  ]
+ },
+ "ablation": {
+  "rows": [
+   {
+    "group": "game_clock_score",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.001277,
+      "ci95": [
+       0.000927,
+       0.001627
+      ],
+      "ci995": [
+       0.000777,
+       0.001777
+      ],
+      "p_holm": 0.0024
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.001199,
+      "ci95": [
+       0.000849,
+       0.001549
+      ],
+      "ci995": [
+       0.000699,
+       0.001699
+      ],
+      "p_holm": 0.0042
+     }
+    ]
+   },
+   {
+    "group": "endgame_pressure",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.001775,
+      "ci95": [
+       0.001425,
+       0.002125
+      ],
+      "ci995": [
+       0.001275,
+       0.002275
+      ],
+      "p_holm": 0.0182
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.001738,
+      "ci95": [
+       0.001388,
+       0.002088
+      ],
+      "ci995": [
+       0.001238,
+       0.002238
+      ],
+      "p_holm": 0.0057
+     }
+    ]
+   },
+   {
+    "group": "team_fouls_bonus",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.001243,
+      "ci95": [
+       0.000893,
+       0.001593
+      ],
+      "ci995": [
+       0.000743,
+       0.001743
+      ],
+      "p_holm": 0.016
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.001321,
+      "ci95": [
+       0.000971,
+       0.001671
+      ],
+      "ci995": [
+       0.000821,
+       0.001821
+      ],
+      "p_holm": 0.0119
+     }
+    ]
+   },
+   {
+    "group": "possession_start",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.000168,
+      "ci95": [
+       -0.000182,
+       0.000518
+      ],
+      "ci995": [
+       -0.000332,
+       0.000668
+      ],
+      "p_holm": 0.0371
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.000339,
+      "ci95": [
+       -1.1e-05,
+       0.000689
+      ],
+      "ci995": [
+       -0.000161,
+       0.000839
+      ],
+      "p_holm": 0.0267
+     }
+    ]
+   },
+   {
+    "group": "lineup_player_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.001735,
+      "ci95": [
+       0.001385,
+       0.002085
+      ],
+      "ci995": [
+       0.001235,
+       0.002235
+      ],
+      "p_holm": 0.0004
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.001801,
+      "ci95": [
+       0.001451,
+       0.002151
+      ],
+      "ci995": [
+       0.001301,
+       0.002301
+      ],
+      "p_holm": 0.0059
+     }
+    ]
+   },
+   {
+    "group": "lineup_profiles",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.000803,
+      "ci95": [
+       0.000453,
+       0.001153
+      ],
+      "ci995": [
+       0.000303,
+       0.001303
+      ],
+      "p_holm": 0.0121
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.001097,
+      "ci95": [
+       0.000747,
+       0.001447
+      ],
+      "ci995": [
+       0.000597,
+       0.001597
+      ],
+      "p_holm": 0.0175
+     }
+    ]
+   },
+   {
+    "group": "player_foul_trouble",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.001216,
+      "ci95": [
+       0.000866,
+       0.001566
+      ],
+      "ci995": [
+       0.000716,
+       0.001716
+      ],
+      "p_holm": 0.0084
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.001158,
+      "ci95": [
+       0.000808,
+       0.001508
+      ],
+      "ci995": [
+       0.000658,
+       0.001658
+      ],
+      "p_holm": 0.0286
+     }
+    ]
+   },
+   {
+    "group": "game_flow",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 8e-05,
+      "ci95": [
+       -0.00027,
+       0.00043
+      ],
+      "ci995": [
+       -0.00042,
+       0.00058
+      ],
+      "p_holm": 0.0716
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.000221,
+      "ci95": [
+       -0.000129,
+       0.000571
+      ],
+      "ci995": [
+       -0.000279,
+       0.000721
+      ],
+      "p_holm": 0.0827
+     }
+    ]
+   },
+   {
+    "group": "referee_crew",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.000717,
+      "ci95": [
+       0.000367,
+       0.001067
+      ],
+      "ci995": [
+       0.000217,
+       0.001217
+      ],
+      "p_holm": 0.0435
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.00074,
+      "ci95": [
+       0.00039,
+       0.00109
+      ],
+      "ci995": [
+       0.00024,
+       0.00124
+      ],
+      "p_holm": 0.0205
+     }
+    ]
+   },
+   {
+    "group": "team_prior_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -8.9e-05,
+      "ci95": [
+       -0.000439,
+       0.000261
+      ],
+      "ci995": [
+       -0.000589,
+       0.000411
+      ],
+      "p_holm": 0.1659
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -3.7e-05,
+      "ci95": [
+       -0.000387,
+       0.000313
+      ],
+      "ci995": [
+       -0.000537,
+       0.000463
+      ],
+      "p_holm": 0.3257
+     }
+    ]
+   },
+   {
+    "group": "schedule_setting",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": 0.00036,
+      "ci95": [
+       1e-05,
+       0.00071
+      ],
+      "ci995": [
+       -0.00014,
+       0.00086
+      ],
+      "p_holm": 0.0742
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 0.000454,
+      "ci95": [
+       0.000104,
+       0.000804
+      ],
+      "ci995": [
+       -4.6e-05,
+       0.000954
+      ],
+      "p_holm": 0.0572
+     }
+    ]
+   }
+  ]
+ },
+ "add_one": {
+  "rows": [
+   {
+    "group": "game_clock_score",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.00084,
+      "ci95": [
+       -0.00114,
+       -0.00054
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.001099,
+      "ci95": [
+       -0.001399,
+       -0.000799
+      ]
+     }
+    ]
+   },
+   {
+    "group": "endgame_pressure",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.00123,
+      "ci95": [
+       -0.00153,
+       -0.00093
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.001182,
+      "ci95": [
+       -0.001482,
+       -0.000882
+      ]
+     }
+    ]
+   },
+   {
+    "group": "team_fouls_bonus",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.001019,
+      "ci95": [
+       -0.001319,
+       -0.000719
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000842,
+      "ci95": [
+       -0.001142,
+       -0.000542
+      ]
+     }
+    ]
+   },
+   {
+    "group": "possession_start",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -9.2e-05,
+      "ci95": [
+       -0.000392,
+       0.000208
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000195,
+      "ci95": [
+       -0.000495,
+       0.000105
+      ]
+     }
+    ]
+   },
+   {
+    "group": "lineup_player_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.001301,
+      "ci95": [
+       -0.001601,
+       -0.001001
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.001554,
+      "ci95": [
+       -0.001854,
+       -0.001254
+      ]
+     }
+    ]
+   },
+   {
+    "group": "lineup_profiles",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.000726,
+      "ci95": [
+       -0.001026,
+       -0.000426
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000617,
+      "ci95": [
+       -0.000917,
+       -0.000317
+      ]
+     }
+    ]
+   },
+   {
+    "group": "player_foul_trouble",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.000564,
+      "ci95": [
+       -0.000864,
+       -0.000264
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000768,
+      "ci95": [
+       -0.001068,
+       -0.000468
+      ]
+     }
+    ]
+   },
+   {
+    "group": "game_flow",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.000117,
+      "ci95": [
+       -0.000417,
+       0.000183
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000116,
+      "ci95": [
+       -0.000416,
+       0.000184
+      ]
+     }
+    ]
+   },
+   {
+    "group": "referee_crew",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.000559,
+      "ci95": [
+       -0.000859,
+       -0.000259
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000379,
+      "ci95": [
+       -0.000679,
+       -7.9e-05
+      ]
+     }
+    ]
+   },
+   {
+    "group": "team_prior_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -1.1e-05,
+      "ci95": [
+       -0.000311,
+       0.000289
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": 7.7e-05,
+      "ci95": [
+       -0.000223,
+       0.000377
+      ]
+     }
+    ]
+   },
+   {
+    "group": "schedule_setting",
+    "per_season": [
+     {
+      "season": "Test A",
+      "delta_logloss": -0.00045,
+      "ci95": [
+       -0.00075,
+       -0.00015
+      ]
+     },
+     {
+      "season": "Test B",
+      "delta_logloss": -0.000207,
+      "ci95": [
+       -0.000507,
+       9.3e-05
+      ]
+     }
+    ]
+   }
+  ],
+  "context_groups": [
+   "game_clock_score",
+   "team_fouls_bonus"
+  ]
+ },
+ "permutation": {
+  "rows": [
+   {
+    "group": "game_clock_score",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.001448,
+      "sd": 8.4e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.001364,
+      "sd": 7.6e-05
+     }
+    ]
+   },
+   {
+    "group": "endgame_pressure",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.00186,
+      "sd": 0.000101
+     },
+     {
+      "season": "Test B",
+      "mean": 0.001827,
+      "sd": 7.1e-05
+     }
+    ]
+   },
+   {
+    "group": "team_fouls_bonus",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.001504,
+      "sd": 3.1e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.001565,
+      "sd": 3.5e-05
+     }
+    ]
+   },
+   {
+    "group": "possession_start",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.000434,
+      "sd": 6.3e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.000422,
+      "sd": 4.8e-05
+     }
+    ]
+   },
+   {
+    "group": "lineup_player_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.00222,
+      "sd": 6e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.002182,
+      "sd": 2.3e-05
+     }
+    ]
+   },
+   {
+    "group": "lineup_profiles",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.001129,
+      "sd": 2.1e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.001157,
+      "sd": 3.8e-05
+     }
+    ]
+   },
+   {
+    "group": "player_foul_trouble",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.001222,
+      "sd": 3e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.001165,
+      "sd": 0.000112
+     }
+    ]
+   },
+   {
+    "group": "game_flow",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.00016,
+      "sd": 3.8e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.000193,
+      "sd": 5.4e-05
+     }
+    ]
+   },
+   {
+    "group": "referee_crew",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.000714,
+      "sd": 4.7e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.000746,
+      "sd": 3.5e-05
+     }
+    ]
+   },
+   {
+    "group": "team_prior_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 3.5e-05,
+      "sd": 9.1e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 6.5e-05,
+      "sd": 6.8e-05
+     }
+    ]
+   },
+   {
+    "group": "schedule_setting",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean": 0.000433,
+      "sd": 5.7e-05
+     },
+     {
+      "season": "Test B",
+      "mean": 0.000458,
+      "sd": 0.000111
+     }
+    ]
+   }
+  ],
+  "repeats": 5
+ },
+ "shap": {
+  "sample_size": 50000,
+  "features": [
+   {
+    "feature": "deficit_vs_time",
+    "group": "endgame_pressure",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.12296
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.12066
+     }
+    ]
+   },
+   {
+    "feature": "defense_in_penalty",
+    "group": "team_fouls_bonus",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.10271
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.09338
+     }
+    ]
+   },
+   {
+    "feature": "def_lineup_commit_sum",
+    "group": "lineup_player_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.0857
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.08532
+     }
+    ]
+   },
+   {
+    "feature": "clock",
+    "group": "game_clock_score",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.06467
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.06996
+     }
+    ]
+   },
+   {
+    "feature": "offense_margin",
+    "group": "game_clock_score",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.04854
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.05522
+     }
+    ]
+   },
+   {
+    "feature": "prev_end",
+    "group": "possession_start",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.04034
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.05014
+     }
+    ]
+   },
+   {
+    "feature": "off_lineup_draw_sum",
+    "group": "lineup_player_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.03486
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.03996
+     }
+    ]
+   },
+   {
+    "feature": "endgame_window",
+    "group": "endgame_pressure",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.03524
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.02491
+     }
+    ]
+   },
+   {
+    "feature": "crew_rate_mean",
+    "group": "referee_crew",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.02525
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.0257
+     }
+    ]
+   },
+   {
+    "feature": "def_max_pf",
+    "group": "player_foul_trouble",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.01613
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.02077
+     }
+    ]
+   },
+   {
+    "feature": "off_lineup_ft_pct_min",
+    "group": "lineup_profiles",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.01235
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.01453
+     }
+    ]
+   },
+   {
+    "feature": "fouls_to_give_defense",
+    "group": "team_fouls_bonus",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.00828
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.01521
+     }
+    ]
+   },
+   {
+    "feature": "game_foul_rate_so_far",
+    "group": "game_flow",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.0165
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.01195
+     }
+    ]
+   },
+   {
+    "feature": "def_team_commit_rate",
+    "group": "team_prior_rates",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.00384
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.00611
+     }
+    ]
+   },
+   {
+    "feature": "after_timeout",
+    "group": "possession_start",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.0105
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.00889
+     }
+    ]
+   }
+  ]
+ },
+ "interactions": {
+  "sample_size": 5000,
+  "pairs": [
+   {
+    "pair": [
+     "clock",
+     "offense_margin"
+    ],
+    "declared": true,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.016168
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.018728
+     }
+    ]
+   },
+   {
+    "pair": [
+     "defense_in_penalty",
+     "clock"
+    ],
+    "declared": true,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.009438
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.017605
+     }
+    ]
+   },
+   {
+    "pair": [
+     "deficit_vs_time",
+     "clock"
+    ],
+    "declared": true,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.005722
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.003527
+     }
+    ]
+   },
+   {
+    "pair": [
+     "foul_differential",
+     "clock"
+    ],
+    "declared": true,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.015874
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.004148
+     }
+    ]
+   },
+   {
+    "pair": [
+     "deficit_vs_time",
+     "endgame_window"
+    ],
+    "declared": false,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.019293
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.017263
+     }
+    ]
+   },
+   {
+    "pair": [
+     "def_lineup_commit_sum",
+     "off_lineup_draw_sum"
+    ],
+    "declared": false,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.003794
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.005237
+     }
+    ]
+   },
+   {
+    "pair": [
+     "prev_end",
+     "clock"
+    ],
+    "declared": false,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.006513
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.007867
+     }
+    ]
+   },
+   {
+    "pair": [
+     "defense_in_penalty",
+     "def_max_pf"
+    ],
+    "declared": false,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.010325
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.003036
+     }
+    ]
+   },
+   {
+    "pair": [
+     "crew_rate_mean",
+     "defense_in_penalty"
+    ],
+    "declared": false,
+    "per_season": [
+     {
+      "season": "Test A",
+      "mean_abs": 0.009874
+     },
+     {
+      "season": "Test B",
+      "mean_abs": 0.018288
+     }
+    ]
+   }
+  ]
+ },
+ "pdp": {
+  "sample_size": 20000,
+  "features": [
+   {
+    "feature": "deficit_vs_time",
+    "x_label": "Deficit per possession left",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0.0,
+       0.3333,
+       0.6667,
+       1.0,
+       1.3333,
+       1.6667,
+       2.0,
+       2.3333,
+       2.6667,
+       3.0
+      ],
+      "pd": [
+       0.15879,
+       0.16311,
+       0.17137,
+       0.18416,
+       0.19878,
+       0.21289,
+       0.23091,
+       0.25529,
+       0.27891,
+       0.30058
+      ],
+      "ice_p10": [
+       0.12199,
+       0.12668,
+       0.15074,
+       0.16083,
+       0.16237,
+       0.17821,
+       0.19783,
+       0.23452,
+       0.24749,
+       0.26213
+      ],
+      "ice_p90": [
+       0.19433,
+       0.19523,
+       0.19938,
+       0.23414,
+       0.22423,
+       0.25475,
+       0.27205,
+       0.30374,
+       0.30735,
+       0.35004
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0.0,
+       0.3333,
+       0.6667,
+       1.0,
+       1.3333,
+       1.6667,
+       2.0,
+       2.3333,
+       2.6667,
+       3.0
+      ],
+      "pd": [
+       0.15759,
+       0.16425,
+       0.17392,
+       0.1843,
+       0.19543,
+       0.21195,
+       0.23062,
+       0.25651,
+       0.27754,
+       0.29933
+      ],
+      "ice_p10": [
+       0.13427,
+       0.14322,
+       0.1508,
+       0.1632,
+       0.17228,
+       0.19173,
+       0.20197,
+       0.23469,
+       0.25023,
+       0.27674
+      ],
+      "ice_p90": [
+       0.2041,
+       0.19328,
+       0.22005,
+       0.21453,
+       0.21968,
+       0.25957,
+       0.26225,
+       0.29386,
+       0.31533,
+       0.33866
+      ]
+     }
+    ]
+   },
+   {
+    "feature": "defense_in_penalty",
+    "x_label": "Defense in penalty (0/1)",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0.0,
+       0.1111,
+       0.2222,
+       0.3333,
+       0.4444,
+       0.5556,
+       0.6667,
+       0.7778,
+       0.8889,
+       1.0
+      ],
+      "pd": [
+       0.15871,
+       0.15861,
+       0.16384,
+       0.16968,
+       0.17201,
+       0.1824,
+       0.18788,
+       0.19239,
+       0.2002,
+       0.21161
+      ],
+      "ice_p10": [
+       0.11885,
+       0.13401,
+       0.13721,
+       0.14078,
+       0.13541,
+       0.16159,
+       0.16503,
+       0.1616,
+       0.17066,
+       0.18996
+      ],
+      "ice_p90": [
+       0.18186,
+       0.20332,
+       0.19426,
+       0.21022,
+       0.21062,
+       0.23165,
+       0.21186,
+       0.21767,
+       0.22314,
+       0.23684
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0.0,
+       0.1111,
+       0.2222,
+       0.3333,
+       0.4444,
+       0.5556,
+       0.6667,
+       0.7778,
+       0.8889,
+       1.0
+      ],
+      "pd": [
+       0.15756,
+       0.16003,
+       0.16539,
+       0.17157,
+       0.17505,
+       0.17952,
+       0.18904,
+       0.19501,
+       0.19944,
+       0.21083
+      ],
+      "ice_p10": [
+       0.13401,
+       0.13858,
+       0.14234,
+       0.13821,
+       0.13928,
+       0.15197,
+       0.16066,
+       0.16507,
+       0.16558,
+       0.17169
+      ],
+      "ice_p90": [
+       0.19413,
+       0.20085,
+       0.21473,
+       0.21297,
+       0.20618,
+       0.22594,
+       0.20988,
+       0.22249,
+       0.23819,
+       0.25167
+      ]
+     }
+    ]
+   },
+   {
+    "feature": "def_lineup_commit_sum",
+    "x_label": "Lineup commit-rate sum",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0.12,
+       0.14,
+       0.16,
+       0.18,
+       0.2,
+       0.22,
+       0.24,
+       0.26,
+       0.28,
+       0.3
+      ],
+      "pd": [
+       0.1614,
+       0.16007,
+       0.16237,
+       0.16713,
+       0.17321,
+       0.17322,
+       0.18126,
+       0.18724,
+       0.19367,
+       0.20062
+      ],
+      "ice_p10": [
+       0.14136,
+       0.1206,
+       0.12777,
+       0.13239,
+       0.1381,
+       0.14683,
+       0.15105,
+       0.15642,
+       0.16123,
+       0.1677
+      ],
+      "ice_p90": [
+       0.18452,
+       0.19229,
+       0.20826,
+       0.19484,
+       0.22047,
+       0.20741,
+       0.21154,
+       0.21503,
+       0.22717,
+       0.2447
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0.12,
+       0.14,
+       0.16,
+       0.18,
+       0.2,
+       0.22,
+       0.24,
+       0.26,
+       0.28,
+       0.3
+      ],
+      "pd": [
+       0.16137,
+       0.1588,
+       0.1631,
+       0.1678,
+       0.17079,
+       0.17636,
+       0.1822,
+       0.18772,
+       0.19111,
+       0.2019
+      ],
+      "ice_p10": [
+       0.13682,
+       0.12843,
+       0.12868,
+       0.13402,
+       0.1456,
+       0.15601,
+       0.14617,
+       0.14894,
+       0.15829,
+       0.17982
+      ],
+      "ice_p90": [
+       0.20148,
+       0.17964,
+       0.19494,
+       0.20514,
+       0.2116,
+       0.22314,
+       0.21163,
+       0.21754,
+       0.21242,
+       0.23879
+      ]
+     }
+    ]
+   },
+   {
+    "feature": "clock",
+    "x_label": "Seconds left in period",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0.0,
+       80.0,
+       160.0,
+       240.0,
+       320.0,
+       400.0,
+       480.0,
+       560.0,
+       640.0,
+       720.0
+      ],
+      "pd": [
+       0.15866,
+       0.15784,
+       0.15672,
+       0.15582,
+       0.1544,
+       0.15023,
+       0.1427,
+       0.13797,
+       0.13638,
+       0.12854
+      ],
+      "ice_p10": [
+       0.13083,
+       0.13148,
+       0.11725,
+       0.13555,
+       0.11614,
+       0.12678,
+       0.10363,
+       0.10093,
+       0.11158,
+       0.09288
+      ],
+      "ice_p90": [
+       0.19197,
+       0.19814,
+       0.18667,
+       0.18917,
+       0.1792,
+       0.17102,
+       0.18029,
+       0.16293,
+       0.15864,
+       0.16417
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0.0,
+       80.0,
+       160.0,
+       240.0,
+       320.0,
+       400.0,
+       480.0,
+       560.0,
+       640.0,
+       720.0
+      ],
+      "pd": [
+       0.16196,
+       0.16012,
+       0.15574,
+       0.15402,
+       0.15131,
+       0.14725,
+       0.14458,
+       0.14061,
+       0.1342,
+       0.12863
+      ],
+      "ice_p10": [
+       0.13276,
+       0.12058,
+       0.12448,
+       0.11837,
+       0.12121,
+       0.10929,
+       0.12216,
+       0.11235,
+       0.09903,
+       0.10854
+      ],
+      "ice_p90": [
+       0.1923,
+       0.18311,
+       0.19023,
+       0.17646,
+       0.17261,
+       0.18756,
+       0.19067,
+       0.18101,
+       0.15519,
+       0.15468
+      ]
+     }
+    ]
+   },
+   {
+    "feature": "offense_margin",
+    "x_label": "Offense margin (points)",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       -20.0,
+       -15.5556,
+       -11.1111,
+       -6.6667,
+       -2.2222,
+       2.2222,
+       6.6667,
+       11.1111,
+       15.5556,
+       20.0
+      ],
+      "pd": [
+       0.15702,
+       0.16052,
+       0.15868,
+       0.15368,
+       0.15435,
+       0.15159,
+       0.14926,
+       0.14813,
+       0.1464,
+       0.14131
+      ],
+      "ice_p10": [
+       0.11734,
+       0.12105,
+       0.13571,
+       0.12135,
+       0.12685,
+       0.12837,
+       0.12428,
+       0.12339,
+       0.11889,
+       0.11116
+      ],
+      "ice_p90": [
+       0.18338,
+       0.19004,
+       0.19974,
+       0.18471,
+       0.1999,
+       0.19486,
+       0.18097,
+       0.17006,
+       0.17726,
+       0.1696
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       -20.0,
+       -15.5556,
+       -11.1111,
+       -6.6667,
+       -2.2222,
+       2.2222,
+       6.6667,
+       11.1111,
+       15.5556,
+       20.0
+      ],
+      "pd": [
+       0.15843,
+       0.16104,
+       0.16023,
+       0.1538,
+       0.15442,
+       0.15138,
+       0.14915,
+       0.14645,
+       0.14075,
+       0.14109
+      ],
+      "ice_p10": [
+       0.13259,
+       0.13731,
+       0.12145,
+       0.12504,
+       0.13399,
+       0.12127,
+       0.11296,
+       0.11981,
+       0.11982,
+       0.10134
+      ],
+      "ice_p90": [
+       0.18447,
+       0.18341,
+       0.18355,
+       0.19283,
+       0.17944,
+       0.17592,
+       0.19826,
+       0.18022,
+       0.17494,
+       0.16844
+      ]
+     }
+    ]
+   },
+   {
+    "feature": "prev_end",
+    "x_label": "Previous possession ended by",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "pd": [
+       0.154968,
+       0.199444,
+       0.156031,
+       0.144927,
+       0.216672,
+       0.218517
+      ],
+      "ice_p10": [
+       0.12336,
+       0.16274,
+       0.12194,
+       0.11496,
+       0.1843,
+       0.18762
+      ],
+      "ice_p90": [
+       0.18562,
+       0.23619,
+       0.1917,
+       0.18197,
+       0.24691,
+       0.26619
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "pd": [
+       0.150739,
+       0.1861,
+       0.198187,
+       0.192453,
+       0.145444,
+       0.202166
+      ],
+      "ice_p10": [
+       0.12758,
+       0.16108,
+       0.16534,
+       0.16715,
+       0.12355,
+       0.17113
+      ],
+      "ice_p90": [
+       0.19814,
+       0.21123,
+       0.23158,
+       0.21541,
+       0.17975,
+       0.22229
+      ]
+     }
+    ],
+    "categories": [
+     "Made shot",
+     "Def. rebound",
+     "Turnover",
+     "Period start",
+     "Free throw",
+     "Other"
+    ]
+   },
+   {
+    "feature": "off_lineup_draw_sum",
+    "x_label": "Lineup draw-rate sum",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0.1,
+       0.1244,
+       0.1489,
+       0.1733,
+       0.1978,
+       0.2222,
+       0.2467,
+       0.2711,
+       0.2956,
+       0.32
+      ],
+      "pd": [
+       0.1626,
+       0.16103,
+       0.16535,
+       0.16335,
+       0.1692,
+       0.17195,
+       0.179,
+       0.18609,
+       0.18739,
+       0.19622
+      ],
+      "ice_p10": [
+       0.12912,
+       0.13153,
+       0.14459,
+       0.12924,
+       0.14252,
+       0.14584,
+       0.15768,
+       0.1505,
+       0.15036,
+       0.16448
+      ],
+      "ice_p90": [
+       0.19117,
+       0.19084,
+       0.19019,
+       0.19053,
+       0.1971,
+       0.22151,
+       0.21774,
+       0.236,
+       0.23083,
+       0.23173
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0.1,
+       0.1244,
+       0.1489,
+       0.1733,
+       0.1978,
+       0.2222,
+       0.2467,
+       0.2711,
+       0.2956,
+       0.32
+      ],
+      "pd": [
+       0.16246,
+       0.1626,
+       0.16267,
+       0.16689,
+       0.17124,
+       0.17546,
+       0.1809,
+       0.18524,
+       0.19063,
+       0.19345
+      ],
+      "ice_p10": [
+       0.14121,
+       0.12396,
+       0.12371,
+       0.14044,
+       0.13767,
+       0.13586,
+       0.14808,
+       0.16109,
+       0.16414,
+       0.16776
+      ],
+      "ice_p90": [
+       0.2049,
+       0.19148,
+       0.2121,
+       0.20433,
+       0.19746,
+       0.19981,
+       0.202,
+       0.22377,
+       0.21349,
+       0.22528
+      ]
+     }
+    ]
+   },
+   {
+    "feature": "endgame_window",
+    "x_label": "End-game window (0/1)",
+    "curves": [
+     {
+      "season": "Test A",
+      "x": [
+       0.0,
+       0.1111,
+       0.2222,
+       0.3333,
+       0.4444,
+       0.5556,
+       0.6667,
+       0.7778,
+       0.8889,
+       1.0
+      ],
+      "pd": [
+       0.15746,
+       0.15923,
+       0.16474,
+       0.17012,
+       0.17665,
+       0.18369,
+       0.1932,
+       0.19801,
+       0.20998,
+       0.21834
+      ],
+      "ice_p10": [
+       0.13522,
+       0.13748,
+       0.12694,
+       0.14979,
+       0.13737,
+       0.16123,
+       0.15481,
+       0.1733,
+       0.1744,
+       0.18586
+      ],
+      "ice_p90": [
+       0.19956,
+       0.19551,
+       0.1952,
+       0.19643,
+       0.21226,
+       0.20984,
+       0.23495,
+       0.24576,
+       0.23794,
+       0.24593
+      ]
+     },
+     {
+      "season": "Test B",
+      "x": [
+       0.0,
+       0.1111,
+       0.2222,
+       0.3333,
+       0.4444,
+       0.5556,
+       0.6667,
+       0.7778,
+       0.8889,
+       1.0
+      ],
+      "pd": [
+       0.15848,
+       0.16317,
+       0.16289,
+       0.16938,
+       0.17737,
+       0.18352,
+       0.18928,
+       0.20278,
+       0.20994,
+       0.21926
+      ],
+      "ice_p10": [
+       0.13639,
+       0.14108,
+       0.12325,
+       0.14069,
+       0.13817,
+       0.14794,
+       0.15574,
+       0.16286,
+       0.18761,
+       0.18498
+      ],
+      "ice_p90": [
+       0.19857,
+       0.20654,
+       0.20992,
+       0.20005,
+       0.21547,
+       0.22067,
+       0.23749,
+       0.22693,
+       0.25751,
+       0.2478
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "foul_types": {
+  "rows": [
+   {
+    "target": "y_any",
+    "label": "Any defensive foul",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.02177,
+      "auc": 0.614954,
+      "base_rate": 0.072504
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.0215,
+      "auc": 0.57994,
+      "base_rate": 0.100273
+     }
+    ],
+    "top_features": [
+     "deficit_vs_time",
+     "defense_in_penalty",
+     "def_lineup_commit_sum",
+     "clock",
+     "offense_margin"
+    ]
+   },
+   {
+    "target": "y_shooting",
+    "label": "Shooting fouls",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.0186,
+      "auc": 0.613978,
+      "base_rate": 0.065955
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.01718,
+      "auc": 0.616822,
+      "base_rate": 0.08329
+     }
+    ],
+    "top_features": [
+     "off_lineup_rim_share_mean",
+     "deficit_vs_time",
+     "off_lineup_draw_sum",
+     "clock",
+     "off_star"
+    ]
+   },
+   {
+    "target": "y_nonshooting",
+    "label": "Non-shooting fouls",
+    "per_season": [
+     {
+      "season": "Test A",
+      "mcfadden": 0.02595,
+      "auc": 0.629106,
+      "base_rate": 0.102141
+     },
+     {
+      "season": "Test B",
+      "mcfadden": 0.02536,
+      "auc": 0.583764,
+      "base_rate": 0.072415
+     }
+    ],
+    "top_features": [
+     "defense_in_penalty",
+     "deficit_vs_time",
+     "fouls_to_give_defense",
+     "endgame_window",
+     "def_max_pf"
+    ]
+   }
+  ]
+ },
+ "players": {
+  "min_possessions": 2000,
+  "bootstrap_refits": 200,
+  "groups": [
+   {
+    "role": "defense",
+    "label": "Defenders",
+    "top": [
+     {
+      "name": "Defender D01",
+      "effect": 0.3486,
+      "ci95": [
+       0.274362,
+       0.422838
+      ],
+      "possessions": 5660
+     },
+     {
+      "name": "Defender D02",
+      "effect": 0.3162,
+      "ci95": [
+       0.24825,
+       0.38415
+      ],
+      "possessions": 6974
+     },
+     {
+      "name": "Defender D03",
+      "effect": 0.3122,
+      "ci95": [
+       0.210134,
+       0.414266
+      ],
+      "possessions": 6256
+     },
+     {
+      "name": "Defender D04",
+      "effect": 0.3018,
+      "ci95": [
+       0.213216,
+       0.390384
+      ],
+      "possessions": 2579
+     },
+     {
+      "name": "Defender D05",
+      "effect": 0.301,
+      "ci95": [
+       0.205525,
+       0.396475
+      ],
+      "possessions": 3823
+     },
+     {
+      "name": "Defender D06",
+      "effect": 0.2999,
+      "ci95": [
+       0.188026,
+       0.411774
+      ],
+      "possessions": 5588
+     },
+     {
+      "name": "Defender D07",
+      "effect": 0.2888,
+      "ci95": [
+       0.226929,
+       0.350671
+      ],
+      "possessions": 8230
+     },
+     {
+      "name": "Defender D08",
+      "effect": 0.2803,
+      "ci95": [
+       0.205088,
+       0.355512
+      ],
+      "possessions": 2446
+     },
+     {
+      "name": "Defender D09",
+      "effect": 0.2571,
+      "ci95": [
+       0.140063,
+       0.374137
+      ],
+      "possessions": 6933
+     },
+     {
+      "name": "Defender D10",
+      "effect": 0.2508,
+      "ci95": [
+       0.144617,
+       0.356983
+      ],
+      "possessions": 7379
+     },
+     {
+      "name": "Defender D11",
+      "effect": 0.241,
+      "ci95": [
+       0.180459,
+       0.301541
+      ],
+      "possessions": 4488
+     },
+     {
+      "name": "Defender D12",
+      "effect": 0.2191,
+      "ci95": [
+       0.140873,
+       0.297327
+      ],
+      "possessions": 6602
+     },
+     {
+      "name": "Defender D13",
+      "effect": 0.214,
+      "ci95": [
+       0.129045,
+       0.298955
+      ],
+      "possessions": 8097
+     },
+     {
+      "name": "Defender D14",
+      "effect": 0.2071,
+      "ci95": [
+       0.120818,
+       0.293382
+      ],
+      "possessions": 8077
+     },
+     {
+      "name": "Defender D15",
+      "effect": 0.2021,
+      "ci95": [
+       0.131797,
+       0.272403
+      ],
+      "possessions": 3430
+     },
+     {
+      "name": "Defender D16",
+      "effect": 0.1724,
+      "ci95": [
+       0.1076,
+       0.2372
+      ],
+      "possessions": 6343
+     },
+     {
+      "name": "Defender D17",
+      "effect": 0.086,
+      "ci95": [
+       -0.029396,
+       0.201396
+      ],
+      "possessions": 2580
+     },
+     {
+      "name": "Defender D18",
+      "effect": 0.0814,
+      "ci95": [
+       0.004927,
+       0.157873
+      ],
+      "possessions": 8149
+     },
+     {
+      "name": "Defender D19",
+      "effect": 0.0802,
+      "ci95": [
+       -0.034877,
+       0.195277
+      ],
+      "possessions": 3766
+     },
+     {
+      "name": "Defender D20",
+      "effect": 0.0732,
+      "ci95": [
+       0.003422,
+       0.142978
+      ],
+      "possessions": 3150
+     }
+    ],
+    "bottom": [
+     {
+      "name": "Defender D21",
+      "effect": -0.0611,
+      "ci95": [
+       -0.177256,
+       0.055056
+      ],
+      "possessions": 6749
+     },
+     {
+      "name": "Defender D22",
+      "effect": -0.0617,
+      "ci95": [
+       -0.1301,
+       0.0067
+      ],
+      "possessions": 5332
+     },
+     {
+      "name": "Defender D23",
+      "effect": -0.0843,
+      "ci95": [
+       -0.184342,
+       0.015742
+      ],
+      "possessions": 3793
+     },
+     {
+      "name": "Defender D24",
+      "effect": -0.1088,
+      "ci95": [
+       -0.176325,
+       -0.041275
+      ],
+      "possessions": 2251
+     },
+     {
+      "name": "Defender D25",
+      "effect": -0.1168,
+      "ci95": [
+       -0.195271,
+       -0.038329
+      ],
+      "possessions": 6721
+     },
+     {
+      "name": "Defender D26",
+      "effect": -0.1188,
+      "ci95": [
+       -0.215572,
+       -0.022028
+      ],
+      "possessions": 2159
+     },
+     {
+      "name": "Defender D27",
+      "effect": -0.1252,
+      "ci95": [
+       -0.237802,
+       -0.012598
+      ],
+      "possessions": 7055
+     },
+     {
+      "name": "Defender D28",
+      "effect": -0.1416,
+      "ci95": [
+       -0.249622,
+       -0.033578
+      ],
+      "possessions": 5479
+     },
+     {
+      "name": "Defender D29",
+      "effect": -0.1556,
+      "ci95": [
+       -0.271907,
+       -0.039293
+      ],
+      "possessions": 3225
+     },
+     {
+      "name": "Defender D30",
+      "effect": -0.1604,
+      "ci95": [
+       -0.276364,
+       -0.044436
+      ],
+      "possessions": 8705
+     },
+     {
+      "name": "Defender D31",
+      "effect": -0.1613,
+      "ci95": [
+       -0.273025,
+       -0.049575
+      ],
+      "possessions": 4015
+     },
+     {
+      "name": "Defender D32",
+      "effect": -0.1817,
+      "ci95": [
+       -0.285043,
+       -0.078357
+      ],
+      "possessions": 3152
+     },
+     {
+      "name": "Defender D33",
+      "effect": -0.1861,
+      "ci95": [
+       -0.257364,
+       -0.114836
+      ],
+      "possessions": 5230
+     },
+     {
+      "name": "Defender D34",
+      "effect": -0.211,
+      "ci95": [
+       -0.274092,
+       -0.147908
+      ],
+      "possessions": 2663
+     },
+     {
+      "name": "Defender D35",
+      "effect": -0.2209,
+      "ci95": [
+       -0.317476,
+       -0.124324
+      ],
+      "possessions": 4359
+     },
+     {
+      "name": "Defender D36",
+      "effect": -0.232,
+      "ci95": [
+       -0.340259,
+       -0.123741
+      ],
+      "possessions": 3617
+     },
+     {
+      "name": "Defender D37",
+      "effect": -0.282,
+      "ci95": [
+       -0.375591,
+       -0.188409
+      ],
+      "possessions": 7981
+     },
+     {
+      "name": "Defender D38",
+      "effect": -0.3015,
+      "ci95": [
+       -0.41637,
+       -0.18663
+      ],
+      "possessions": 3212
+     },
+     {
+      "name": "Defender D39",
+      "effect": -0.3025,
+      "ci95": [
+       -0.389271,
+       -0.215729
+      ],
+      "possessions": 7622
+     },
+     {
+      "name": "Defender D40",
+      "effect": -0.3132,
+      "ci95": [
+       -0.425416,
+       -0.200984
+      ],
+      "possessions": 6895
+     }
+    ],
+    "replication": [
+     {
+      "season": "Test A",
+      "r": 0.536717,
+      "n_players": 250
+     },
+     {
+      "season": "Test B",
+      "r": 0.433016,
+      "n_players": 299
+     }
+    ]
+   },
+   {
+    "role": "offense",
+    "label": "Offensive players",
+    "top": [
+     {
+      "name": "Offensive player O01",
+      "effect": 0.3476,
+      "ci95": [
+       0.28469,
+       0.41051
+      ],
+      "possessions": 5849
+     },
+     {
+      "name": "Offensive player O02",
+      "effect": 0.3325,
+      "ci95": [
+       0.253026,
+       0.411974
+      ],
+      "possessions": 3858
+     },
+     {
+      "name": "Offensive player O03",
+      "effect": 0.2861,
+      "ci95": [
+       0.170103,
+       0.402097
+      ],
+      "possessions": 8196
+     },
+     {
+      "name": "Offensive player O04",
+      "effect": 0.2772,
+      "ci95": [
+       0.182849,
+       0.371551
+      ],
+      "possessions": 4245
+     },
+     {
+      "name": "Offensive player O05",
+      "effect": 0.2656,
+      "ci95": [
+       0.156867,
+       0.374333
+      ],
+      "possessions": 7538
+     },
+     {
+      "name": "Offensive player O06",
+      "effect": 0.2412,
+      "ci95": [
+       0.152017,
+       0.330383
+      ],
+      "possessions": 2784
+     },
+     {
+      "name": "Offensive player O07",
+      "effect": 0.2391,
+      "ci95": [
+       0.125815,
+       0.352385
+      ],
+      "possessions": 2690
+     },
+     {
+      "name": "Offensive player O08",
+      "effect": 0.2316,
+      "ci95": [
+       0.128821,
+       0.334379
+      ],
+      "possessions": 5509
+     },
+     {
+      "name": "Offensive player O09",
+      "effect": 0.2235,
+      "ci95": [
+       0.153745,
+       0.293255
+      ],
+      "possessions": 6083
+     },
+     {
+      "name": "Offensive player O10",
+      "effect": 0.1494,
+      "ci95": [
+       0.073412,
+       0.225388
+      ],
+      "possessions": 8877
+     },
+     {
+      "name": "Offensive player O11",
+      "effect": 0.1485,
+      "ci95": [
+       0.065543,
+       0.231457
+      ],
+      "possessions": 2386
+     },
+     {
+      "name": "Offensive player O12",
+      "effect": 0.138,
+      "ci95": [
+       0.045369,
+       0.230631
+      ],
+      "possessions": 4874
+     },
+     {
+      "name": "Offensive player O13",
+      "effect": 0.1172,
+      "ci95": [
+       0.0121,
+       0.2223
+      ],
+      "possessions": 8765
+     },
+     {
+      "name": "Offensive player O14",
+      "effect": 0.1116,
+      "ci95": [
+       0.037637,
+       0.185563
+      ],
+      "possessions": 6653
+     },
+     {
+      "name": "Offensive player O15",
+      "effect": 0.0983,
+      "ci95": [
+       0.009037,
+       0.187563
+      ],
+      "possessions": 2375
+     },
+     {
+      "name": "Offensive player O16",
+      "effect": 0.0928,
+      "ci95": [
+       0.004596,
+       0.181004
+      ],
+      "possessions": 8510
+     },
+     {
+      "name": "Offensive player O17",
+      "effect": 0.081,
+      "ci95": [
+       -0.00923,
+       0.17123
+      ],
+      "possessions": 2944
+     },
+     {
+      "name": "Offensive player O18",
+      "effect": 0.0791,
+      "ci95": [
+       0.009912,
+       0.148288
+      ],
+      "possessions": 7648
+     },
+     {
+      "name": "Offensive player O19",
+      "effect": 0.0718,
+      "ci95": [
+       -0.039292,
+       0.182892
+      ],
+      "possessions": 6405
+     },
+     {
+      "name": "Offensive player O20",
+      "effect": 0.0503,
+      "ci95": [
+       -0.027353,
+       0.127953
+      ],
+      "possessions": 5267
+     }
+    ],
+    "bottom": [
+     {
+      "name": "Offensive player O21",
+      "effect": -0.0637,
+      "ci95": [
+       -0.160947,
+       0.033547
+      ],
+      "possessions": 3234
+     },
+     {
+      "name": "Offensive player O22",
+      "effect": -0.074,
+      "ci95": [
+       -0.14027,
+       -0.00773
+      ],
+      "possessions": 7133
+     },
+     {
+      "name": "Offensive player O23",
+      "effect": -0.0974,
+      "ci95": [
+       -0.197282,
+       0.002482
+      ],
+      "possessions": 8218
+     },
+     {
+      "name": "Offensive player O24",
+      "effect": -0.1174,
+      "ci95": [
+       -0.186149,
+       -0.048651
+      ],
+      "possessions": 3510
+     },
+     {
+      "name": "Offensive player O25",
+      "effect": -0.1562,
+      "ci95": [
+       -0.237447,
+       -0.074953
+      ],
+      "possessions": 6016
+     },
+     {
+      "name": "Offensive player O26",
+      "effect": -0.1614,
+      "ci95": [
+       -0.233141,
+       -0.089659
+      ],
+      "possessions": 8571
+     },
+     {
+      "name": "Offensive player O27",
+      "effect": -0.201,
+      "ci95": [
+       -0.298881,
+       -0.103119
+      ],
+      "possessions": 3897
+     },
+     {
+      "name": "Offensive player O28",
+      "effect": -0.2013,
+      "ci95": [
+       -0.271498,
+       -0.131102
+      ],
+      "possessions": 3347
+     },
+     {
+      "name": "Offensive player O29",
+      "effect": -0.2164,
+      "ci95": [
+       -0.330311,
+       -0.102489
+      ],
+      "possessions": 3025
+     },
+     {
+      "name": "Offensive player O30",
+      "effect": -0.217,
+      "ci95": [
+       -0.303859,
+       -0.130141
+      ],
+      "possessions": 2364
+     },
+     {
+      "name": "Offensive player O31",
+      "effect": -0.2229,
+      "ci95": [
+       -0.33927,
+       -0.10653
+      ],
+      "possessions": 7449
+     },
+     {
+      "name": "Offensive player O32",
+      "effect": -0.2239,
+      "ci95": [
+       -0.317431,
+       -0.130369
+      ],
+      "possessions": 7079
+     },
+     {
+      "name": "Offensive player O33",
+      "effect": -0.2532,
+      "ci95": [
+       -0.369229,
+       -0.137171
+      ],
+      "possessions": 7549
+     },
+     {
+      "name": "Offensive player O34",
+      "effect": -0.2548,
+      "ci95": [
+       -0.372285,
+       -0.137315
+      ],
+      "possessions": 7106
+     },
+     {
+      "name": "Offensive player O35",
+      "effect": -0.2938,
+      "ci95": [
+       -0.37038,
+       -0.21722
+      ],
+      "possessions": 5980
+     },
+     {
+      "name": "Offensive player O36",
+      "effect": -0.2967,
+      "ci95": [
+       -0.387883,
+       -0.205517
+      ],
+      "possessions": 2087
+     },
+     {
+      "name": "Offensive player O37",
+      "effect": -0.305,
+      "ci95": [
+       -0.384582,
+       -0.225418
+      ],
+      "possessions": 2044
+     },
+     {
+      "name": "Offensive player O38",
+      "effect": -0.3207,
+      "ci95": [
+       -0.420296,
+       -0.221104
+      ],
+      "possessions": 5387
+     },
+     {
+      "name": "Offensive player O39",
+      "effect": -0.34,
+      "ci95": [
+       -0.441326,
+       -0.238674
+      ],
+      "possessions": 8791
+     },
+     {
+      "name": "Offensive player O40",
+      "effect": -0.346,
+      "ci95": [
+       -0.406454,
+       -0.285546
+      ],
+      "possessions": 2073
+     }
+    ],
+    "replication": [
+     {
+      "season": "Test A",
+      "r": 0.561199,
+      "n_players": 286
+     },
+     {
+      "season": "Test B",
+      "r": 0.534518,
+      "n_players": 247
+     }
+    ]
+   }
+  ]
+ },
+ "referees": {
+  "variance": [
+   {
+    "sample": "Training seasons",
+    "source": "out-of-fold offsets",
+    "variance_logit": 0.004624,
+    "ci95": [
+     0.001624,
+     0.007624
+    ],
+    "share_between_game": 0.192805,
+    "games": 1813,
+    "officials": 80
+   },
+   {
+    "sample": "Test A",
+    "source": "test season",
+    "variance_logit": 0.011287,
+    "ci95": [
+     0.008287,
+     0.014287
+    ],
+    "share_between_game": 0.248037,
+    "games": 2122,
+    "officials": 82
+   },
+   {
+    "sample": "Test B",
+    "source": "test season",
+    "variance_logit": 0.011689,
+    "ci95": [
+     0.008689,
+     0.014689
+    ],
+    "share_between_game": 0.124269,
+    "games": 2046,
+    "officials": 80
+   }
+  ],
+  "officials_top": [
+   {
+    "name": "Official R01",
+    "effect": 0.1084,
+    "sd": 0.022241,
+    "games": 574
+   },
+   {
+    "name": "Official R02",
+    "effect": 0.0975,
+    "sd": 0.033373,
+    "games": 356
+   },
+   {
+    "name": "Official R03",
+    "effect": 0.0972,
+    "sd": 0.039945,
+    "games": 252
+   },
+   {
+    "name": "Official R04",
+    "effect": 0.0906,
+    "sd": 0.038062,
+    "games": 495
+   },
+   {
+    "name": "Official R05",
+    "effect": 0.0379,
+    "sd": 0.022788,
+    "games": 495
+   },
+   {
+    "name": "Official R06",
+    "effect": 0.0378,
+    "sd": 0.022006,
+    "games": 300
+   },
+   {
+    "name": "Official R07",
+    "effect": 0.0295,
+    "sd": 0.039847,
+    "games": 247
+   },
+   {
+    "name": "Official R08",
+    "effect": 0.0284,
+    "sd": 0.034128,
+    "games": 538
+   },
+   {
+    "name": "Official R09",
+    "effect": 0.0245,
+    "sd": 0.020747,
+    "games": 469
+   },
+   {
+    "name": "Official R10",
+    "effect": 0.0241,
+    "sd": 0.031355,
+    "games": 173
+   }
+  ],
+  "officials_bottom": [
+   {
+    "name": "Official R11",
+    "effect": -0.0405,
+    "sd": 0.028038,
+    "games": 383
+   },
+   {
+    "name": "Official R12",
+    "effect": -0.0459,
+    "sd": 0.031235,
+    "games": 338
+   },
+   {
+    "name": "Official R13",
+    "effect": -0.0464,
+    "sd": 0.03421,
+    "games": 366
+   },
+   {
+    "name": "Official R14",
+    "effect": -0.0479,
+    "sd": 0.03732,
+    "games": 256
+   },
+   {
+    "name": "Official R15",
+    "effect": -0.0597,
+    "sd": 0.026868,
+    "games": 480
+   },
+   {
+    "name": "Official R16",
+    "effect": -0.0674,
+    "sd": 0.039016,
+    "games": 470
+   },
+   {
+    "name": "Official R17",
+    "effect": -0.0953,
+    "sd": 0.034758,
+    "games": 328
+   },
+   {
+    "name": "Official R18",
+    "effect": -0.098,
+    "sd": 0.025414,
+    "games": 283
+   },
+   {
+    "name": "Official R19",
+    "effect": -0.1054,
+    "sd": 0.030696,
+    "games": 182
+   },
+   {
+    "name": "Official R20",
+    "effect": -0.1187,
+    "sd": 0.028579,
+    "games": 399
+   }
+  ],
+  "pbp_sensitivity": [
+   {
+    "season": "Test A",
+    "delta_logloss": -0.000259,
+    "ci95": [
+     -0.000459,
+     -5.9e-05
+    ]
+   },
+   {
+    "season": "Test B",
+    "delta_logloss": -2e-05,
+    "ci95": [
+     -0.00022,
+     0.00018
+    ]
+   }
+  ]
+ },
+ "crowd": {
+  "selection_note": "Attendance comes only from Last Two Minute reports, which exist for close finishes. This subset is selected on a close score late in the game and does not represent all possessions.",
+  "l2m": {
+   "games": 1005,
+   "possessions": 11348,
+   "terms": [
+    {
+     "term": "defense_home",
+     "estimate": -0.041,
+     "ci95": [
+      -0.091,
+      0.009
+     ]
+    },
+    {
+     "term": "defense_home × empty_arena",
+     "estimate": 0.028,
+     "ci95": [
+      -0.062,
+      0.118
+     ]
+    },
+    {
+     "term": "defense_home × log1p(attendance)",
+     "estimate": -0.012,
+     "ci95": [
+      -0.032,
+      0.008
+     ]
+    }
+   ]
+  },
+  "home_by_season": [
+   {
+    "season": "Training season 1",
+    "note": "mostly empty arenas",
+    "estimate": -0.004,
+    "ci95": [
+     -0.029,
+     0.021
+    ]
+   },
+   {
+    "season": "Training season 2",
+    "note": null,
+    "estimate": -0.021,
+    "ci95": [
+     -0.046,
+     0.004
+    ]
+   },
+   {
+    "season": "Training season 3",
+    "note": null,
+    "estimate": -0.018,
+    "ci95": [
+     -0.043,
+     0.007
+    ]
+   },
+   {
+    "season": "Training season 4",
+    "note": null,
+    "estimate": -0.024,
+    "ci95": [
+     -0.049,
+     0.001
+    ]
+   },
+   {
+    "season": "Test A",
+    "note": null,
+    "estimate": -0.019,
+    "ci95": [
+     -0.044,
+     0.006
+    ]
+   },
+   {
+    "season": "Test B",
+    "note": null,
+    "estimate": -0.015,
+    "ci95": [
+     -0.04,
+     0.01
+    ]
+   }
+  ]
+ },
+ "history": {
+  "terms": [
+   {
+    "term": "foul_differential",
+    "estimate": -0.031,
+    "ci95": [
+     -0.039,
+     -0.023
+    ]
+   },
+   {
+    "term": "recent_foul",
+    "estimate": 0.012,
+    "ci95": [
+     -0.008,
+     0.032
+    ]
+   },
+   {
+    "term": "lag_1",
+    "estimate": 0.0186,
+    "ci95": [
+     0.0006,
+     0.0366
+    ]
+   },
+   {
+    "term": "lag_2",
+    "estimate": 0.0096,
+    "ci95": [
+     -0.0084,
+     0.0276
+    ]
+   },
+   {
+    "term": "lag_3",
+    "estimate": 0.0123,
+    "ci95": [
+     -0.0057,
+     0.0303
+    ]
+   },
+   {
+    "term": "lag_4",
+    "estimate": 0.0012,
+    "ci95": [
+     -0.0168,
+     0.0192
+    ]
+   },
+   {
+    "term": "lag_5",
+    "estimate": 0.0093,
+    "ci95": [
+     -0.0087,
+     0.0273
+    ]
+   },
+   {
+    "term": "lag_6",
+    "estimate": 0.0083,
+    "ci95": [
+     -0.0097,
+     0.0263
+    ]
+   },
+   {
+    "term": "lag_7",
+    "estimate": 0.0013,
+    "ci95": [
+     -0.0167,
+     0.0193
+    ]
+   },
+   {
+    "term": "lag_8",
+    "estimate": 0.0043,
+    "ci95": [
+     -0.0137,
+     0.0223
+    ]
+   },
+   {
+    "term": "lag_9",
+    "estimate": 0.0053,
+    "ci95": [
+     -0.0127,
+     0.0233
+    ]
+   },
+   {
+    "term": "lag_10",
+    "estimate": -0.005,
+    "ci95": [
+     -0.023,
+     0.013
+    ]
+   }
+  ],
+  "group_added": [
+   {
+    "season": "Test A",
+    "delta_logloss": -8.4e-05,
+    "ci95": [
+     -0.000234,
+     6.6e-05
+    ]
+   },
+   {
+    "season": "Test B",
+    "delta_logloss": -0.000138,
+    "ci95": [
+     -0.000288,
+     1.2e-05
+    ]
+   }
+  ]
+ },
+ "learning_curve": {
+  "fractions": [
+   0.1,
+   0.2,
+   0.35,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "seeds": 3,
+  "points": [
+   {
+    "eval_set": "Tuning fold",
+    "n_games": 520,
+    "skill_mean": -0.01266,
+    "skill_min": -0.01334,
+    "skill_max": -0.01144
+   },
+   {
+    "eval_set": "Tuning fold",
+    "n_games": 1040,
+    "skill_mean": -0.00302,
+    "skill_min": -0.00349,
+    "skill_max": -0.00181
+   },
+   {
+    "eval_set": "Tuning fold",
+    "n_games": 1820,
+    "skill_mean": 0.00282,
+    "skill_min": 0.00197,
+    "skill_max": 0.0034
+   },
+   {
+    "eval_set": "Tuning fold",
+    "n_games": 2600,
+    "skill_mean": 0.00608,
+    "skill_min": 0.00573,
+    "skill_max": 0.00721
+   },
+   {
+    "eval_set": "Tuning fold",
+    "n_games": 3900,
+    "skill_mean": 0.00925,
+    "skill_min": 0.00822,
+    "skill_max": 0.00965
+   },
+   {
+    "eval_set": "Tuning fold",
+    "n_games": 5200,
+    "skill_mean": 0.01103,
+    "skill_min": 0.00978,
+    "skill_max": 0.01137
+   },
+   {
+    "eval_set": "Test A",
+    "n_games": 520,
+    "skill_mean": -0.01273,
+    "skill_min": -0.01308,
+    "skill_max": -0.01202
+   },
+   {
+    "eval_set": "Test A",
+    "n_games": 1040,
+    "skill_mean": -0.00314,
+    "skill_min": -0.00421,
+    "skill_max": -0.00213
+   },
+   {
+    "eval_set": "Test A",
+    "n_games": 1820,
+    "skill_mean": 0.0026,
+    "skill_min": 0.00217,
+    "skill_max": 0.00369
+   },
+   {
+    "eval_set": "Test A",
+    "n_games": 2600,
+    "skill_mean": 0.00615,
+    "skill_min": 0.00484,
+    "skill_max": 0.00695
+   },
+   {
+    "eval_set": "Test A",
+    "n_games": 3900,
+    "skill_mean": 0.00904,
+    "skill_min": 0.00808,
+    "skill_max": 0.00921
+   },
+   {
+    "eval_set": "Test A",
+    "n_games": 5200,
+    "skill_mean": 0.0103,
+    "skill_min": 0.00958,
+    "skill_max": 0.01139
+   },
+   {
+    "eval_set": "Test B",
+    "n_games": 520,
+    "skill_mean": -0.01608,
+    "skill_min": -0.01699,
+    "skill_max": -0.01572
+   },
+   {
+    "eval_set": "Test B",
+    "n_games": 1040,
+    "skill_mean": -0.00691,
+    "skill_min": -0.00737,
+    "skill_max": -0.00595
+   },
+   {
+    "eval_set": "Test B",
+    "n_games": 1820,
+    "skill_mean": -0.00129,
+    "skill_min": -0.00157,
+    "skill_max": -2e-05
+   },
+   {
+    "eval_set": "Test B",
+    "n_games": 2600,
+    "skill_mean": 0.00189,
+    "skill_min": 0.00129,
+    "skill_max": 0.00318
+   },
+   {
+    "eval_set": "Test B",
+    "n_games": 3900,
+    "skill_mean": 0.00502,
+    "skill_min": 0.00445,
+    "skill_max": 0.00547
+   },
+   {
+    "eval_set": "Test B",
+    "n_games": 5200,
+    "skill_mean": 0.00665,
+    "skill_min": 0.00624,
+    "skill_max": 0.00771
+   }
+  ],
+  "fit": [
+   {
+    "eval_set": "Tuning fold",
+    "a": 0.0235,
+    "b": 0.6,
+    "c": 0.45
+   },
+   {
+    "eval_set": "Test A",
+    "a": 0.0232,
+    "b": 0.6,
+    "c": 0.45
+   },
+   {
+    "eval_set": "Test B",
+    "a": 0.0195,
+    "b": 0.6,
+    "c": 0.45
+   }
+  ],
+  "extrapolation_note": "The fitted asymptote extrapolates beyond the data and is descriptive only."
+ },
+ "calibration": {
+  "bins": 10,
+  "reliability": [
+   {
+    "season": "Test A",
+    "bins": [
+     {
+      "mean_pred": 0.095,
+      "observed": 0.1015,
+      "n": 25857
+     },
+     {
+      "mean_pred": 0.1199,
+      "observed": 0.1145,
+      "n": 23958
+     },
+     {
+      "mean_pred": 0.1466,
+      "observed": 0.1431,
+      "n": 24349
+     },
+     {
+      "mean_pred": 0.1751,
+      "observed": 0.1828,
+      "n": 26169
+     },
+     {
+      "mean_pred": 0.2054,
+      "observed": 0.2014,
+      "n": 24880
+     },
+     {
+      "mean_pred": 0.2375,
+      "observed": 0.2418,
+      "n": 24783
+     },
+     {
+      "mean_pred": 0.2714,
+      "observed": 0.2716,
+      "n": 24055
+     },
+     {
+      "mean_pred": 0.3071,
+      "observed": 0.3148,
+      "n": 23645
+     },
+     {
+      "mean_pred": 0.3446,
+      "observed": 0.3423,
+      "n": 23369
+     },
+     {
+      "mean_pred": 0.3839,
+      "observed": 0.3835,
+      "n": 26275
+     }
+    ]
+   },
+   {
+    "season": "Test B",
+    "bins": [
+     {
+      "mean_pred": 0.095,
+      "observed": 0.1005,
+      "n": 24731
+     },
+     {
+      "mean_pred": 0.1199,
+      "observed": 0.1264,
+      "n": 25322
+     },
+     {
+      "mean_pred": 0.1466,
+      "observed": 0.1533,
+      "n": 25826
+     },
+     {
+      "mean_pred": 0.1751,
+      "observed": 0.1697,
+      "n": 25544
+     },
+     {
+      "mean_pred": 0.2054,
+      "observed": 0.2014,
+      "n": 25588
+     },
+     {
+      "mean_pred": 0.2375,
+      "observed": 0.2301,
+      "n": 24462
+     },
+     {
+      "mean_pred": 0.2714,
+      "observed": 0.2776,
+      "n": 24253
+     },
+     {
+      "mean_pred": 0.3071,
+      "observed": 0.3111,
+      "n": 23735
+     },
+     {
+      "mean_pred": 0.3446,
+      "observed": 0.3497,
+      "n": 24563
+     },
+     {
+      "mean_pred": 0.3839,
+      "observed": 0.3783,
+      "n": 23858
+     }
+    ]
+   }
+  ],
+  "classification": {
+   "threshold": 0.214,
+   "threshold_source": "maximizing out-of-fold F1 on the training seasons (5-fold, grouped by game)",
+   "rows": [
+    {
+     "season": "Test A",
+     "subset": "All possessions",
+     "precision": 0.2006,
+     "recall": 0.2763,
+     "f1": 0.2324,
+     "tn": 153589,
+     "fp": 39792,
+     "fn": 26152,
+     "tp": 9984
+    },
+    {
+     "season": "Test A",
+     "subset": "End game",
+     "precision": 0.2017,
+     "recall": 0.2297,
+     "f1": 0.2148,
+     "tn": 151812,
+     "fp": 36460,
+     "fn": 30892,
+     "tp": 9211
+    },
+    {
+     "season": "Test A",
+     "subset": "Rest of game",
+     "precision": 0.2547,
+     "recall": 0.2624,
+     "f1": 0.2585,
+     "tn": 159458,
+     "fp": 31866,
+     "fn": 30606,
+     "tp": 10888
+    },
+    {
+     "season": "Test B",
+     "subset": "All possessions",
+     "precision": 0.2297,
+     "recall": 0.3144,
+     "f1": 0.2655,
+     "tn": 160518,
+     "fp": 40015,
+     "fn": 26018,
+     "tp": 11934
+    },
+    {
+     "season": "Test B",
+     "subset": "End game",
+     "precision": 0.2659,
+     "recall": 0.3216,
+     "f1": 0.2911,
+     "tn": 169096,
+     "fp": 37321,
+     "fn": 28526,
+     "tp": 13521
+    },
+    {
+     "season": "Test B",
+     "subset": "Rest of game",
+     "precision": 0.2951,
+     "recall": 0.3271,
+     "f1": 0.3103,
+     "tn": 169695,
+     "fp": 31580,
+     "fn": 27205,
+     "tp": 13223
+    }
+   ]
+  }
+ },
+ "playoffs_descriptive": {
+  "label": "Test B playoffs alone, descriptive",
+  "games": 31,
+  "possessions": 6200,
+  "mcfadden": 0.0121,
+  "auc": 0.574,
+  "delta_logloss": -0.0009,
+  "ci95": [
+   -0.0031,
+   0.0012
+  ]
+ },
+ "replay": {
+  "script": "replay_primary.py (sample)",
+  "script_sha256": "sample-not-a-hash",
+  "decision_replay": "real_but_below_bar",
+  "seasons": [
+   {
+    "season": "Test A",
+    "mcfadden_replay": 0.02108,
+    "ci_replay": [
+     -0.002783,
+     -0.001337
+    ]
+   },
+   {
+    "season": "Test B",
+    "mcfadden_replay": 0.01805,
+    "ci_replay": [
+     -0.002408,
+     -0.000668
+    ]
+   }
+  ]
+ },
+ "provenance": {
+  "spec_id": "foul-predictor-v1",
+  "spec_sha256": "sample-not-a-hash",
+  "freeze_tag": "sample-no-tag",
+  "freeze_commit": "sample-no-commit",
+  "manifest_sha256": "sample-not-a-hash",
+  "feature_table_digest": "sample-not-a-hash",
+  "cohort_ledger_sha256": "sample-not-a-hash",
+  "modules": {
+   "foul_state": "sample-not-a-hash",
+   "foul_features": "sample-not-a-hash",
+   "foul_sequences": "sample-not-a-hash",
+   "foul_model": "sample-not-a-hash",
+   "foul_eval": "sample-not-a-hash",
+   "foul_analysis": "sample-not-a-hash",
+   "foul_runner": "sample-not-a-hash",
+   "foul_spec": "sample-not-a-hash",
+   "foul_parser": "sample-not-a-hash",
+   "foul_cohort": "sample-not-a-hash",
+   "foul_archives": "sample-not-a-hash",
+   "foul_metadata": "sample-not-a-hash",
+   "foul_lock": "sample-not-a-hash",
+   "foul_guard": "sample-not-a-hash"
+  },
+  "environment": {
+   "python": "sample",
+   "scikit-learn": "sample",
+   "lightgbm": "sample",
+   "torch": "sample",
+   "shap": "sample",
+   "statsmodels": "sample"
+  },
+  "receipts": [
+   {
+    "season": "Test A",
+    "receipt_sha256": "sample-not-a-hash",
+    "scored_at_utc": "not scored (sample)"
+   },
+   {
+    "season": "Test B",
+    "receipt_sha256": "sample-not-a-hash",
+    "scored_at_utc": "not scored (sample)"
+   }
+  ]
+ }
+}
