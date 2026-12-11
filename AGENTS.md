@@ -2,11 +2,11 @@
 
 ## Product and scope
 
-Python research pipeline and a static HTML/CSS/JavaScript game explorer. The v2 rewrite prioritizes a defensible recorded-foul prediction study, one traceable dataset, and an independently audited possession reconstruction. The existing WMI release remains a retrospective descriptive benchmark.
+Python research pipeline and a static HTML/CSS/JavaScript game explorer. The active study (since 2026-12-11) asks **which information available at possession start best predicts a called defensive foul**; follow `docs/FOUL_PREDICTOR_PLAN.pdf` (HTML source beside it) and `research/foul_predictors_2026_12_11/`. The recent-foul-history comparison (`plan-stage5-v1`) is a completed sub-study. The v2 rewrite still prioritizes one traceable dataset and an audited possession reconstruction. The existing WMI release remains a retrospective descriptive benchmark.
 
 ## Read first
 
-Read this file, `STATUS.md`, and the task-relevant sections of `docs/RESEARCH_PROTOCOL.md` and `docs/REWRITE_PLAN.md`. For legacy formula or interpretation work, read `PROJECT/Definitions for NBA Analytics Research - Ryan Kalfus (2026).md`. Read only the implementation and tests needed for the task. This reading order supersedes the older requirement to reread every PROJECT file before every action.
+Read this file, `STATUS.md`, the relevant stage of `docs/FOUL_PREDICTOR_PLAN.html`, and the task-relevant sections of `docs/RESEARCH_PROTOCOL.md` and `docs/REWRITE_PLAN.md`. For legacy formula or interpretation work, read `PROJECT/Definitions for NBA Analytics Research - Ryan Kalfus (2026).md`. Read only the implementation and tests needed for the task. This reading order supersedes the older requirement to reread every PROJECT file before every action.
 
 ## Layout
 

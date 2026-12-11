@@ -178,3 +178,13 @@ Reason: after `meeting-ab-v1` ran, the user shared the Google Doc `project_plan`
 - Keep the playoff indicator although no training fold contains playoff games; report the 2024–25 playoffs separately.
 - Use 2,000 whole-game bootstrap resamples stratified by test season, clip probabilities to `[1e-6, 1 - 1e-6]`, and report calibration intercept and slope. No meaningful-gain threshold is set.
 - Extend the exploratory loader to a list of season/game-type cohorts and a plan-declared row ceiling (1,000,000 for this plan, enforced at 1,500,000 overall); v1 and v2 plans keep their behavior. Commit and push the plan and code before the first fit. Every season remains previously exposed, so results are retrospective development evidence only.
+
+## 2026-12-11 — Pivot to "what predicts a foul?" and start Stage 0
+
+Reason: in the Session 4 meeting the tutor redirected the project from "can recent foul history improve foul prediction?" (answered: negligibly, and in the opposite direction) to "what improves the prediction of a foul?", and assigned a research report on candidate predictors, a "good enough" performance bar with a chosen metric, a staged plan as a PDF in `docs/`, and execution of the plan.
+
+- The new primary question is which possession-start information best predicts a called defensive foul, and how much skill play-by-play data can achieve. The target Y_t is unchanged. `plan-stage5-v1` stays the completed answer to the history question and becomes a section of the paper.
+- Proposed primary metric: held-out McFadden log-loss skill over the base rate. Proposed bar: the paired log-loss improvement over the frozen Stage 5 context logistic has a 95% whole-game interval excluding zero, and McFadden skill ≥ 0.02. The bar was committed (`048e730`) before any multi-feature model was fitted. It is pending Ryan's and the tutor's sign-off and must be frozen before any test-season outcome is read.
+- Stage 0 exploration uses only 2020-21 (train) and 2021-22 (validation). Those seasons are now exposed for this study. Test seasons are 2024-25 (retrospective; previously exposed for a different question) and 2025-26 (newly available upstream; never used by the v2 pipeline, although a legacy descriptive WMI snapshot touched part of it).
+- Gradient-boosted trees are the main model. Team identity is excluded from the trees because Stage 0 showed it overfits across seasons. A sequence model is optional and cannot move the bar.
+- Importance claims rest on drop-group refit ablation with whole-game bootstrap intervals. Permutation importance and partial dependence are descriptive. No causal or referee-intent claims.

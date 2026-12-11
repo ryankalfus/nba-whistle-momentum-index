@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What Predicts an NBA Foul? Project Plan</title>
+<style>
+  @page { size: Letter; margin: 0.75in 0.8in; }
+  :root { --ink:#1b1d21; --muted:#5b6170; --rule:#d9dce3; --accent:#1f5f99; --soft:#f3f5f9; }
+  body { font: 10.5pt/1.45 "Charter","Georgia",serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font: 700 21pt/1.15 "Helvetica Neue",Arial,sans-serif; margin:0 0 4pt; }
+  h2 { font: 700 13pt/1.2 "Helvetica Neue",Arial,sans-serif; color: var(--accent); margin: 18pt 0 5pt;
+       border-bottom: 1px solid var(--rule); padding-bottom: 3pt; break-after: avoid; }
+  h3 { font: 700 10.5pt/1.2 "Helvetica Neue",Arial,sans-serif; margin: 11pt 0 3pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
+  li { margin: 1.5pt 0; }
+  .sub { color: var(--muted); font: 10pt/1.4 "Helvetica Neue",Arial,sans-serif; margin-bottom: 10pt; }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 7pt 10pt; margin: 6pt 0 9pt; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 9pt; font: 9pt/1.35 "Helvetica Neue",Arial,sans-serif; break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 700; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font: 8.8pt "SF Mono",Menlo,monospace; background: var(--soft); padding: 0 2pt; }
+  .stage { border: 1px solid var(--rule); border-radius: 4pt; padding: 6pt 10pt 4pt; margin: 7pt 0; break-inside: avoid; }
+  .stage h3 { margin-top: 2pt; }
+  .tag { font: 700 8pt "Helvetica Neue",Arial,sans-serif; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .small { font-size: 9pt; color: var(--muted); }
+  img { max-width: 100%; }
+</style>
+</head>
+<body>
+
+<h1>What Predicts an NBA Foul?</h1>
+<div class="sub">Project plan · Ryan Kalfus · Indigo Researcher program · 11 December 2026<br>
+Successor to the recent-foul-history study (plan-stage5-v1). Written for staged hand-off to an AI coding agent.</div>
+
+<div class="box"><b>In one sentence:</b> build the best possible model of whether a defensive foul will be called on an NBA possession, using only what is known when the possession starts, then use ablation and feature-importance tests to find which kinds of information matter most.</div>
+
+<h2>1. Background and problem statement</h2>
+<p>Defensive fouls decide free throws, foul trouble and the bonus, and so shape how games are played and won. The previous stage of this project asked one narrow question: does a foul in the last two possessions help predict a foul now? The answer was almost no. Adding the history flag improved held-out log loss by about 0.011%, and the small effect ran in the opposite direction from "momentum". The context-only model itself was weak: ROC AUC about 0.55.</p>
+<p>That raises the broader and more useful question: <b>what information does predict a foul call?</b> Published work studies single factors one at a time: referees, home crowds, stars, foul differential and end-game strategy. Nobody has compared all of them inside one possession-level prediction model with honest held-out testing.</p>
+
+<h2>2. Motivation</h2>
+<ul>
+<li><b>Coaches and players:</b> knowing when and against whom fouls are likely informs substitutions, defensive matchups and end-game strategy.</li>
+<li><b>Officiating research:</b> a calibrated baseline of "expected fouls" is what you need before asking whether any referee, crew or game deviates from it.</li>
+<li><b>Methods:</b> fouls are a noisy, human-decided outcome. Learning how far play-by-play data can predict them, and where the limit is, is a contribution of its own.</li>
+</ul>
+
+<h2>3. Research question</h2>
+<div class="box"><b>Main:</b> Which information available at the start of an NBA possession best predicts whether at least one defensive foul will be called during it, and how much predictive skill can play-by-play data achieve?<br>
+<b>Sub-questions:</b> (a) Does a flexible model (gradient-boosted trees, and optionally a sequence model) beat logistic regression? (b) Which feature groups carry unique information (removing them hurts), and which only duplicate others? (c) How much of the predictability comes from deliberate end-game fouling rather than ordinary play?</div>
+<p><b>Target:</b> Y<sub>t</sub> = 1 if possession t contains at least one counted defensive foul (personal, shooting, loose ball, flagrant, clear path, away-from-play, take, transition take), else 0. Offensive fouls, technicals and double fouls are excluded. This is a recorded call, not a judgment of whether the call was correct. About 17% of possessions are 1s. The target is the same as in Stage 5, so the two studies are directly comparable.</p>
+
+<h2>4. Project goals</h2>
+<ol>
+<li>Freeze a "good enough" bar and the evaluation plan <i>before</i> any test-season outcome is examined (§10).</li>
+<li>Build a leakage-safe possession-start feature table covering every candidate predictor family in §8.</li>
+<li>Train logistic regression and gradient-boosted tree models. Add a sequence model only if Stage 4 shows trees leave room.</li>
+<li>Rank feature groups by drop-group ablation and grouped permutation importance, with whole-game bootstrap confidence intervals.</li>
+<li>Run the frozen model once on the held-out seasons, report against the bar, and write the paper.</li>
+</ol>
+
+<h2>5. Original contribution / novelty</h2>
+<ul>
+<li>As far as our literature review found, the <b>first possession-level, play-by-play-only foul-prediction model</b> with honest held-out evaluation. The closest published benchmark is a November 2026 tracking-data preprint (Guan &amp; Zhou, arXiv 2611.39689). It reports AUC 0.543 for context-only features and 0.84–0.87 once player positions during the play are added. We measure what is achievable <i>before</i> the play starts.</li>
+<li><b>One model, many hypotheses.</b> Referee, lineup, foul-trouble, end-game, schedule and "evening-out" effects are compared side by side, each with an uncertainty interval for its unique contribution.</li>
+<li><b>Leakage-safe player and referee rates.</b> These are computed only from games on earlier dates, with shrinkage toward the league average.</li>
+<li><b>Reproducibility:</b> hash-verified sources, frozen specifications and an independent replay, carried over from the current pipeline.</li>
+</ul>
+
+<h2>6. Open-source dataset</h2>
+<table>
+<tr><th>Source</th><th>Content</th><th>Use</th></tr>
+<tr><td><code>shufinskiy/nba_data</code> (GitHub), <code>cdnnba_YYYY.tar.xz</code></td><td>NBA CDN play-by-play: every action with player IDs, substitutions, running personal-foul totals, foul drawer, calling official and timestamps</td><td>Possessions, outcome, lineups, in-game state. Already hashed for 2020–21 through 2024–25 and the 2024–25 playoffs. <b>2025–26 regular season and playoffs are now available upstream</b> and become the final test.</td></tr>
+<tr><td>Game metadata (<code>cdnnba_*_games.csv</code>)</td><td>Date, home/away, 3-person referee crew</td><td>Schedule rest, crew features</td></tr>
+<tr><td><code>atlhawksfanatic/L2M</code></td><td>Referee assignments, box scores, attendance</td><td>Crew cross-check, crowd size</td></tr>
+</table>
+<p>Scale: about 6,000 games and 1.2 million possessions for 2020–21 through 2024–25, of which 3,829 games and 759,372 possessions pass the existing whole-game quality filter. 2025–26 adds about 1,300 games.</p>
+<p><b>Data splits</b> (by whole season, so no game is split):</p>
+<table>
+<tr><th>Role</th><th>Seasons</th><th>Notes</th></tr>
+<tr><td>Development (exploration)</td><td>train 2020–21 → validate 2021–22</td><td>Already used in Stage 0 below. Exposed.</td></tr>
+<tr><td>Model training</td><td>2020–21 to 2023–24</td><td>Hyperparameters tuned on 2023–24 with an expanding window</td></tr>
+<tr><td>Test 1 (retrospective)</td><td>2024–25 regular season + playoffs</td><td>Outcomes were seen in the earlier history study, but never with these features</td></tr>
+<tr><td>Test 2 (confirmatory)</td><td>2025–26 regular season + playoffs</td><td>Never used by the v2 pipeline. An older script computed descriptive WMI on a partial 2025–26 snapshot, so this is declared, not hidden.</td></tr>
+</table>
+
+<h2>7. Data preprocessing</h2>
+<ol>
+<li>Download the 2025–26 archives at a pinned commit and record their size and SHA-256 in the source manifest.</li>
+<li>Reconstruct possessions with the existing audited parser (<code>canonical_candidate_v7</code>). Keep the whole-game quality filter. Record every excluded game and the reason.</li>
+<li>Rebuild on-court lineups from substitutions and "first appearance in a period". <b>Stage 0 audit:</b> the player called for a counted foul was in the reconstructed defensive lineup 99.3% of the time, and the drawer was in the offensive lineup 99.5% of the time (150 sampled 2021–22 games).</li>
+<li>Snapshot all in-game state immediately <b>before</b> each possession's start event. Nothing from the current or later possessions may enter a feature (automated test).</li>
+<li>Compute player, team and referee rates only from games on <b>strictly earlier dates</b>, shrunk toward the league mean (pseudo-counts: 300 possessions for players, 1,000 for teams, 2,000 for referees).</li>
+</ol>
+
+<h2>8. Feature engineering</h2>
+<table>
+<tr><th>Group</th><th>Features (all known at possession start)</th><th>Why (source)</th></tr>
+<tr><td>Game clock and score</td><td>Period, seconds left, clock², offense margin, margin², home</td><td>Fouls rise through games and spike late (Stage 5)</td></tr>
+<tr><td>End-game pressure</td><td>Defense trailing late, deficit in possessions minus possessions left, foul-up-3 states</td><td>Deliberate fouling (Rochford 2018; Guan &amp; Zhou 2026)</td></tr>
+<tr><td>Team fouls and bonus</td><td>Each team's fouls this period; penalty status (Rule 12 B.V)</td><td>Fouls to give, bonus logic</td></tr>
+<tr><td>How the possession started</td><td>Previous possession ended by steal, dead-ball turnover, made shot, made free throw, defensive rebound, period start; after a timeout; length of previous possession</td><td>Transition play draws fouls</td></tr>
+<tr><td>Lineup player rates</td><td>Sum and max of the 5 defenders' prior foul-commit rates; the same for the 5 offensive players' foul-draw rates; later the offensive players' rim-attempt share and free-throw %</td><td>Stable player differences (Chu &amp; Swartz 2020); rim attempts draw most fouls</td></tr>
+<tr><td>Player foul trouble</td><td>Max and sum of defenders' personal fouls; defenders at or above period+1 fouls</td><td>Coaches and players adjust (Maymin et al. 2012)</td></tr>
+<tr><td>Game flow so far</td><td>Fouls per possession so far this game; each team's fouls so far; foul differential; the old recent-foul flag</td><td>"Evening out" (Anderson &amp; Pierce 2009; Noecker &amp; Roback 2012)</td></tr>
+<tr><td>Referee crew</td><td>Mean prior foul rate of the 3 officials</td><td>Crew tendencies (Gift &amp; Rodenberg 2014)</td></tr>
+<tr><td>Team prior rates</td><td>Defense's prior fouls per possession; offense's prior fouls drawn per possession</td><td>Team style</td></tr>
+<tr><td>Schedule and setting</td><td>Rest days (capped at 7), back-to-back, attendance, playoffs, season/rule era</td><td>Fatigue, crowds, 2021–22 and 2022–23 rule changes</td></tr>
+</table>
+<p class="small">Team identity (one-hot team indicators) is kept only in the logistic baseline. Stage 0 found it made the tree model worse on a new season (it memorizes last season's teams).</p>
+
+<h2>9. Modeling approach</h2>
+<ol>
+<li><b>Frozen reference:</b> the Stage 5 context-only logistic regression (ridge, C = 0.1).</li>
+<li><b>Logistic regression, all features</b> (ridge). Interpretable, linear.</li>
+<li><b>Gradient-boosted trees</b> (scikit-learn <code>HistGradientBoostingClassifier</code>; LightGBM optional). Expected to be the main model: trees capture interactions such as score × clock in end games. Light tuning (learning rate, leaves, minimum leaf size) on 2023–24 only.</li>
+<li><b>Optional sequence model</b> (small GRU or Transformer, 1–2 layers) over the last 50–200 events before possession start. Research suggests it will tie trees on this kind of data (Grinsztajn et al. 2022; Shwartz-Ziv &amp; Armon 2022). Run it only if time allows. Compare it with the same paired test, and never move the bar for it.</li>
+<li><b>Calibration check:</b> if the calibration slope falls outside 0.9–1.1 on tuning data, fit isotonic or Platt scaling on the tuning season only.</li>
+</ol>
+
+<h2>10. Evaluation and the "good enough" bar</h2>
+<div class="box"><b>Primary metric:</b> log-loss skill over the base rate, McFadden R² = 1 − LL<sub>model</sub> / LL<sub>base</sub>. It is a proper scoring rule: it rewards honest probabilities and both ranking and calibration.<br>
+<b>Bar (both required, on each test season):</b> (1) the 95% whole-game bootstrap interval of paired log-loss improvement over the frozen reference excludes zero; (2) McFadden skill ≥ <b>0.02</b>, about ROC AUC 0.61 at a 17% foul rate, roughly 3× the reference model.<br>
+<b>Status:</b> proposed 11 Dec 2026 and committed before any multi-feature model was fitted. To be signed off by Ryan and Joe, then frozen before Stage 5.</div>
+<p><b>Secondary metrics:</b> ROC AUC, PR AUC (average precision; baseline equals the 17% base rate), Brier skill score, calibration slope and intercept with a reliability plot. Joe's classification report: precision, recall, F1 and the confusion matrix, at a threshold chosen on training data only (maximum out-of-fold F1). All metrics are reported overall and separately for (a) the last 3 minutes of the 4th quarter and overtime and (b) all other possessions.</p>
+<p><b>Why not accuracy:</b> at 17% fouls, always predicting "no foul" is 83% accurate and catches nothing. Accuracy and F1 also depend on a chosen cut-off rather than the probabilities.</p>
+<p><b>Why 0.02 rather than a published benchmark:</b> published sports models with AUC 0.70–0.80 (expected goals, VAEP, shot models) use information from inside the play. Ours stops at possession start, and referee calls carry irreducible noise.</p>
+
+<h2>11. Statistical tests</h2>
+<ul>
+<li><b>Paired model comparison:</b> both models score the same possessions. Bootstrap whole games (2,000 resamples, stratified by season) for the mean log-loss difference and the AUC difference. Report 95% percentile intervals. Resampling games, not possessions, respects within-game dependence. Plain DeLong tests assume independent rows and are used only as a sensitivity check.</li>
+<li><b>Drop-group ablation (main importance test):</b> refit the model without one feature group and measure the paired log-loss increase with a bootstrap interval. Also report "context + this group only", because correlated groups can hide each other.</li>
+<li><b>Grouped permutation importance:</b> shuffle a whole group on the test season (5 repeats). It is descriptive, because shuffling correlated features creates unrealistic rows (Hooker et al. 2021).</li>
+<li><b>Multiple comparisons:</b> about 11 groups are tested, so Holm-adjust the ablation p-values or report intervals at 99.5%.</li>
+<li><b>Effect shapes:</b> partial-dependence plots (scikit-learn) for the top groups, descriptive only. No causal or referee-intent claims.</li>
+</ul>
+
+<h2>12. Implementation stages</h2>
+
+<div class="stage"><span class="tag">Stage 0 · done 11 Dec 2026 · exploratory</span>
+<h3>Ground-breaking exploration on development seasons</h3>
+<p><b>Tasks:</b> research report on predictors and methods; feature builder (<code>research/foul_predictors_2026_12_11/</code>); lineup audit; first models and ablations; proposed bar.</p>
+<p><b>Outputs:</b> the results summary in §13, a proposed bar committed before fitting, and the scripts. Train 2020–21, validate 2021–22; no test season touched.</p></div>
+
+<div class="stage"><span class="tag">Stage 1 · data</span>
+<h3>Acquire and verify all seasons</h3>
+<p><b>Tasks:</b> download and hash the 2025–26 regular-season and playoff archives at a pinned commit; extend the metadata (date, home/away, crew) to 2025–26; rerun the quality filter; record exclusions.</p>
+<p><b>Outputs:</b> updated source manifest, cohort ledger for 2020–21 to 2025–26, exclusion table.</p></div>
+
+<div class="stage"><span class="tag">Stage 2 · features</span>
+<h3>Leakage-safe feature table, versioned and tested</h3>
+<p><b>Tasks:</b> move the Stage 0 builder into <code>src/whistle_research/foul_features.py</code>; add end-game pressure, foul differential, rim-attempt share, free-throw %, attendance, era and playoff features; unit tests showing every feature is unchanged when later events are deleted; lineup audit on every season.</p>
+<p><b>Outputs:</b> feature table for all seasons, data dictionary, test suite, lineup audit table.</p></div>
+
+<div class="stage"><span class="tag">Stage 3 · freeze</span>
+<h3>Pre-register the specification</h3>
+<p><b>Tasks:</b> Ryan and Joe sign off the bar; write <code>docs/FOUL_PREDICTOR_SPEC.md</code> with features, models, hyperparameter grid, splits, metrics and tests; hash-bind the code like plan-stage5-v1; record the decision in <code>docs/DECISIONS.md</code>.</p>
+<p><b>Outputs:</b> committed, pushed specification before any test-season outcome is read.</p></div>
+
+<div class="stage"><span class="tag">Stage 4 · models</span>
+<h3>Train and tune on 2020–21 to 2023–24</h3>
+<p><b>Tasks:</b> fit logistic and tree models; tune trees on 2023–24; check calibration; optional sequence model; drop-group ablation and permutation importance on 2023–24 (tuning season) to preview rankings.</p>
+<p><b>Outputs:</b> frozen final model, tuning log, tuning-season importance table and PR curves.</p></div>
+
+<div class="stage"><span class="tag">Stage 5 · test</span>
+<h3>One run on the held-out seasons</h3>
+<p><b>Tasks:</b> score 2024–25 and 2025–26 once; pass or fail against the bar; full ablation and importance with intervals; end-game vs other-possession split; classification report; independent replay script.</p>
+<p><b>Outputs:</b> results report, importance ranking with 95% intervals, replay receipt.</p></div>
+
+<div class="stage"><span class="tag">Stage 6 · write-up</span>
+<h3>Paper, explorer and literature</h3>
+<p><b>Tasks:</b> draft the paper (both studies, with the history result as a section); add a "foul probability" view to the explorer; finish the source notes (Guan &amp; Zhou 2026, Anderson &amp; Pierce 2009, Chu &amp; Swartz 2020, Gift 2015, Price et al. 2012); choose a venue.</p>
+<p><b>Outputs:</b> paper draft, updated website, bibliography.</p></div>
+
+<h2>13. Stage 0 exploratory results (development seasons only)</h2>
+<p class="small">EXPLORATORY_ONLY_NOT_VALIDATED. Train 2020–21 (140,142 possessions), validate 2021–22 (145,799 possessions, 740 games). The validation season was used to compare several model variants, so these numbers are optimistic and are not evidence for the paper.</p>
+<table>
+<tr><th>Model</th><th class="n">McFadden skill</th><th class="n">ROC AUC</th><th class="n">PR AUC</th><th class="n">Brier skill</th><th class="n">Calib. slope</th></tr>
+<tr><td>Base rate</td><td class="n">0</td><td class="n">0.500</td><td class="n">0.171</td><td class="n">0</td><td class="n">—</td></tr>
+<tr><td>Logistic, context only (Stage 5 reference)</td><td class="n">0.0056</td><td class="n">0.554</td><td class="n">0.201</td><td class="n">0.0051</td><td class="n">0.81</td></tr>
+<tr><td>Logistic, all features</td><td class="n">0.0100</td><td class="n">0.573</td><td class="n">0.212</td><td class="n">0.0091</td><td class="n">—</td></tr>
+<tr><td>Trees, context only</td><td class="n">0.0129</td><td class="n">0.561</td><td class="n">0.220</td><td class="n">0.0136</td><td class="n">—</td></tr>
+<tr><td>Trees, all features</td><td class="n">0.0176</td><td class="n">0.581</td><td class="n">0.233</td><td class="n">0.0179</td><td class="n">0.96</td></tr>
+<tr><td>Trees, all features − team identity + literature features</td><td class="n">0.0202</td><td class="n">0.585</td><td class="n">0.237</td><td class="n">0.0208</td><td class="n">0.98</td></tr>
+</table>
+<p><b>The best tree model vs the Stage 5 reference:</b> log loss −0.0067 per possession [95% CI −0.0073, −0.0061]; AUC +0.031 [+0.028, +0.034].</p>
+<h3>Which groups carry unique information (drop-group ablation, trees, all features)</h3>
+<table>
+<tr><th>Removed group</th><th class="n">Log-loss increase</th><th>95% CI</th><th>Reading</th></tr>
+<tr><td>Game clock and score</td><td class="n">0.00406</td><td>[0.00360, 0.00453]</td><td>Largest: mostly end-game fouling</td></tr>
+<tr><td>How the possession started</td><td class="n">0.00113</td><td>[0.00082, 0.00144]</td><td>Clear. After a steal, 20.9% of possessions have a foul vs 15.6% after a made shot</td></tr>
+<tr><td>Lineup player rates</td><td class="n">0.00058</td><td>[0.00031, 0.00085]</td><td>Clear. Bottom vs top quintile of defenders' foul rate: 14.9% vs 18.1%</td></tr>
+<tr><td>Team fouls and bonus</td><td class="n">0.00046</td><td>[0.00023, 0.00070]</td><td>Clear</td></tr>
+<tr><td>Player foul trouble</td><td class="n">0.00022</td><td>[0.00005, 0.00041]</td><td>Small</td></tr>
+<tr><td>Referee crew, schedule, game flow, team rates</td><td class="n">≈ 0</td><td>all include 0</td><td>No unique signal yet</td></tr>
+<tr><td>Team identity</td><td class="n">−0.00080</td><td>[−0.00112, −0.00048]</td><td>Removing it <i>helps</i>: it overfits to last season</td></tr>
+</table>
+<h3>Where the predictability is</h3>
+<table>
+<tr><th>Possessions (2021–22)</th><th class="n">n</th><th class="n">Foul rate</th><th class="n">Reference AUC</th><th class="n">Trees (all) AUC</th></tr>
+<tr><td>Last 3 min of 4th quarter and OT</td><td class="n">9,684</td><td class="n">21.0%</td><td class="n">0.585</td><td class="n">0.663</td></tr>
+<tr><td>All other possessions</td><td class="n">136,115</td><td class="n">16.9%</td><td class="n">0.549</td><td class="n">0.574</td></tr>
+</table>
+<p>In 2020–21, when the defense trailed by 4–9 points in the last 3 minutes, 34.6% of possessions had a foul, twice the average. That is deliberate fouling, which the model learns easily. Outside the end game, the added features nearly double the context-only tree model's skill (McFadden 0.006 → 0.011; the logistic reference scores 0.004), but absolute predictability stays low.</p>
+<p><b>Classification report</b> (best model, threshold 0.146 chosen from training out-of-fold F1): fouls caught (recall) 74%, foul predictions correct (precision) 19.4%, F1 0.31, accuracy 43%. Neither model ever predicts a foul at the default 0.5 threshold.</p>
+<p><b>Implications for the plan:</b> trees are the main model; drop team identity from the trees; build end-game pressure and lineup shot profiles carefully; report end-game and other possessions separately; expect a final McFadden skill near the 0.02 bar, which keeps the test genuinely uncertain.</p>
+
+<h2>14. Key references</h2>
+<p class="small">
+Anderson &amp; Pierce (2009), <i>J. Sports Sciences</i> 27(7) · Chu &amp; Swartz (2020), "Foul accumulation in the NBA", <i>JQAS</i> 16(4) · Gift &amp; Rodenberg (2014), <i>J. Sports Economics</i> 15(5) · Gneiting &amp; Raftery (2007), <i>JASA</i> 102 · Grinsztajn, Oyallon &amp; Varoquaux (2022), NeurIPS · Guan &amp; Zhou (2026), arXiv 2611.39689 (preprint) · Hooker, Mentch &amp; Zhou (2021), <i>Statistics and Computing</i> 31 · Maymin, Maymin &amp; Shen (2012), Sloan SAC · Noecker &amp; Roback (2012), <i>JQAS</i> 8(3) · Price, Remer &amp; Stone (2012), <i>JEMS</i> 21(1) · Rochford (2018), Bayesian L2M foul model (blog) · Saito &amp; Rehmsmeier (2015), <i>PLOS ONE</i> 10(3) · Shwartz-Ziv &amp; Armon (2022), <i>Information Fusion</i> · Sicilia, Pelechrinis &amp; Goldsberry (2019), DeepHoops, KDD · Williamson et al. (2023), <i>JASA</i> 118.</p>
+</body>
+</html>

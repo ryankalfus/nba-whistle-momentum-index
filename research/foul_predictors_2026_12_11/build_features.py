@@ -162,6 +162,7 @@ def game_features(result, raw_actions, meta):
                 "game_possessions_so_far": poss_seen,
                 "off_drawn_so_far": drawn_by_team[p.offense_team_id],
                 "def_committed_so_far": committed_by_team[p.defense_team_id],
+                "off_committed_so_far": committed_by_team[p.offense_team_id],
                 "prev_end": _prev_end(last_decisive) if last_decisive is not None else "game_start",
                 "after_timeout": int(timeout_since),
                 "prev_possession_seconds": (last_start_clock - clock) if (

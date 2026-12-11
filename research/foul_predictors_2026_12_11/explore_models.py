@@ -190,11 +190,11 @@ def main(argv=None):
               "train_base_rate": base, "valid_base_rate": float(y.mean()), "descriptive_train": describe(df)}
 
     all_groups = list(GROUPS)
-    preds, models = {"base_rate": np.full(len(va), base)}, {}
+    preds, models, frames = {"base_rate": np.full(len(va), base)}, {}, {}
     specs = {"logistic_context": ("logistic", CONTEXT), "logistic_all": ("logistic", all_groups),
              "gbdt_context": ("gbdt", CONTEXT), "gbdt_all": ("gbdt", all_groups)}
     for name, (kind, groups) in specs.items():
-        models[name], preds[name], _ = fit_predict(kind, columns(groups), tr, va)
+        models[name], preds[name], frames[name] = fit_predict(kind, columns(groups), tr, va)
         print(name, "fitted", flush=True)
     result["models"] = {k: metrics(y, p, base) for k, p in preds.items()}
     result["comparisons"] = {
@@ -217,8 +217,10 @@ def main(argv=None):
 
     # Grouped permutation importance on the validation season for the full model.
     cols = columns(all_groups)
-    _, _, (_, x_va) = fit_predict("gbdt", cols, tr.iloc[:2000], va)  # encoded validation frame
+    x_va = frames["gbdt_all"][1]  # the exact encoded validation frame the full model scored
     model = models["gbdt_all"]
+    if not np.allclose(model.predict_proba(x_va)[:, 1], full):
+        raise ValueError("permutation frame does not reproduce the full model's predictions")
     base_ll = log_loss(y, np.clip(full, 1e-6, 1 - 1e-6))
     perm = {}
     prng = np.random.default_rng(SEED + 1)
