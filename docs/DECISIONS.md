@@ -220,3 +220,41 @@ Reason: Ryan removed the rule that merging needs his explicit request, here and 
 
 - Agents merge a PR themselves once `scripts/check.py` and its review pass.
 - Deploying still needs his request.
+
+## 2026-12-11 — Stage 1 data decisions for the foul-predictor study
+
+Reason: Stage 1 of `docs/FOUL_PREDICTOR_PLAN.html` needs outcome-free metadata, crews and a cohort for 2020-21 to 2025-26. It must not open legacy outcome files or edit hash-bound modules. The data contract is `docs/FOUL_DATA.md`.
+
+State: implemented and automated-verified for 2020-21 to 2024-25. Two parts are open: the 2025-26 cohort is blocked pending the owner's parser decision (heave label, below), and the ESPN cross-check is `unverified` because 25 2025-26 playoff games are unavailable at the approved commit.
+
+- **Metadata comes from the archives.** `foul_metadata` (`foul-metadata-v2`) builds it straight from the play-by-play archives and `assignments.csv`. The legacy `cdnnba_*_games.csv` files are not used.
+  - Home/away comes from which score column each team's own scoring events move. No score value is kept.
+  - Date and home/away agree exactly with ESPN in all 7,712 games.
+- **The date is the ET date of the period-1 start marker.** The earliest `timeActual` is not used: in 3 games a period-3 or period-4 event is stamped 13–18 hours before the tip. An absent or contradicted marker leaves the date unknown, never guessed. No game is affected today, and no date changed from v1.
+- **Crews have exactly three officials and use `official1-3` only.** `official4` is the playoff alternate. With slots 1-4, playoff crews matched the play-by-play in only 3–9% of games; with slots 1-3 they match 91–99%.
+- **The play-by-play crew is the fallback and is never a feature.** It is used only where `assignments.csv` has no row for the game.
+  - `instantreplay` events are ignored, and exactly three ids are required. Four ids, the alternate entering mid-game, make the crew unknown. This affects 2 late 2024-25 and 5 2025-26 playoff games.
+  - Play-by-play `officialId` appears only on called events, so `crew_pbp` and `n_pbp_officials` are call-derived. They are removed from `game_metadata.csv` and kept only in gitignored build diagnostics.
+  - They, `crew_known` and `crew_source` are listed in `foul_guard.FORBIDDEN_PREDICTORS`.
+  - Agreement with assignments is 0.9931 (6,352 / 6,396 games).
+- **One official id alias.** `26672` is treated as `1630886`, because `assignments.csv` itself switches the same official from one id to the other on 2023-12-20/23.
+- **Open for the owner: further id aliases.** Eight one-for-one swaps link play-by-play ids that never appear in `assignments.csv` to assigned officials. They are listed in `crew_agreement.json`.
+  - The strongest case is `11629177` → `1629177`: an extra leading `1`, a clean swap in `0022400280`, and no 2025-26 date conflict.
+  - Until the owner decides, no alias is applied, and those slots have no prior history.
+- **Open for the owner: one crew definition for all seasons.** Training seasons use the pre-game assignment. All of 2025-26 and 16 late 2024-25 playoff games use the three officials with a recorded call. The two agree on 99.6% of regular-season games but only 91–99% of playoff games. The owner should choose before the Stage 3 spec, or pre-register the difference as a sensitivity analysis.
+- **The cohort reuses the Stage 5 rules without changing them.** `foul_cohort` applies the audited parser (`canonical_candidate_v7`) and `whole_game_quality_filter_v1` by calling the Stage 5 primitives.
+  - It reproduces the Stage 5 cohort exactly for 2020-21 to 2024-25: same games, possession counts, possession numbers and dates.
+  - Accounting or team-foul mismatches, which Stage 5 aborts on, now fail the whole run. None occurred.
+  - The ledger records each game's blocking parser issue codes, and unsupported labels keep their source label.
+- **The 2025-26 playoff archive is incomplete, and the gap is recorded, not filled.** `cdnnba_po_2025` at the approved commit holds 60 of the 85 games ESPN lists: rounds 1–2 through 2026-05-09. The file was cut during round 2, and no other source was downloaded.
+- **Open data problem for the owner: the new `heave` label.** From 2025-26 the feed records end-of-period heaves as `actionType = heave`. The v7 parser treats this as an unsupported label, a blocking issue, so it excludes 2025-26 games heavily: 273 of 1,230 regular-season games are included. Handling it needs a new, versioned parser revision. It is not patched here.
+- **ESPN download deviation.** The approved ESPN requests were `/teams` plus 30 team schedules for each of season 2026 types 2/3 and seasons 2021–2024 type 3: 181 requests.
+  - The 2026-12-11 snapshot made 361 requests. The extra 180 re-fetched the six legacy cohorts (seasons 2021–2025 type 2, season 2025 type 3), because `schedule.acquire` then defaulted to all 12 cohorts.
+  - They cannot be undone. They are not read: the legacy cohorts come from the preserved 2026-11-02 snapshot (manifest `7911aff9…`), and the new cohorts from the 2026-12-11 one.
+  - `acquire` now accepts only `STUDY_NEW_COHORTS`, and `--study-metadata` requires `--legacy-raw`.
+- **Legacy schedule outputs are unchanged.** The `plan-stage5-v1` path (`schedule --metadata`) keeps its `espn-schedule-crosscheck-v1` format and provenance string byte for byte. The study comparison has its own version, `espn-study-metadata-crosscheck-v1`.
+- **More files the guard refuses.** `foul_guard` now also refuses `box.csv` (never for crews) and `attendance.csv` (until the crowd-subset stage changes this rule explicitly).
+  - The guard runs in every pool worker. Before, macOS `spawn` workers ran unguarded.
+  - It also wraps `io.FileIO`, `_io.open` and `tarfile`'s captured `open`.
+- **Phase-1 lock wording.** For 2022-23 to 2025-26 the committed reports hold only game, possession and exclusion counts, agreement rates, and ids, dates, teams, crews and statuses. The label census counts games containing a label, never events.
+- **Commit-ready outputs, not yet committed.** The outcome-free artifacts and both ESPN request manifests are written to `research/foul_sources_2026_12_11/`, ready to commit. Selected rows and team-foul states carry outcomes and stay in gitignored `output/`, bound by sha256 in the receipt.

@@ -1,0 +1,2535 @@
+[
+  {
+    "bytes": 134851,
+    "file": "teams.json.gz",
+    "http_status": 200,
+    "query": {
+      "limit": 100
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=100",
+    "retrieved_at": "2026-11-02T17:50:07.350489+00:00",
+    "sha256": "9133e21f5de866c269df1d9e6e49bf20cf84b9e856313cabfbdb4e1845895e99",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams"
+  },
+  {
+    "bytes": 1258586,
+    "file": "schedule_2021_2_1.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.521322+00:00",
+    "sha256": "aa3a881445f4adf48f4310a0ce6ee5794c327c2db3c76af741c70a5ceb9df4ee",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule"
+  },
+  {
+    "bytes": 1292319,
+    "file": "schedule_2021_2_2.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.521592+00:00",
+    "sha256": "a195c6b8c11ae74c573cbe98c258c204643eefafcf22813bd8571c42391af270",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule"
+  },
+  {
+    "bytes": 1287567,
+    "file": "schedule_2021_2_3.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.665635+00:00",
+    "sha256": "ab179a299cdf83fe8f54e5d45542a3905219eac3fab8bbbd2c12517cb73b4ebd",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule"
+  },
+  {
+    "bytes": 1281232,
+    "file": "schedule_2021_2_4.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.673766+00:00",
+    "sha256": "c33919c0043388eafcb3372a8f2fb1a51f8cddb7dc3f40a73df0cc4ade1aa402",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule"
+  },
+  {
+    "bytes": 1283700,
+    "file": "schedule_2021_2_5.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.813529+00:00",
+    "sha256": "efe998f87c1043443d29c15c5bb9945a61129c4776eda51f1c7d5417b67fa2e0",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule"
+  },
+  {
+    "bytes": 1284620,
+    "file": "schedule_2021_2_6.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.836107+00:00",
+    "sha256": "408360acd117bf38a6698f2781508d5dc0ce5dc223155869c10c14811931d268",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule"
+  },
+  {
+    "bytes": 1268788,
+    "file": "schedule_2021_2_7.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:07.946228+00:00",
+    "sha256": "12a5372397b1a8aeddfbbdd86e2f824992c9d57a3d32d7fa5ffc9dcb8d4573fe",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule"
+  },
+  {
+    "bytes": 1292684,
+    "file": "schedule_2021_2_8.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.004643+00:00",
+    "sha256": "eb3cae656e0c34b7944bf2d8329a517c87586c421019a759d806176e4b1c8913",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule"
+  },
+  {
+    "bytes": 1273931,
+    "file": "schedule_2021_2_9.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.102180+00:00",
+    "sha256": "660e8f3a1df3d67bca768247058637894bab2651d89a9c1e38c75abba10b32eb",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule"
+  },
+  {
+    "bytes": 1278861,
+    "file": "schedule_2021_2_10.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.155755+00:00",
+    "sha256": "0f7d2b6531eab81d2df85b0b00c3f2acdb8575b5c75fc1af6b0a21704736b19e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule"
+  },
+  {
+    "bytes": 1290997,
+    "file": "schedule_2021_2_11.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.250509+00:00",
+    "sha256": "b26543c6776ae54dc3b98094d7c195f23ada3fb9d1632c85c00069ed668a076e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule"
+  },
+  {
+    "bytes": 1255961,
+    "file": "schedule_2021_2_12.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.312956+00:00",
+    "sha256": "29369d39c38ddb77c866e9afd104817e6102d68905bb29565f02773e181b4fb1",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule"
+  },
+  {
+    "bytes": 1264651,
+    "file": "schedule_2021_2_13.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.426359+00:00",
+    "sha256": "af6005a0706e7a0252aa3574318ef4f9170e4a67f757d1130da04b9013fbd6b6",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule"
+  },
+  {
+    "bytes": 1265050,
+    "file": "schedule_2021_2_14.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.476665+00:00",
+    "sha256": "22ad20633f778401bf0674ef94155dd8d05a90cc3d313c50f69cf330e91546ec",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule"
+  },
+  {
+    "bytes": 1280988,
+    "file": "schedule_2021_2_15.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.592854+00:00",
+    "sha256": "61f2c4dff3bca17002876694a7f89f4c754d61cc1c106e4735c2fca9658db1d5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule"
+  },
+  {
+    "bytes": 1279518,
+    "file": "schedule_2021_2_16.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.656303+00:00",
+    "sha256": "35803a0d579614506ce2d33bfbba4352ac4e8fd61e7a0820b88d0a1d6c2b73df",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule"
+  },
+  {
+    "bytes": 1265647,
+    "file": "schedule_2021_2_17.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.754154+00:00",
+    "sha256": "79b46e3d3e9996a262440feeb0a640f0037a3fe5bf728125bb4cb29b12669b2e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule"
+  },
+  {
+    "bytes": 1267841,
+    "file": "schedule_2021_2_18.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.836202+00:00",
+    "sha256": "c950774b85849b584c7c3463f7a81f241e936c3ea1e15e7fd0dc6037f4192048",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule"
+  },
+  {
+    "bytes": 1261358,
+    "file": "schedule_2021_2_19.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.929826+00:00",
+    "sha256": "1e13e9c57d145ca102fcd256ba115a728b33f07bd2e9e5d27d69058d693534af",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule"
+  },
+  {
+    "bytes": 1268464,
+    "file": "schedule_2021_2_20.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:08.990013+00:00",
+    "sha256": "ca550e860cd5e1e7a5142c41bd3b13fe5e03f9ed8cc79f2f7f810cc68067edcd",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule"
+  },
+  {
+    "bytes": 1283945,
+    "file": "schedule_2021_2_21.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.080385+00:00",
+    "sha256": "456a5bc02811dec32071ce6e46bbd76d037e1520c1c4dcf1da777d906fb26d13",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule"
+  },
+  {
+    "bytes": 1276283,
+    "file": "schedule_2021_2_22.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.152087+00:00",
+    "sha256": "f0a103bc9a3bcbd60e9e35247cee2d10b087d03a37b33e6d23f7d6283ab463d3",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule"
+  },
+  {
+    "bytes": 1274660,
+    "file": "schedule_2021_2_23.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.219286+00:00",
+    "sha256": "473640111eebe9c0df06f7c7b359c0d435607016f76eca113ae98c8b4762acf4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule"
+  },
+  {
+    "bytes": 1301810,
+    "file": "schedule_2021_2_24.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.303549+00:00",
+    "sha256": "103314e065624ad1be0049a8346edf0fca39493452df957b428443acbd254e7e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule"
+  },
+  {
+    "bytes": 1282271,
+    "file": "schedule_2021_2_25.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.389654+00:00",
+    "sha256": "9fa58b91543cc117e8080132bc7e97127b59d587e1056813fdfa52bd1c81f0d5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule"
+  },
+  {
+    "bytes": 1268204,
+    "file": "schedule_2021_2_26.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.475508+00:00",
+    "sha256": "0ca6571d447dae17868569e0fed32eaf6d91421fc030759790b8564b028ab47e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule"
+  },
+  {
+    "bytes": 1309448,
+    "file": "schedule_2021_2_27.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.539446+00:00",
+    "sha256": "92900b2fbf271f5f57fd4e4a1ff2c467e21f4bceb06a0e47bcd1c9f61eb8f6f3",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule"
+  },
+  {
+    "bytes": 1270563,
+    "file": "schedule_2021_2_28.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.624210+00:00",
+    "sha256": "939df55ec83f880176ec52e07d3451cf0c08ce6727c5e6e02789d97f9b5a1db4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule"
+  },
+  {
+    "bytes": 1310290,
+    "file": "schedule_2021_2_29.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.695104+00:00",
+    "sha256": "f38c23a78b15b763926d629bad52f517b49cf753ce131dd9e2aac18cc4ac08f9",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule"
+  },
+  {
+    "bytes": 1258760,
+    "file": "schedule_2021_2_30.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2021,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule?season=2021&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.813634+00:00",
+    "sha256": "05324c63b6fec302612b2962db622a52f2248aa56196d2124d150b25f808d170",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule"
+  },
+  {
+    "bytes": 1429663,
+    "file": "schedule_2022_2_1.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.885667+00:00",
+    "sha256": "96fdd56a1598e262a4d3f195884439d0a61fba760d8165f82aa30cfee65482bc",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule"
+  },
+  {
+    "bytes": 1425893,
+    "file": "schedule_2022_2_2.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:09.968984+00:00",
+    "sha256": "79ddd102d0c3c93c478be34f76331cba7da90109bc5bea1dd38af07be6b63449",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule"
+  },
+  {
+    "bytes": 1433373,
+    "file": "schedule_2022_2_3.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.034638+00:00",
+    "sha256": "2288516efc0f72292d05d251f445f8a03e6501f9e4431f9f9fece32cef3c5e78",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule"
+  },
+  {
+    "bytes": 1445314,
+    "file": "schedule_2022_2_4.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.126465+00:00",
+    "sha256": "22bff9aa4d9ffcf4835fcc0be52a235d340408aa7affbb8c73d38407bd28ba77",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule"
+  },
+  {
+    "bytes": 1427363,
+    "file": "schedule_2022_2_5.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.268428+00:00",
+    "sha256": "6e23f2b8e0b275be3fe4fde4bb0854b30f6e4793e17d31db3bd438c077558f25",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule"
+  },
+  {
+    "bytes": 1427977,
+    "file": "schedule_2022_2_6.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.285893+00:00",
+    "sha256": "cac76078646029ab129d2f236e1f4a1aa18c25af3fc3512acbba7e38d7acbe48",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule"
+  },
+  {
+    "bytes": 1440459,
+    "file": "schedule_2022_2_7.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.414855+00:00",
+    "sha256": "200b4888b4fac55dc009ad41455492cf7062a456b9f080e59b74ada196e2d7a7",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule"
+  },
+  {
+    "bytes": 1427551,
+    "file": "schedule_2022_2_8.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.427449+00:00",
+    "sha256": "224fcecfc2e8a232e4bc0d0c6c82797e9ba4f255f01ee486210531595bfb18d5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule"
+  },
+  {
+    "bytes": 1438776,
+    "file": "schedule_2022_2_9.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.561316+00:00",
+    "sha256": "726836187c361747d21b8077fc8d0e3db5e4d59e3abbfecbd3c4eb1960bd5b09",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule"
+  },
+  {
+    "bytes": 1419944,
+    "file": "schedule_2022_2_10.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.613808+00:00",
+    "sha256": "b640740b1d0cbdacd055831c4d65fb4907a5fd4043c6b03718691340aad198e0",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule"
+  },
+  {
+    "bytes": 1422586,
+    "file": "schedule_2022_2_11.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.722133+00:00",
+    "sha256": "05dfa12bec33c95f07d6589e1a87850916b4fc81ea35c67dcd9238682342b67c",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule"
+  },
+  {
+    "bytes": 1416563,
+    "file": "schedule_2022_2_12.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.755607+00:00",
+    "sha256": "0cf15f322600ce2e639bb1940cb3dd90d75fd1893510aa6f0059d5d5cb96a378",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule"
+  },
+  {
+    "bytes": 1426991,
+    "file": "schedule_2022_2_13.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.883431+00:00",
+    "sha256": "789893b87aeedb819d1daf4b7c40d4be1ef94439388bd9b81b384eec3b533c8d",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule"
+  },
+  {
+    "bytes": 1425821,
+    "file": "schedule_2022_2_14.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:10.926722+00:00",
+    "sha256": "1e5b85015ab96758d6a0fffb10d95bcb8e093ab74b0e8af31104b7c15848b4b9",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule"
+  },
+  {
+    "bytes": 1437095,
+    "file": "schedule_2022_2_15.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.045677+00:00",
+    "sha256": "c7161066de1a9127c750a1065ac4f5c24bd9a0e33868a1b4b2a275f3e0a49536",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule"
+  },
+  {
+    "bytes": 1428210,
+    "file": "schedule_2022_2_16.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.077474+00:00",
+    "sha256": "6974047a05de5ae70dcbdd3f720ad160aabc5be69bd676d15f0c07504d614fe2",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule"
+  },
+  {
+    "bytes": 1450090,
+    "file": "schedule_2022_2_17.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.258426+00:00",
+    "sha256": "2e571b7f3fd4a301a7fb95f5ec02cfc18960bfb39a46b8b529fd01b914b19901",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule"
+  },
+  {
+    "bytes": 1426715,
+    "file": "schedule_2022_2_18.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.261726+00:00",
+    "sha256": "c4ef4240a42591023a0beaaf949b603c82ca689229673e2bf01be5b457e70281",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule"
+  },
+  {
+    "bytes": 1425497,
+    "file": "schedule_2022_2_19.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.430461+00:00",
+    "sha256": "9d73a047ed7683696f4055a317c636dcd61e40633dc987a395c6e13d9924741f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule"
+  },
+  {
+    "bytes": 1431507,
+    "file": "schedule_2022_2_20.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.473465+00:00",
+    "sha256": "39c3ffd837f9408f82318a99e34e66bda05fa0e92a598cc8f4c94fcd3694cc71",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule"
+  },
+  {
+    "bytes": 1423748,
+    "file": "schedule_2022_2_21.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.619561+00:00",
+    "sha256": "4a1560de52d64ae1d33f59c8b84cc3472c7edb978a65dbfcb051f9d59b30db36",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule"
+  },
+  {
+    "bytes": 1432306,
+    "file": "schedule_2022_2_22.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.629625+00:00",
+    "sha256": "b7ea5b0d0f40df39b7f704b38c0cff7cddd08949fd62ffe66e438914adf9febd",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule"
+  },
+  {
+    "bytes": 1419140,
+    "file": "schedule_2022_2_23.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.772238+00:00",
+    "sha256": "02076b33467e2d0b573c9eb97fdf1b8f5a1a7bd999fdaed5908ec97cf92f2b7c",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule"
+  },
+  {
+    "bytes": 1430624,
+    "file": "schedule_2022_2_24.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.779540+00:00",
+    "sha256": "292571326d8fa5dca0a9ac422fb413428a4a149d8d5e4da24141eda333f72a3f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule"
+  },
+  {
+    "bytes": 1429069,
+    "file": "schedule_2022_2_25.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.926086+00:00",
+    "sha256": "364bb7202bc5be71b3696999e3d7d8624c1c0708ec7b2c3dd618bddbf046a68a",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule"
+  },
+  {
+    "bytes": 1423662,
+    "file": "schedule_2022_2_26.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:11.926991+00:00",
+    "sha256": "4ec659d610a6c1599bd5856bb3d31848f7e2cdd8a2c094fbda1791f31df32406",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule"
+  },
+  {
+    "bytes": 1427868,
+    "file": "schedule_2022_2_27.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.076678+00:00",
+    "sha256": "dd0f5b383154f209eb3711b4527e8b5e8a9079687ffa8ea6042ca4c69a36eea4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule"
+  },
+  {
+    "bytes": 1449575,
+    "file": "schedule_2022_2_28.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.082248+00:00",
+    "sha256": "ba1ba385322e8814f07cf5ab3737b06d90db70f9e5b2a56dc1e2352a2b863177",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule"
+  },
+  {
+    "bytes": 1419264,
+    "file": "schedule_2022_2_29.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.247453+00:00",
+    "sha256": "fb38b49fee206068fe25b84427d098823cca574147bae73beaefad08cf8ac0ef",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule"
+  },
+  {
+    "bytes": 1420136,
+    "file": "schedule_2022_2_30.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2022,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule?season=2022&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.251686+00:00",
+    "sha256": "a704aae9ff2f1c8a9c3b13f7a966a3da923c9800a2785ae1f0d082dc4772e9d6",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule"
+  },
+  {
+    "bytes": 1420198,
+    "file": "schedule_2023_2_1.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.412843+00:00",
+    "sha256": "b5f69790015baf898d4ed5d5b4b43dc91bc6f04aa9d0bcf92fdc38194acb69d8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule"
+  },
+  {
+    "bytes": 1429733,
+    "file": "schedule_2023_2_2.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.415372+00:00",
+    "sha256": "43fd46125ab1297a75022417d4c87555c672810c0b45e968d7d9e9d89e297e02",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule"
+  },
+  {
+    "bytes": 1426646,
+    "file": "schedule_2023_2_3.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.575137+00:00",
+    "sha256": "4c109dc30baf64a1fe868d318d218a0349cd6e34796e55f961bc2a82a151cfa7",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule"
+  },
+  {
+    "bytes": 1413144,
+    "file": "schedule_2023_2_4.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.584204+00:00",
+    "sha256": "748ed354e0abe25ebbc5d24fba9146e15f8de0e15d8a71ab963064cefc004a25",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule"
+  },
+  {
+    "bytes": 1423618,
+    "file": "schedule_2023_2_5.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.716251+00:00",
+    "sha256": "400fee6227616ed84fee0fb2a2184a877161896e54676c1d76aa280883825020",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule"
+  },
+  {
+    "bytes": 1428198,
+    "file": "schedule_2023_2_6.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.764557+00:00",
+    "sha256": "704e84aff01655a836cea973ac0ad3bb8add2ed87a0b3f8c7ad425542b8d0061",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule"
+  },
+  {
+    "bytes": 1424323,
+    "file": "schedule_2023_2_7.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.878235+00:00",
+    "sha256": "25670394f3b5e4f6f6ebc761a6c07ce1788eeec7c8e5168f7b9a73efdfe3f4e4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule"
+  },
+  {
+    "bytes": 1425671,
+    "file": "schedule_2023_2_8.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:12.913710+00:00",
+    "sha256": "9abdb9a10d6035dd3ebec346d94fa34152c780a3ca2b640e652336feccbd7a3d",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule"
+  },
+  {
+    "bytes": 1428932,
+    "file": "schedule_2023_2_9.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.030057+00:00",
+    "sha256": "51646ddfbea6b8458663398a777e6b0e49b985e5b5887b831470f3cc09ed25f6",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule"
+  },
+  {
+    "bytes": 1419303,
+    "file": "schedule_2023_2_10.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.043952+00:00",
+    "sha256": "ab7e7de0475c1ca2fcb661b1c5852a299f1debf86bb0d914692194053c9607df",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule"
+  },
+  {
+    "bytes": 1422825,
+    "file": "schedule_2023_2_11.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.179665+00:00",
+    "sha256": "baaf5a1b7432dce04593b16563eb5dec44abcc961ea22d9ee510dab5ecf0c792",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule"
+  },
+  {
+    "bytes": 1417771,
+    "file": "schedule_2023_2_12.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.227531+00:00",
+    "sha256": "8d99120750dd634101d944729e5fdaa49b4390662e6f907e97f71ba9e19f507e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule"
+  },
+  {
+    "bytes": 1428646,
+    "file": "schedule_2023_2_13.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.337214+00:00",
+    "sha256": "732c9747ce700d8a100396dc3356cce7dd2244974abcb4b5de0814007d9ae7c8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule"
+  },
+  {
+    "bytes": 1417686,
+    "file": "schedule_2023_2_14.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.432936+00:00",
+    "sha256": "9de2dc6c79201b9f2c72c1edd19c2245e8629e8b286d8130c73d72f29456712b",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule"
+  },
+  {
+    "bytes": 1436284,
+    "file": "schedule_2023_2_15.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.484378+00:00",
+    "sha256": "9d62d584623160f72a5cb81af00be87bb54ea03f5692cd70d7d6bddb8702fb4b",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule"
+  },
+  {
+    "bytes": 1426793,
+    "file": "schedule_2023_2_16.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.576367+00:00",
+    "sha256": "4a28faaae1142751e4e8a2551d580b4eb92fcd0250cc3e76fe5128805791090a",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule"
+  },
+  {
+    "bytes": 1419407,
+    "file": "schedule_2023_2_17.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.630878+00:00",
+    "sha256": "e28cfc243441b0df5a521ce83e72d664bef221c656d1bf9bda3fc31c0108fcff",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule"
+  },
+  {
+    "bytes": 1426686,
+    "file": "schedule_2023_2_18.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.750935+00:00",
+    "sha256": "d7ebac5fc2357f86e932b117c43478cdb7483fbf15517cccca1f8a03980386d7",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule"
+  },
+  {
+    "bytes": 1417338,
+    "file": "schedule_2023_2_19.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.795765+00:00",
+    "sha256": "5d0e69422cd2ef013af8530cb791c4d6ef7ee053a7bf7ffd2d32c07bf1020933",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule"
+  },
+  {
+    "bytes": 1423682,
+    "file": "schedule_2023_2_20.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.915301+00:00",
+    "sha256": "1a2d10c5b312701af28dfd4cbe1c91fdc7dbc84c8a6b67d206dd923d8327e61e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule"
+  },
+  {
+    "bytes": 1424769,
+    "file": "schedule_2023_2_21.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:13.980963+00:00",
+    "sha256": "94901f3cafe57617727be44a40b03628e517552783856ca15e2aaea23de1b5d5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule"
+  },
+  {
+    "bytes": 1420315,
+    "file": "schedule_2023_2_22.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.091081+00:00",
+    "sha256": "1195aa29ee7a32479e4815c12d6ead292c3bcc4be7ae304a40731aa1200b9677",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule"
+  },
+  {
+    "bytes": 1420979,
+    "file": "schedule_2023_2_23.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.143486+00:00",
+    "sha256": "eb8b6b52ce51bcbd5065538e55f17cda20732bab3e2d7d166a34734cf96fd7f4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule"
+  },
+  {
+    "bytes": 1418839,
+    "file": "schedule_2023_2_24.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.270826+00:00",
+    "sha256": "1d56687de2c69c726bac2d16b34266baa1997e9a8cbf9acd49178c9eaf124a86",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule"
+  },
+  {
+    "bytes": 1432323,
+    "file": "schedule_2023_2_25.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.313975+00:00",
+    "sha256": "166b9000f9797acaf7a3900696a531fb9bc1a99b0ee1888fd2979fb693c93aed",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule"
+  },
+  {
+    "bytes": 1420624,
+    "file": "schedule_2023_2_26.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.435911+00:00",
+    "sha256": "4bfe2d3c766c80b0fef480ddfc4fc6b59eee78d4a80c2742399a284379f9255c",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule"
+  },
+  {
+    "bytes": 1428319,
+    "file": "schedule_2023_2_27.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.462938+00:00",
+    "sha256": "90a64806c49e94d71172651ca2bd065b87efd2d8f0a5e095d8b4530907e2be04",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule"
+  },
+  {
+    "bytes": 1420521,
+    "file": "schedule_2023_2_28.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.593936+00:00",
+    "sha256": "06352967ba8e2044c57fbcfddb7afff7104423db76b6f27a9a62c7adbc65d1c2",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule"
+  },
+  {
+    "bytes": 1424878,
+    "file": "schedule_2023_2_29.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.648987+00:00",
+    "sha256": "1eb356b07fef5ff258f44fd19b46037ed1d809bb220396b073ff0cb88a8b8a63",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule"
+  },
+  {
+    "bytes": 1419020,
+    "file": "schedule_2023_2_30.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2023,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule?season=2023&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.756924+00:00",
+    "sha256": "421cdc2b29e37ff03a3f94984eac326b69679a2018c518fa41bb02153da55ca4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule"
+  },
+  {
+    "bytes": 1443141,
+    "file": "schedule_2024_2_1.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.815731+00:00",
+    "sha256": "f55dabb21ab3a0f0bf7ebc32aabdac9fd929f38d40d56724e647a75117fa8112",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule"
+  },
+  {
+    "bytes": 1449628,
+    "file": "schedule_2024_2_2.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.895440+00:00",
+    "sha256": "3a2b8dfa3cf96c7f326cefc6c4335a8171b9879de78bb1fb9ba67a2e7c0775ff",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule"
+  },
+  {
+    "bytes": 1453324,
+    "file": "schedule_2024_2_3.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:14.981981+00:00",
+    "sha256": "841aa99d05ef69e6d5121a106b1a6287233aa861a1afbb9ef85e6ec99daa4a83",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule"
+  },
+  {
+    "bytes": 1439123,
+    "file": "schedule_2024_2_4.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.040587+00:00",
+    "sha256": "9453016d31cc1a59b04d90485d97284427f1d89f4cfcc97e3cb092d739776041",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule"
+  },
+  {
+    "bytes": 1451031,
+    "file": "schedule_2024_2_5.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.166382+00:00",
+    "sha256": "7e744fb3b57513319a035f75d6394bccc97934fac1787a2245af23ba6594d468",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule"
+  },
+  {
+    "bytes": 1456086,
+    "file": "schedule_2024_2_6.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.187197+00:00",
+    "sha256": "d4c65e93cbc0cad7683621f213a9f02b7c0b30e175d634c1184b199498357bd8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule"
+  },
+  {
+    "bytes": 1450102,
+    "file": "schedule_2024_2_7.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.310008+00:00",
+    "sha256": "8ed2efb6e99234a23661c4d2c1b6d7c83a680dd6d94d2fb0df09bd7f44ca66bf",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule"
+  },
+  {
+    "bytes": 1444980,
+    "file": "schedule_2024_2_8.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.365293+00:00",
+    "sha256": "b7d6c6d29f44039cc87f88970e53bedbbb14fe24367d4cd4d51f6160e44db47f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule"
+  },
+  {
+    "bytes": 1470575,
+    "file": "schedule_2024_2_9.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.461266+00:00",
+    "sha256": "4b940a33f085092b4042b639a68d7ea1c1283be75b12b2252f8c17d0d3b2234c",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule"
+  },
+  {
+    "bytes": 1448622,
+    "file": "schedule_2024_2_10.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.527111+00:00",
+    "sha256": "e3e2207d2239d5f30b4849fd81a6c7d169cea748e239938f2784a6ad2b57903d",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule"
+  },
+  {
+    "bytes": 1467512,
+    "file": "schedule_2024_2_11.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.613835+00:00",
+    "sha256": "0e6ca80c4045d5a339cfb899ff4f6135d72dd4637c5a9e3c6f56d0ed37b479f0",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule"
+  },
+  {
+    "bytes": 1454414,
+    "file": "schedule_2024_2_12.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.683361+00:00",
+    "sha256": "7fa8f5f9791de5659f77b796b3fff4418d71db82ac7b31781498697db0d740da",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule"
+  },
+  {
+    "bytes": 1477802,
+    "file": "schedule_2024_2_13.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.767415+00:00",
+    "sha256": "e3b2bea0d08bc78f767aaff07b28cbaeb4041967e26e9df952bba5d96321fcdf",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule"
+  },
+  {
+    "bytes": 1444638,
+    "file": "schedule_2024_2_14.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.846262+00:00",
+    "sha256": "e2b75e67754412dbd6eca686f737207639fb9a9be56a5602f38f2241e26b9f1a",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule"
+  },
+  {
+    "bytes": 1461379,
+    "file": "schedule_2024_2_15.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:15.920511+00:00",
+    "sha256": "945ce8cbe1209df4b30a3e65c75f477653e51dc2f4dbf5a66d9c0fbd20beb648",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule"
+  },
+  {
+    "bytes": 1452567,
+    "file": "schedule_2024_2_16.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.008261+00:00",
+    "sha256": "ffe841d449098ea9aadceae832e8f28eded109326c48c3a6e48a11b878e8fbec",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule"
+  },
+  {
+    "bytes": 1446009,
+    "file": "schedule_2024_2_17.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.091700+00:00",
+    "sha256": "429c16cf93b289d110c1d6418ce65a824576190a5b63e4f0b1be1bec66dbcfec",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule"
+  },
+  {
+    "bytes": 1450399,
+    "file": "schedule_2024_2_18.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.169234+00:00",
+    "sha256": "d8e01c979c56d38643d4dcd703dd83515dac5675fda23de83b92648becdcd0fa",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule"
+  },
+  {
+    "bytes": 1445431,
+    "file": "schedule_2024_2_19.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.241997+00:00",
+    "sha256": "a34d5f932f6acdd6b28dc420215ced8f155357e44dc4783951ae42361961fe74",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule"
+  },
+  {
+    "bytes": 1447248,
+    "file": "schedule_2024_2_20.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.319607+00:00",
+    "sha256": "4869c42316504acb3b213ce3e611df01a108768d2ac7d96801f3e42d3b46bc2b",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule"
+  },
+  {
+    "bytes": 1457304,
+    "file": "schedule_2024_2_21.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.399721+00:00",
+    "sha256": "1cd657a248ed9da42ddcf5782216c5e644bd7414a3590089e2b8da9b35a24887",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule"
+  },
+  {
+    "bytes": 1450279,
+    "file": "schedule_2024_2_22.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.474974+00:00",
+    "sha256": "d21489ef8682b7e732ae058b46940992958275451ea887a6cc2917b0a2a2d787",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule"
+  },
+  {
+    "bytes": 1453338,
+    "file": "schedule_2024_2_23.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.557065+00:00",
+    "sha256": "6a580abdc78ec146baec6a36a92e8b996d5e1c6f47fb531a96f0376ad5f43a17",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule"
+  },
+  {
+    "bytes": 1451678,
+    "file": "schedule_2024_2_24.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.624506+00:00",
+    "sha256": "39422d330e9593e075f53c91dbe6c0a83005422e132f93df50a5132c62253cf2",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule"
+  },
+  {
+    "bytes": 1463362,
+    "file": "schedule_2024_2_25.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.708730+00:00",
+    "sha256": "2507fef158d3346a5fbf89e02211f5da5a1937501bb5a2ab5edcf9e3f5350989",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule"
+  },
+  {
+    "bytes": 1470801,
+    "file": "schedule_2024_2_26.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.781321+00:00",
+    "sha256": "67f649fd5752eb8ad7f498c0d644d2d4552ace7e1b80908bebb50dcf2c360605",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule"
+  },
+  {
+    "bytes": 1442139,
+    "file": "schedule_2024_2_27.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.868513+00:00",
+    "sha256": "5cf5536b117d52b1fab0479ed1be70abd3ef57610f790b3779f60dcd9e41b699",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule"
+  },
+  {
+    "bytes": 1445339,
+    "file": "schedule_2024_2_28.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:16.944249+00:00",
+    "sha256": "5747f28f2e6ac6c8d335b13b1275346be87d3953f4a053a764747ee622d9b4d5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule"
+  },
+  {
+    "bytes": 1449500,
+    "file": "schedule_2024_2_29.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.057334+00:00",
+    "sha256": "bb526384328dca91b02141a09b5207380c492f8ae72af1f146124ff76c065b52",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule"
+  },
+  {
+    "bytes": 1443082,
+    "file": "schedule_2024_2_30.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2024,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule?season=2024&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.142024+00:00",
+    "sha256": "9afe0ee397592c6d144c0d6898e4f507899c7c465e757a6ee073895221a29200",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule"
+  },
+  {
+    "bytes": 1463448,
+    "file": "schedule_2025_2_1.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.241587+00:00",
+    "sha256": "d498ca7156452f250d95cf4ef3fd0c9db8744856f9834b07ddae56e223a5c883",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule"
+  },
+  {
+    "bytes": 1459786,
+    "file": "schedule_2025_2_2.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.296122+00:00",
+    "sha256": "cde919d25b0fbd8541cdc992d4ed47e88baddae216161f100a24a1691ffba728",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule"
+  },
+  {
+    "bytes": 1476597,
+    "file": "schedule_2025_2_3.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.390449+00:00",
+    "sha256": "5dc6468bc6e51ff5939c67f5d3c0b2c8dee9c5b41246163687627e733cd8a606",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule"
+  },
+  {
+    "bytes": 1451939,
+    "file": "schedule_2025_2_4.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.456170+00:00",
+    "sha256": "c47406d602d8c2fda74d8ddd3b53724b26671c45c96c4d9e61f709a70d472c01",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule"
+  },
+  {
+    "bytes": 1463458,
+    "file": "schedule_2025_2_5.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.550322+00:00",
+    "sha256": "68bc856d1e53c8b94391ffc0f5501457d157efb4b7b0a4687540a047ad175a7c",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule"
+  },
+  {
+    "bytes": 1463621,
+    "file": "schedule_2025_2_6.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.606575+00:00",
+    "sha256": "663790d0f2d7d38ef983be7d5e449b8cce6097bbf724aabccb510e126ba782cb",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule"
+  },
+  {
+    "bytes": 1463400,
+    "file": "schedule_2025_2_7.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.720859+00:00",
+    "sha256": "87f95a49d49e7a0536b1e613ae3eaf01d246edd7232bdbc45293642c00704413",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule"
+  },
+  {
+    "bytes": 1461732,
+    "file": "schedule_2025_2_8.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.789790+00:00",
+    "sha256": "767de97bd9e83c2ac20e8ff56e2ef61cd72f810aaa31966eda642a69cd770310",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule"
+  },
+  {
+    "bytes": 1462818,
+    "file": "schedule_2025_2_9.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:17.878130+00:00",
+    "sha256": "c1dd96d0597cecf2fdb4eac98af1f97f2984543ce0cd04d5b9dbdae1d247316e",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule"
+  },
+  {
+    "bytes": 1470922,
+    "file": "schedule_2025_2_10.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.023497+00:00",
+    "sha256": "7b8a98a2a9bf97f00c30a1a7f446c3d2d91a8025ff1d2b9ce72144bae12fed8d",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule"
+  },
+  {
+    "bytes": 1464355,
+    "file": "schedule_2025_2_11.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.165109+00:00",
+    "sha256": "af27766fe39847a8e93ac5e588a95628b4a209870765fd014280502693428272",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule"
+  },
+  {
+    "bytes": 1464731,
+    "file": "schedule_2025_2_12.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.263209+00:00",
+    "sha256": "0f0809d3859ce2c459c2769a061971574fac9b49c1a8c24fa9efc2b9d493b0f2",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule"
+  },
+  {
+    "bytes": 1481520,
+    "file": "schedule_2025_2_13.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.321942+00:00",
+    "sha256": "7f057e3b3b957a8f736b996fe7caa62cbc511e8d49d7ffad81dacf929b27c308",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule"
+  },
+  {
+    "bytes": 1452795,
+    "file": "schedule_2025_2_14.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.438951+00:00",
+    "sha256": "99801284926318f624b6192c0b2ad6346b8351d4db100ab909ef1075d5c16ed5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule"
+  },
+  {
+    "bytes": 1499241,
+    "file": "schedule_2025_2_15.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.469702+00:00",
+    "sha256": "f40a64c38e247323ae4a732de95c3d746d8d9eb784024b6ea55ba9dd627a8240",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule"
+  },
+  {
+    "bytes": 1465784,
+    "file": "schedule_2025_2_16.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.605818+00:00",
+    "sha256": "d0eb949a46bae1585b695923fe4803ee0e19085d95191d5ef869a7226c71377f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule"
+  },
+  {
+    "bytes": 1457028,
+    "file": "schedule_2025_2_17.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.637432+00:00",
+    "sha256": "0579c0a3bdf6eaf9d49fd1416192c9550797670fa5b6a1db325626aab570d76f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule"
+  },
+  {
+    "bytes": 1463462,
+    "file": "schedule_2025_2_18.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.762902+00:00",
+    "sha256": "dfb05db4ab1c44c1a421a67ffdacd9e8ef1b63d6a8b52c302821eebb784cbe76",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule"
+  },
+  {
+    "bytes": 1457719,
+    "file": "schedule_2025_2_19.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.811180+00:00",
+    "sha256": "3de76b2f1f55440fe1b7db2755b976053daaac7c8b37c885d1c1372d4cd5f04b",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule"
+  },
+  {
+    "bytes": 1459563,
+    "file": "schedule_2025_2_20.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.916808+00:00",
+    "sha256": "5a1be4cc82b1a6ce478c4cf83d2d3a08a5ef8ef5cbcb22727cf2038aa7bdef79",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule"
+  },
+  {
+    "bytes": 1467904,
+    "file": "schedule_2025_2_21.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:18.968652+00:00",
+    "sha256": "6e52cffb3eb25800f8dfd6043718e7a730ea684fc3eacb317e46626db87b5b20",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule"
+  },
+  {
+    "bytes": 1472173,
+    "file": "schedule_2025_2_22.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.100443+00:00",
+    "sha256": "3f58cf0dbbd176cf3508605ceb6f7ad75add7a9934f1e867970bb155e09e6237",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule"
+  },
+  {
+    "bytes": 1458556,
+    "file": "schedule_2025_2_23.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.122837+00:00",
+    "sha256": "9a8ffbceeae916d09aa8026480643d6fd0e3d1e7296de086213373326b37cc08",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule"
+  },
+  {
+    "bytes": 1472461,
+    "file": "schedule_2025_2_24.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.300659+00:00",
+    "sha256": "599d9e98e2a262bfeb537d52359dcfd1ea7656a16a73585f9dbf2da026ce9178",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule"
+  },
+  {
+    "bytes": 1498847,
+    "file": "schedule_2025_2_25.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.316101+00:00",
+    "sha256": "6a9d446276c9761207be917b7f6af8a34c3103cc6447be69e9d5b20a4617f0a8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule"
+  },
+  {
+    "bytes": 1463682,
+    "file": "schedule_2025_2_26.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.460015+00:00",
+    "sha256": "8884131f0fe6547a7609744c7ae4370181e38c6d0fb8d4b17ff4eae887e072b5",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule"
+  },
+  {
+    "bytes": 1459508,
+    "file": "schedule_2025_2_27.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.476631+00:00",
+    "sha256": "e77a427e017a91351d36e90c46d61d478742623ba9f4d491539f577285dfde91",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule"
+  },
+  {
+    "bytes": 1457434,
+    "file": "schedule_2025_2_28.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.642828+00:00",
+    "sha256": "2b7ffbae8430aec0cde664e43d159117f1bf4daf98c48e5627b90f17f6417720",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule"
+  },
+  {
+    "bytes": 1459806,
+    "file": "schedule_2025_2_29.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.643819+00:00",
+    "sha256": "fb024d202c3b62536d11f00a895191a0bc3cbe128bb4b27c1f74e80341f4c2d0",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule"
+  },
+  {
+    "bytes": 1477755,
+    "file": "schedule_2025_2_30.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 2
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule?season=2025&seasontype=2",
+    "retrieved_at": "2026-11-02T17:50:19.792818+00:00",
+    "sha256": "16a50c7f1e94e9ac7650a4fcecfacede62c28427b01b4f3f49651f77891502d1",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule"
+  },
+  {
+    "bytes": 561,
+    "file": "schedule_2025_3_1.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:19.925632+00:00",
+    "sha256": "0c47280114f91f85f2ce877a53a07b2ddcd01bdcb84c9b2072e71cb8777231c6",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/1/schedule"
+  },
+  {
+    "bytes": 197448,
+    "file": "schedule_2025_3_2.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:19.940596+00:00",
+    "sha256": "1f105c9325eec2e43f54d76c9c4ee45bab0703504f116c01af054d34c2fdddb8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/2/schedule"
+  },
+  {
+    "bytes": 580,
+    "file": "schedule_2025_3_3.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.076501+00:00",
+    "sha256": "6e31ce85e35ef7b16b1045d7ba6b41b2eae142fe147a4d6aebb20756b4cecc1f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/3/schedule"
+  },
+  {
+    "bytes": 559,
+    "file": "schedule_2025_3_4.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.085338+00:00",
+    "sha256": "7c8525df89d8a16e0ec438afa7776d69f164becbcb6ceca38754ff46fea3452f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/4/schedule"
+  },
+  {
+    "bytes": 161713,
+    "file": "schedule_2025_3_5.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.231580+00:00",
+    "sha256": "ee3b01ae6ad9c90ec9f0675d503f8c30911d7dfd8c3da48bc67f24ce2ad7fab3",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/5/schedule"
+  },
+  {
+    "bytes": 571,
+    "file": "schedule_2025_3_6.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.234681+00:00",
+    "sha256": "44aea78376b4e6bab77f7f9678cedd30f6ffffc9256a3f02f9547756ee38cf61",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/6/schedule"
+  },
+  {
+    "bytes": 252718,
+    "file": "schedule_2025_3_7.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.372760+00:00",
+    "sha256": "f160a6ace49b01cd047a59dc20023d78d03ed2206598e5b3f48c278e66ae14ab",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/7/schedule"
+  },
+  {
+    "bytes": 108809,
+    "file": "schedule_2025_3_8.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.374881+00:00",
+    "sha256": "9537a58146f7969ba17cfe52a9759e9ad7f85f8ceaff8bac0ecef7975329600b",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/8/schedule"
+  },
+  {
+    "bytes": 216993,
+    "file": "schedule_2025_3_9.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.551115+00:00",
+    "sha256": "bfb5c43d517cd0751067c3c619c17eae45688412011d002ab694560849b3566d",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/9/schedule"
+  },
+  {
+    "bytes": 127888,
+    "file": "schedule_2025_3_10.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.561676+00:00",
+    "sha256": "f14becd6ecfebe912e7c71a881ccb99d68e732616d71fd8f9e7ec1f8d90bb1e8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/10/schedule"
+  },
+  {
+    "bytes": 415126,
+    "file": "schedule_2025_3_11.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.748978+00:00",
+    "sha256": "e5586e27ca563015e3e2a7781ede8590fb56449cff7803a00c43bfdc55f694e8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/11/schedule"
+  },
+  {
+    "bytes": 126575,
+    "file": "schedule_2025_3_12.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.754275+00:00",
+    "sha256": "4ac14444fb43e56a491ee5d933a332476a3d6159ce405aa3de5a808df387dc22",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/12/schedule"
+  },
+  {
+    "bytes": 91408,
+    "file": "schedule_2025_3_13.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.905373+00:00",
+    "sha256": "6db82cb42726d2a7ddbbd01c88d174eb2ddd34a931f241de0cb829b460cc7096",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/13/schedule"
+  },
+  {
+    "bytes": 72247,
+    "file": "schedule_2025_3_14.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:20.914176+00:00",
+    "sha256": "71ce88e3176a44609d3b100f7a771174d3644a2f9d302e82ca4af04784f1e8c1",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/14/schedule"
+  },
+  {
+    "bytes": 91862,
+    "file": "schedule_2025_3_15.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.032717+00:00",
+    "sha256": "b222d04e66b0d996fbf4f56db1840d75df80199523e287996d38e58f9167fd03",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/15/schedule"
+  },
+  {
+    "bytes": 272480,
+    "file": "schedule_2025_3_16.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.082681+00:00",
+    "sha256": "33a1a18415162614b0c53d301f159cb2c710380b3f4c511f0ee45201535efaec",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/16/schedule"
+  },
+  {
+    "bytes": 561,
+    "file": "schedule_2025_3_17.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.209497+00:00",
+    "sha256": "2b042fae3141579a01da695f41bd2ae74be9e84a8a285d0255280b0946a88d33",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/17/schedule"
+  },
+  {
+    "bytes": 323470,
+    "file": "schedule_2025_3_18.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.228875+00:00",
+    "sha256": "3b0abc74bf251d978a7812ee469f349c4fabc6b7562d8b7b7b51001f1967b288",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/18/schedule"
+  },
+  {
+    "bytes": 90615,
+    "file": "schedule_2025_3_19.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.349425+00:00",
+    "sha256": "6cfe08bf5352755834b9b9545fd8697ab4c9b172648f54b8d37566fdf5379b6a",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/19/schedule"
+  },
+  {
+    "bytes": 576,
+    "file": "schedule_2025_3_20.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.354265+00:00",
+    "sha256": "61cbd46730d0bcd7d5b9a714dd2ef4a0b015618cb56ecc4c5c4b1e5db8b810f4",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/20/schedule"
+  },
+  {
+    "bytes": 557,
+    "file": "schedule_2025_3_21.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.491532+00:00",
+    "sha256": "1a40f18308b9f18fd01e14884b3cd60ed07b20208841479414f47156df19b515",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/21/schedule"
+  },
+  {
+    "bytes": 590,
+    "file": "schedule_2025_3_22.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.494976+00:00",
+    "sha256": "4fe460dec781a57c2fd3c60475ec615e8f7a73389ea6f4e8c6c115485382d4e1",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/22/schedule"
+  },
+  {
+    "bytes": 569,
+    "file": "schedule_2025_3_23.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.637155+00:00",
+    "sha256": "1dd91a8007adee4191d1a8e39ecb2a0bf40b7647ea39ab2d4773b1f1405c7692",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/23/schedule"
+  },
+  {
+    "bytes": 572,
+    "file": "schedule_2025_3_24.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.666141+00:00",
+    "sha256": "c97a17017a5733fe41bd4b6f43c7c61d90ebdcee69d3b3b6f3abb0f4441392c8",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule"
+  },
+  {
+    "bytes": 419839,
+    "file": "schedule_2025_3_25.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.797311+00:00",
+    "sha256": "fa50a5cf2548d44a59f9f0d076a70f2fe516f5a6c973384a82201256b7e7ffab",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/25/schedule"
+  },
+  {
+    "bytes": 554,
+    "file": "schedule_2025_3_26.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.817356+00:00",
+    "sha256": "7543cf8c0f3438cd4c5034c3b579aae9406f7fb250c7896da0cd82708d965a30",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/26/schedule"
+  },
+  {
+    "bytes": 577,
+    "file": "schedule_2025_3_27.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.952974+00:00",
+    "sha256": "e0da467f1e9ec0796047fa9e269a24075678d9c1ac06dbb2804547143933ec32",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/27/schedule"
+  },
+  {
+    "bytes": 567,
+    "file": "schedule_2025_3_28.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:21.955922+00:00",
+    "sha256": "4f3d2a932683a52fcafa459e1cb149523c94d4626f832ff3099aff955c7d98fb",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule"
+  },
+  {
+    "bytes": 72506,
+    "file": "schedule_2025_3_29.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:22.093848+00:00",
+    "sha256": "560e29466e6ef66a4574fc6807eb7845f0029a9356f66ca19cd399b3ae7bab4f",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/29/schedule"
+  },
+  {
+    "bytes": 574,
+    "file": "schedule_2025_3_30.json.gz",
+    "http_status": 200,
+    "query": {
+      "season": 2025,
+      "seasontype": 3
+    },
+    "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule?season=2025&seasontype=3",
+    "retrieved_at": "2026-11-02T17:50:22.115798+00:00",
+    "sha256": "5bcd7c085c2c287c543f9d407ec6ffec6aa58775447d2d887d915b4fda8aabf3",
+    "status": "acquired",
+    "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/30/schedule"
+  }
+]

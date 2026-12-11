@@ -1,0 +1,13 @@
+{
+  "bytes": 134851,
+  "file": "teams.json.gz",
+  "http_status": 200,
+  "query": {
+    "limit": 100
+  },
+  "response_url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=100",
+  "retrieved_at": "2026-12-11T19:12:33.330364+00:00",
+  "sha256": "9133e21f5de866c269df1d9e6e49bf20cf84b9e856313cabfbdb4e1845895e99",
+  "status": "acquired",
+  "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams"
+}
