@@ -213,3 +213,10 @@ Reason: Ryan replaced the old Sol/Luna/Astra roles with custom Codex agents (exp
 - The project's Subagents section now defers to `~/.codex/agents/` for Codex and to workflows for Claude Code.
 - It drops the Luna and Astra restrictions and keeps the ownership, verification and wait-for-all rules.
 - Correction (same day): the referee crews come from `assignments.csv`, not `box.csv`. The owner-decision entry above said the stats.nba.com box file supplies pre-game crews and attendance for 2020–25. In fact `box.csv` covers only games with a Last Two Minute report (about 380–440 close finishes per season), so its coverage depends on the outcome. `assignments.csv` (official NBA assignments, already hashed) has pre-game crews for every 2020–21..2024–25 regular-season game, the 2020–21..2023–24 playoffs and 66 games of the 2024–25 playoffs. Crews come from `assignments.csv`, and from the play-by-play `officialId` set only where it has none. Attendance is limited to the L2M subset and used only in a stated-selection crowd analysis.
+
+## 2026-12-11 — Agents merge their own PRs
+
+Reason: Ryan removed the rule that merging needs his explicit request, here and in his global Claude and Codex instructions.
+
+- Agents merge a PR themselves once `scripts/check.py` and its review pass.
+- Deploying still needs his request.

@@ -22,7 +22,7 @@ Read this file, `STATUS.md`, the relevant stage of `docs/FOUL_PREDICTOR_PLAN.htm
 
 ## Work and verification
 
-- Work on `codex/` branches, open small PRs, and do not merge or deploy without a user request.
+- Work on `codex/` branches and open small PRs. Merge a PR yourself once `scripts/check.py` and its review pass. Do not deploy without a user request.
 - Preserve user changes and historical release artifacts. New runs use a new output directory and never overwrite existing release files.
 - Keep paths portable. No embedded home directories, `/tmp`, secrets, or paid-service assumptions. New dependencies must be pinned; the optional analysis extras `lightgbm`, `shap` and `torch` are approved (2026-12-11) for the foul-predictor study and stay out of the core install.
 - Use the project `.venv`. Pin dependencies and record environment/source/parser versions with results.
