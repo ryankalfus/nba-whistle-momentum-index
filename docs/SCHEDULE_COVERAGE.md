@@ -35,7 +35,7 @@ Run on a fresh output/report destination with the project virtual environment:
 .venv/bin/python -m whistle_research.schedule --acquire --raw NEW_RAW_DIRECTORY --metadata research/hypotheses_2026_09_12 --report NEW_INITIAL_REPORT
 ```
 
-The official date evidence requires its preserved web snapshots and reviewed correction file; acquisition does not silently infer rescheduling. To rerun the accepted comparison offline:
+Since 2026-12-11 `--acquire` fetches only the foul-predictor study's approved new cohorts (`schedule.STUDY_NEW_COHORTS`) and refuses the legacy ones, so the command above no longer re-downloads them (`docs/DECISIONS.md`). Use the preserved 2026-11-02 snapshot below. The official date evidence requires its preserved web snapshots and reviewed correction file; acquisition does not silently infer rescheduling. To rerun the accepted comparison offline:
 
 ```sh
 .venv/bin/python -m whistle_research.schedule --raw output/v2/independent-schedule-2026-11-02 --metadata research/hypotheses_2026_09_12 --corrections research/rewrite_completion_2026_11_02/schedule_date_corrections.json --report NEW_REPORT --schedule NEW_SCHEDULE

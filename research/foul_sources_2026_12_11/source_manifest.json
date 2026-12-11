@@ -1,0 +1,44 @@
+[
+  {
+    "file": "cdnnba_2025.tar.xz",
+    "url": "https://raw.githubusercontent.com/shufinskiy/nba_data/46488f0f8e1cab58fc1256511ea808166a443a15/datasets/cdnnba_2025.tar.xz",
+    "commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
+    "bytes": 19290552,
+    "sha256": "a5d1bed30778430816b755676649cb2e3690ea62df5d96f4d9d6e9a8b8839339"
+  },
+  {
+    "file": "cdnnba_po_2025.tar.xz",
+    "url": "https://raw.githubusercontent.com/shufinskiy/nba_data/46488f0f8e1cab58fc1256511ea808166a443a15/datasets/cdnnba_po_2025.tar.xz",
+    "commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
+    "bytes": 919392,
+    "sha256": "3a633c7f53f7012b49836e0687a29eaabaca570bafef45b08bab94a6e0828f0a"
+  },
+  {
+    "file": "cdnnba_po_2020.tar.xz",
+    "url": "https://raw.githubusercontent.com/shufinskiy/nba_data/46488f0f8e1cab58fc1256511ea808166a443a15/datasets/cdnnba_po_2020.tar.xz",
+    "commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
+    "bytes": 1183336,
+    "sha256": "b2e04db1d6a9110241152871adb4787b758a1cc4c1fbe55650830593f2bc9322"
+  },
+  {
+    "file": "cdnnba_po_2021.tar.xz",
+    "url": "https://raw.githubusercontent.com/shufinskiy/nba_data/46488f0f8e1cab58fc1256511ea808166a443a15/datasets/cdnnba_po_2021.tar.xz",
+    "commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
+    "bytes": 1199840,
+    "sha256": "942eee56d0afba2b0b3934d0d3eff93d85a56f7889abc12f58ea1ec5705f4afa"
+  },
+  {
+    "file": "cdnnba_po_2022.tar.xz",
+    "url": "https://raw.githubusercontent.com/shufinskiy/nba_data/46488f0f8e1cab58fc1256511ea808166a443a15/datasets/cdnnba_po_2022.tar.xz",
+    "commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
+    "bytes": 1218416,
+    "sha256": "2f20055f6d7d54fdc74fb910ef8db0901166fca3a701a2a4f50448af3a32298c"
+  },
+  {
+    "file": "cdnnba_po_2023.tar.xz",
+    "url": "https://raw.githubusercontent.com/shufinskiy/nba_data/46488f0f8e1cab58fc1256511ea808166a443a15/datasets/cdnnba_po_2023.tar.xz",
+    "commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
+    "bytes": 1160972,
+    "sha256": "5c347769636d136504a3ccb028417333edc7a67ead0aba7e61ba5bf6cc304685"
+  }
+]

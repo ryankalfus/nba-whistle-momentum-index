@@ -1,0 +1,454 @@
+{
+  "agreement_pbp_vs_assignments": {
+    "2020-21|playoffs": {
+      "alternate_in_pbp": 1,
+      "alternate_listed": 83,
+      "compared": 85,
+      "compared_pbp_ge_3": 85,
+      "exact_agreement_rate": 0.988235,
+      "exact_agreement_rate_pbp_ge_3": 0.988235,
+      "exact_equal": 84,
+      "exact_equal_all_slots_1_4": 3,
+      "exact_equal_pbp_ge_3": 84,
+      "games_with_assignment_crew": 85,
+      "other_difference": 0,
+      "pbp_fewer_than_3": 0,
+      "pbp_more_than_3": 1,
+      "pbp_proper_subset": 0,
+      "pbp_proper_superset": 1
+    },
+    "2020-21|regular_season": {
+      "alternate_in_pbp": 0,
+      "alternate_listed": 0,
+      "compared": 1080,
+      "compared_pbp_ge_3": 1070,
+      "exact_agreement_rate": 0.990741,
+      "exact_agreement_rate_pbp_ge_3": 1.0,
+      "exact_equal": 1070,
+      "exact_equal_all_slots_1_4": 1070,
+      "exact_equal_pbp_ge_3": 1070,
+      "games_with_assignment_crew": 1080,
+      "other_difference": 0,
+      "pbp_fewer_than_3": 10,
+      "pbp_more_than_3": 0,
+      "pbp_proper_subset": 10,
+      "pbp_proper_superset": 0
+    },
+    "2021-22|playoffs": {
+      "alternate_in_pbp": 4,
+      "alternate_listed": 87,
+      "compared": 87,
+      "compared_pbp_ge_3": 87,
+      "exact_agreement_rate": 0.954023,
+      "exact_agreement_rate_pbp_ge_3": 0.954023,
+      "exact_equal": 83,
+      "exact_equal_all_slots_1_4": 3,
+      "exact_equal_pbp_ge_3": 83,
+      "games_with_assignment_crew": 87,
+      "other_difference": 1,
+      "pbp_fewer_than_3": 0,
+      "pbp_more_than_3": 3,
+      "pbp_proper_subset": 0,
+      "pbp_proper_superset": 3
+    },
+    "2021-22|regular_season": {
+      "alternate_in_pbp": 0,
+      "alternate_listed": 0,
+      "compared": 1225,
+      "compared_pbp_ge_3": 1222,
+      "exact_agreement_rate": 0.996735,
+      "exact_agreement_rate_pbp_ge_3": 0.999182,
+      "exact_equal": 1221,
+      "exact_equal_all_slots_1_4": 1221,
+      "exact_equal_pbp_ge_3": 1221,
+      "games_with_assignment_crew": 1225,
+      "other_difference": 1,
+      "pbp_fewer_than_3": 3,
+      "pbp_more_than_3": 0,
+      "pbp_proper_subset": 3,
+      "pbp_proper_superset": 0
+    },
+    "2022-23|playoffs": {
+      "alternate_in_pbp": 3,
+      "alternate_listed": 84,
+      "compared": 84,
+      "compared_pbp_ge_3": 84,
+      "exact_agreement_rate": 0.964286,
+      "exact_agreement_rate_pbp_ge_3": 0.964286,
+      "exact_equal": 81,
+      "exact_equal_all_slots_1_4": 3,
+      "exact_equal_pbp_ge_3": 81,
+      "games_with_assignment_crew": 84,
+      "other_difference": 0,
+      "pbp_fewer_than_3": 0,
+      "pbp_more_than_3": 3,
+      "pbp_proper_subset": 0,
+      "pbp_proper_superset": 3
+    },
+    "2022-23|regular_season": {
+      "alternate_in_pbp": 0,
+      "alternate_listed": 0,
+      "compared": 1227,
+      "compared_pbp_ge_3": 1227,
+      "exact_agreement_rate": 0.99511,
+      "exact_agreement_rate_pbp_ge_3": 0.99511,
+      "exact_equal": 1221,
+      "exact_equal_all_slots_1_4": 1221,
+      "exact_equal_pbp_ge_3": 1221,
+      "games_with_assignment_crew": 1227,
+      "other_difference": 6,
+      "pbp_fewer_than_3": 0,
+      "pbp_more_than_3": 0,
+      "pbp_proper_subset": 0,
+      "pbp_proper_superset": 0
+    },
+    "2023-24|playoffs": {
+      "alternate_in_pbp": 4,
+      "alternate_listed": 82,
+      "compared": 82,
+      "compared_pbp_ge_3": 82,
+      "exact_agreement_rate": 0.95122,
+      "exact_agreement_rate_pbp_ge_3": 0.95122,
+      "exact_equal": 78,
+      "exact_equal_all_slots_1_4": 4,
+      "exact_equal_pbp_ge_3": 78,
+      "games_with_assignment_crew": 82,
+      "other_difference": 0,
+      "pbp_fewer_than_3": 0,
+      "pbp_more_than_3": 4,
+      "pbp_proper_subset": 0,
+      "pbp_proper_superset": 4
+    },
+    "2023-24|regular_season": {
+      "alternate_in_pbp": 0,
+      "alternate_listed": 0,
+      "compared": 1230,
+      "compared_pbp_ge_3": 1229,
+      "exact_agreement_rate": 0.998374,
+      "exact_agreement_rate_pbp_ge_3": 0.999186,
+      "exact_equal": 1228,
+      "exact_equal_all_slots_1_4": 1228,
+      "exact_equal_pbp_ge_3": 1228,
+      "games_with_assignment_crew": 1230,
+      "other_difference": 1,
+      "pbp_fewer_than_3": 1,
+      "pbp_more_than_3": 0,
+      "pbp_proper_subset": 1,
+      "pbp_proper_superset": 0
+    },
+    "2024-25|playoffs": {
+      "alternate_in_pbp": 6,
+      "alternate_listed": 66,
+      "compared": 66,
+      "compared_pbp_ge_3": 66,
+      "exact_agreement_rate": 0.909091,
+      "exact_agreement_rate_pbp_ge_3": 0.909091,
+      "exact_equal": 60,
+      "exact_equal_all_slots_1_4": 6,
+      "exact_equal_pbp_ge_3": 60,
+      "games_with_assignment_crew": 66,
+      "other_difference": 0,
+      "pbp_fewer_than_3": 0,
+      "pbp_more_than_3": 6,
+      "pbp_proper_subset": 0,
+      "pbp_proper_superset": 6
+    },
+    "2024-25|regular_season": {
+      "alternate_in_pbp": 0,
+      "alternate_listed": 0,
+      "compared": 1230,
+      "compared_pbp_ge_3": 1229,
+      "exact_agreement_rate": 0.996748,
+      "exact_agreement_rate_pbp_ge_3": 0.997559,
+      "exact_equal": 1226,
+      "exact_equal_all_slots_1_4": 1226,
+      "exact_equal_pbp_ge_3": 1226,
+      "games_with_assignment_crew": 1230,
+      "other_difference": 3,
+      "pbp_fewer_than_3": 1,
+      "pbp_more_than_3": 0,
+      "pbp_proper_subset": 1,
+      "pbp_proper_superset": 0
+    },
+    "overall": {
+      "alternate_in_pbp": 18,
+      "alternate_listed": 402,
+      "compared": 6396,
+      "compared_pbp_ge_3": 6381,
+      "exact_agreement_rate": 0.993121,
+      "exact_agreement_rate_pbp_ge_3": 0.995455,
+      "exact_equal": 6352,
+      "exact_equal_all_slots_1_4": 5985,
+      "exact_equal_pbp_ge_3": 6352,
+      "games_with_assignment_crew": 6396,
+      "other_difference": 12,
+      "pbp_fewer_than_3": 15,
+      "pbp_more_than_3": 17,
+      "pbp_proper_subset": 15,
+      "pbp_proper_superset": 17
+    }
+  },
+  "aliases": {
+    "26672": "1630886"
+  },
+  "crew_size": 3,
+  "crew_slots": [
+    1,
+    2,
+    3
+  ],
+  "crew_source_counts": {
+    "2020-21|playoffs": {
+      "assignments": 85,
+      "games": 85,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2020-21|regular_season": {
+      "assignments": 1080,
+      "games": 1080,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2021-22|playoffs": {
+      "assignments": 87,
+      "games": 87,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2021-22|regular_season": {
+      "assignments": 1225,
+      "games": 1230,
+      "pbp": 0,
+      "unknown": 5,
+      "unknown_reasons": {
+        "assignments_incomplete": 5
+      }
+    },
+    "2022-23|playoffs": {
+      "assignments": 84,
+      "games": 84,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2022-23|regular_season": {
+      "assignments": 1227,
+      "games": 1230,
+      "pbp": 0,
+      "unknown": 3,
+      "unknown_reasons": {
+        "assignments_incomplete": 3
+      }
+    },
+    "2023-24|playoffs": {
+      "assignments": 82,
+      "games": 82,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2023-24|regular_season": {
+      "assignments": 1230,
+      "games": 1230,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2024-25|playoffs": {
+      "assignments": 66,
+      "games": 84,
+      "pbp": 16,
+      "unknown": 2,
+      "unknown_reasons": {
+        "pbp_more_than_3": 2
+      }
+    },
+    "2024-25|regular_season": {
+      "assignments": 1230,
+      "games": 1230,
+      "pbp": 0,
+      "unknown": 0,
+      "unknown_reasons": {}
+    },
+    "2025-26|playoffs": {
+      "assignments": 0,
+      "games": 60,
+      "pbp": 55,
+      "unknown": 5,
+      "unknown_reasons": {
+        "pbp_more_than_3": 5
+      }
+    },
+    "2025-26|regular_season": {
+      "assignments": 0,
+      "games": 1230,
+      "pbp": 1230,
+      "unknown": 0,
+      "unknown_reasons": {}
+    }
+  },
+  "never_model_features": [
+    "crew_known",
+    "crew_pbp",
+    "crew_pbp_everywhere",
+    "crew_source",
+    "n_pbp_officials"
+  ],
+  "pbp_id_swap_evidence": [
+    {
+      "assignment_id": "1629175",
+      "game_id": "0022200030",
+      "game_type": "regular_season",
+      "pbp_id": "29012",
+      "season": "2022-23"
+    },
+    {
+      "assignment_id": "1630886",
+      "game_id": "0022200078",
+      "game_type": "regular_season",
+      "pbp_id": "29031",
+      "season": "2022-23"
+    },
+    {
+      "assignment_id": "1629175",
+      "game_id": "0022200293",
+      "game_type": "regular_season",
+      "pbp_id": "29012",
+      "season": "2022-23"
+    },
+    {
+      "assignment_id": "1630886",
+      "game_id": "0022200343",
+      "game_type": "regular_season",
+      "pbp_id": "29032",
+      "season": "2022-23"
+    },
+    {
+      "assignment_id": "1630886",
+      "game_id": "0022200398",
+      "game_type": "regular_season",
+      "pbp_id": "29032",
+      "season": "2022-23"
+    },
+    {
+      "assignment_id": "1630886",
+      "game_id": "0022300337",
+      "game_type": "regular_season",
+      "pbp_id": "1630929",
+      "season": "2023-24"
+    },
+    {
+      "assignment_id": "1629171",
+      "game_id": "0022400087",
+      "game_type": "regular_season",
+      "pbp_id": "196295108",
+      "season": "2024-25"
+    },
+    {
+      "assignment_id": "1629177",
+      "game_id": "0022400280",
+      "game_type": "regular_season",
+      "pbp_id": "11629177",
+      "season": "2024-25"
+    }
+  ],
+  "pbp_ignored_action_types": [
+    "instantreplay"
+  ],
+  "pbp_official_ids_never_in_assignments": {
+    "2022-23": [
+      "29012",
+      "29031",
+      "29032"
+    ],
+    "2023-24": [
+      "1630929"
+    ],
+    "2024-25": [
+      "11629177",
+      "196295108"
+    ],
+    "2025-26": [
+      "623127",
+      "1629176",
+      "1630887",
+      "1641518",
+      "11629177"
+    ]
+  },
+  "rule": "assignments.csv official{1-3}_code (official4 = playoff alternate; ids aliased by OFFICIAL_ID_ALIASES) on the unique row whose game_date equals the played date (>=3 ids); no assignments row for the game -> distinct play-by-play officialId values, ignoring instantreplay events, if exactly 3; otherwise unknown; ambiguous or date-mismatched assignment rows -> unknown, never guessed",
+  "unknown_crew_games": {
+    "2021-22|regular_season": [
+      {
+        "game_id": "0022100456",
+        "reason": "assignments_incomplete"
+      },
+      {
+        "game_id": "0022100462",
+        "reason": "assignments_incomplete"
+      },
+      {
+        "game_id": "0022100498",
+        "reason": "assignments_incomplete"
+      },
+      {
+        "game_id": "0022100522",
+        "reason": "assignments_incomplete"
+      },
+      {
+        "game_id": "0022100574",
+        "reason": "assignments_incomplete"
+      }
+    ],
+    "2022-23|regular_season": [
+      {
+        "game_id": "0022200357",
+        "reason": "assignments_incomplete"
+      },
+      {
+        "game_id": "0022200504",
+        "reason": "assignments_incomplete"
+      },
+      {
+        "game_id": "0022200815",
+        "reason": "assignments_incomplete"
+      }
+    ],
+    "2024-25|playoffs": [
+      {
+        "game_id": "0042400305",
+        "reason": "pbp_more_than_3"
+      },
+      {
+        "game_id": "0042400401",
+        "reason": "pbp_more_than_3"
+      }
+    ],
+    "2025-26|playoffs": [
+      {
+        "game_id": "0042500122",
+        "reason": "pbp_more_than_3"
+      },
+      {
+        "game_id": "0042500155",
+        "reason": "pbp_more_than_3"
+      },
+      {
+        "game_id": "0042500165",
+        "reason": "pbp_more_than_3"
+      },
+      {
+        "game_id": "0042500173",
+        "reason": "pbp_more_than_3"
+      },
+      {
+        "game_id": "0042500176",
+        "reason": "pbp_more_than_3"
+      }
+    ]
+  }
+}
