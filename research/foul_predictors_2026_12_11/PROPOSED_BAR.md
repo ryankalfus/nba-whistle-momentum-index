@@ -1,6 +1,6 @@
 # Proposed "good enough" bar — foul-predictor study
 
-Written 2026-12-11, BEFORE any multi-feature model was fitted on any season. Status: PROPOSED, pending Ryan's and Joe's sign-off. It must be frozen before any 2022-23..2024-25 (test) outcome is examined.
+Written 2026-12-11, BEFORE any multi-feature model was fitted on any season. Status: **APPROVED by Ryan (project owner) on 2026-12-11**, with his tutor's informal agreement, including the clarifications below. It is copied verbatim into the hash-bound spec, which is pushed before any test-season outcome is read.
 
 **Primary metric:** held-out log-loss skill over the training base rate, i.e. McFadden pseudo-R² = 1 − LL_model / LL_base_rate. It is a proper scoring rule, rewards both ranking and calibration, and is what the models minimize.
 
@@ -22,7 +22,7 @@ These were written after the development-season (2020-21/2021-22) results were s
 - **Base rate:** LL_base is the log loss on the test rows of a constant prediction equal to the pooled foul rate of the training seasons used to fit that model (2020-21..2023-24 for the final model).
 - **Statistical condition:** the two-sided 95% whole-game percentile bootstrap interval (2,000 resamples) of the mean per-possession log-loss difference (model − frozen Stage 5 context logistic) lies entirely below 0.
 - **Applied to each test season separately.** The test seasons are 2024-25 (regular season + playoffs) and 2025-26 (regular season + playoffs). Both are retrospective, with exposures declared in docs/EXPOSURE_INVENTORY.md. The original line above named "2022-23..2024-25"; the plan's split (train 2020-21..2023-24, tune on 2023-24) supersedes it. The 2026-27 season is pre-registered as the prospective test once it is complete.
-- **Decision categories (draft, for sign-off):**
+- **Decision categories (approved):**
   - *Useful:* both conditions hold in both test seasons.
   - *Real but below the bar:* the statistical condition holds in both seasons, but McFadden skill is below 0.02 in at least one.
   - *Unsupported:* the statistical condition fails in both seasons.
