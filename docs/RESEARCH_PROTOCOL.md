@@ -54,6 +54,8 @@ Before confirmatory evaluation, specify a minimum meaningful improvement and the
 
 ## Independent audit gate
 
+> **Retired 2026-12-11 by the project owner.** No film or manual audit is required or planned. Reconstruction quality rests on automated, AI-run verification (cross-feed agreement, lineup audits, leakage tests, independent replays). The text below is kept for history only and gates nothing.
+
 Compare the canonical candidate with both historical reconstructions and an explicitly versioned alternative implementation. Pbpstats is a useful comparator with its own definitions, ordering fixes and overrides, not independent ground truth: <https://github.com/dblackrun/pbpstats/blob/main/docs/quickstart.rst>.
 
 Create two identifiable sample strata: randomly selected ordinary game/possession material for estimating error, and enriched difficult/disagreement cases for finding failures. Record sampling seed, frame, inclusion probabilities, annotation provenance, independent reviewers, and adjudication. Do not pool enriched cases as a population error estimate without appropriate design weights. Require footage/access evidence for any film-validation claim. Preregister tolerances before evaluating audit performance and quantify error uncertainty; unresolved critical defects block release.
@@ -68,4 +70,4 @@ Last Two Minute reports concern selected close-game endings and notable non-call
 - Exposure inventory and genuinely unused evaluation cohort/date boundary.
 - Minimum meaningful gain and a fully specified uncertainty/evaluation procedure.
 
-Until these are resolved, implementation and exploratory diagnostics may proceed, but confirmatory evaluation and new public research claims may not.
+Historical (pre-2026-12-11). The manual-audit items above no longer apply. Evaluation now requires only a pushed, hash-bound specification frozen before any test-season outcome is read.

@@ -110,22 +110,22 @@ Successor to the recent-foul-history study (plan-stage5-v1). Written for staged 
 <tr><td>Team prior rates</td><td>Defense's prior fouls per possession; offense's prior fouls drawn per possession</td><td>Team style</td></tr>
 <tr><td>Schedule and setting</td><td>Rest days (capped at 7), back-to-back, attendance, playoffs, season/rule era</td><td>Fatigue, crowds, 2021–22 and 2022–23 rule changes</td></tr>
 </table>
-<p class="small">Attendance is dropped: no source covers 2024–25 or 2025–26. Team identity (one-hot team indicators) is kept only in the logistic baseline. Stage 0 found it made the tree model worse on a new season (it memorizes last season's teams).</p>
+<p class="small">Attendance has no source for 2025–26, so it is left out of the main model and studied as a secondary analysis on 2020–25, including the 2020–21 empty-arena natural experiment. Team identity (one-hot team indicators) is kept only in the logistic baseline. Stage 0 found it made the tree model worse on a new season (it memorizes last season's teams).</p>
 
 <h2>9. Modeling approach</h2>
 <ol>
 <li><b>Frozen reference:</b> the Stage 5 context-only logistic regression (ridge, C = 0.1).</li>
 <li><b>Logistic regression, all features</b> (ridge). Interpretable, linear.</li>
 <li><b>Gradient-boosted trees</b> (scikit-learn <code>HistGradientBoostingClassifier</code>; LightGBM optional). Expected to be the main model: trees capture interactions such as score × clock in end games. Light tuning (learning rate, leaves, minimum leaf size) on 2023–24 only.</li>
-<li><b>Optional sequence model</b> (small GRU or Transformer, 1–2 layers) over the last 50–200 events before possession start. Research suggests it will tie trees on this kind of data (Grinsztajn et al. 2022; Shwartz-Ziv &amp; Armon 2022). Run it only if time allows. Compare it with the same paired test, and never move the bar for it.</li>
+<li><b>Sequence model</b> (small GRU or Transformer in PyTorch, 1–2 layers) over the last 50–200 events before possession start. It answers whether raw event history holds information the hand-built features miss. Research suggests it will tie trees (Grinsztajn et al. 2022; Shwartz-Ziv &amp; Armon 2022). It is compared with the same paired test, and the bar never moves for it. LightGBM and SHAP are used alongside scikit-learn.</li>
 <li><b>Calibration check:</b> if the calibration slope falls outside 0.9–1.1 on tuning data, fit isotonic or Platt scaling on the tuning season only.</li>
 </ol>
 
 <h2>10. Evaluation and the "good enough" bar</h2>
 <div class="box"><b>Primary metric:</b> log-loss skill over the base rate, McFadden R² = 1 − LL<sub>model</sub> / LL<sub>base</sub>. It is a proper scoring rule: it rewards honest probabilities and both ranking and calibration.<br>
 <b>Bar (both required, on each test season separately):</b> (1) the two-sided 95% whole-game bootstrap interval of the mean log-loss difference (model − frozen reference) lies entirely below 0; (2) McFadden skill ≥ <b>0.02</b>, roughly 3× the reference model. LL<sub>base</sub> is the log loss of a constant prediction equal to the pooled training-season foul rate.<br>
-<b>Decision categories (draft):</b> <i>useful</i> if both conditions hold in both test seasons; <i>real but below the bar</i> if the interval condition holds in both but skill falls short in either; <i>unsupported</i> if the interval condition fails in both; otherwise <i>inconclusive</i>.<br>
-<b>Status:</b> proposed 11 Dec 2026 and committed before any multi-feature model was fitted. To be signed off by Ryan and Joe, then frozen before Stage 5.</div>
+<b>Decision categories:</b> <i>useful</i> if both conditions hold in both test seasons; <i>real but below the bar</i> if the interval condition holds in both but skill falls short in either; <i>unsupported</i> if the interval condition fails in both; otherwise <i>inconclusive</i>.<br>
+<b>Status:</b> proposed and committed before any multi-feature model was fitted; <b>approved by Ryan on 11 Dec 2026</b>. It is frozen in the hash-bound spec before any test-season outcome is read.</div>
 <p><b>Secondary metrics:</b> ROC AUC, PR AUC (average precision; baseline equals the 17% base rate), Brier skill score, calibration slope and intercept with a reliability plot. Joe's classification report: precision, recall, F1 and the confusion matrix, at a threshold chosen on training data only (maximum out-of-fold F1). All metrics are reported overall and separately for (a) end-game possessions, defined as the last 3 minutes of the 4th quarter and of each overtime period, and (b) all other possessions.</p>
 <p><b>Why not accuracy:</b> at 17% fouls, always predicting "no foul" is 83% accurate and catches nothing. Accuracy and F1 also depend on a chosen cut-off rather than the probabilities.</p>
 <p><b>Why 0.02 rather than a published benchmark:</b> published sports models with AUC 0.70–0.80 (expected goals, VAEP, shot models) use information from inside the play. Ours stops at possession start, and referee calls carry irreducible noise.</p>
@@ -148,7 +148,7 @@ Successor to the recent-foul-history study (plan-stage5-v1). Written for staged 
 
 <div class="stage"><span class="tag">Stage 1 · data</span>
 <h3>Acquire and verify all seasons</h3>
-<p><b>Tasks:</b> download and hash <code>cdnnba_2025.tar.xz</code> (19.3 MB) and <code>cdnnba_po_2025.tar.xz</code> (0.9 MB) from <code>shufinskiy/nba_data</code> pinned at commit <code>46488f0</code>; write a new, outcome-free metadata builder (date and home/away from the archive, checked against the ESPN schedule); derive each game's referee crew from the play-by-play <code>officialId</code> field (the L2M assignment file stops in May 2025), validated against L2M crews on 2020–21 and 2021–22; drop attendance (no source after 2023); rerun the quality filter; record exclusions.</p>
+<p><b>Tasks:</b> download and hash <code>cdnnba_2025.tar.xz</code> (19.3 MB) and <code>cdnnba_po_2025.tar.xz</code> (0.9 MB) from <code>shufinskiy/nba_data</code> pinned at commit <code>46488f0</code>; write a new, outcome-free metadata builder (date and home/away from the archive, checked against the ESPN schedule); also download the 2020–21 to 2023–24 playoff archives (<code>cdnnba_po_2020</code>–<code>po_2023</code>, about 1.2 MB each) so the playoff effect can be learned; take pre-game referee crews and attendance from the already-hashed stats.nba.com box file for 2020–21 to 2024–25 (regular season and 2020–23 playoffs), and derive crews from the play-by-play <code>officialId</code> set only where that file has none (2024–25 playoffs, 2025–26), after measuring the method's agreement with the box file; rerun the quality filter; record exclusions.</p>
 <p><b>Outputs:</b> updated source manifest, cohort ledger for 2020–21 to 2025–26, exclusion table.</p></div>
 
 <div class="stage"><span class="tag">Stage 2 · features</span>
@@ -158,7 +158,7 @@ Successor to the recent-foul-history study (plan-stage5-v1). Written for staged 
 
 <div class="stage"><span class="tag">Stage 3 · freeze</span>
 <h3>Pre-register the specification</h3>
-<p><b>Tasks:</b> Ryan and Joe sign off the bar; write <code>docs/FOUL_PREDICTOR_SPEC.md</code> with features, models, hyperparameter grid, splits, metrics and tests; hash-bind the code like plan-stage5-v1; record the decision in <code>docs/DECISIONS.md</code>.</p>
+<p><b>Tasks:</b> copy the approved bar verbatim; write <code>docs/FOUL_PREDICTOR_SPEC.md</code> with features, models, hyperparameter grid, splits, metrics and tests; hash-bind the code like plan-stage5-v1; record the decision in <code>docs/DECISIONS.md</code>.</p>
 <p><b>Outputs:</b> committed, pushed specification before any test-season outcome is read.</p></div>
 
 <div class="stage"><span class="tag">Stage 4 · models</span>

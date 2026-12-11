@@ -194,3 +194,14 @@ Reason: in the Session 4 meeting the tutor redirected the project from "can rece
   - The proposed bar's wording was clarified without changing its metric or value. The base rate is the training-season rate. The interval is two-sided 95% for (model − reference), entirely below 0, on each test season. Draft decision categories were added, the AUC equivalence was removed, and the test seasons now match the plan.
   - 2025-26 is labelled retrospective and partly exposed, and 2026-27 is pre-registered as the prospective test.
   - Referee crews will come from play-by-play `officialId`, because L2M assignments stop in May 2025. Attendance is dropped.
+
+## 2026-12-11 — Owner decisions for the foul-predictor study
+
+Reason: Ryan (project owner) gave these decisions in chat before the full Stage 1–6 run.
+
+- Ryan owns all project decisions. His tutor, Joe Xiao, advises; Joe's agreement is welcome but not required.
+- The proposed bar is approved as written in research/foul_predictors_2026_12_11/PROPOSED_BAR.md, including its clarifications.
+- The independent film/manual audit gate is retired. Reconstruction quality rests on automated, AI-run verification. Results are reported as what they are (retrospective held-out evaluation), with no "awaiting validation" labels.
+- Found data problems are fixed rather than disclaimed. That is why the plan now downloads the 2020–21 to 2023–24 playoff archives and takes pre-game crews and attendance from the hashed stats.nba.com box file where it exists.
+- Pinned optional extras `lightgbm`, `shap` and `torch` are approved for the study, kept out of the core install. The sequence model moves from optional to planned.
+- The NBA CDN box-score endpoint refuses direct requests, so it is not used.
