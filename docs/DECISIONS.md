@@ -205,3 +205,11 @@ Reason: Ryan (project owner) gave these decisions in chat before the full Stage 
 - Found data problems are fixed rather than disclaimed. That is why the plan now downloads the 2020–21 to 2023–24 playoff archives and takes pre-game crews and attendance from the hashed stats.nba.com box file where it exists.
 - Pinned optional extras `lightgbm`, `shap` and `torch` are approved for the study, kept out of the core install. The sequence model moves from optional to planned.
 - The NBA CDN box-score endpoint refuses direct requests, so it is not used.
+
+## 2026-12-11 — Align subagent rules with the current Codex and Claude setup
+
+Reason: Ryan replaced the old Sol/Luna/Astra roles with custom Codex agents (explorer, web_researcher, worker, reviewer, architect, ui_checker; reviewer and architect run on Astra) and never uses Luna. The old project rule ("do not use Astra outside the main chat") would have blocked Codex's own reviewer.
+
+- The project's Subagents section now defers to `~/.codex/agents/` for Codex and to workflows for Claude Code.
+- It drops the Luna and Astra restrictions and keeps the ownership, verification and wait-for-all rules.
+- Correction (same day): the referee crews come from `assignments.csv`, not `box.csv`. The owner-decision entry above said the stats.nba.com box file supplies pre-game crews and attendance for 2020–25. In fact `box.csv` covers only games with a Last Two Minute report (about 380–440 close finishes per season), so its coverage depends on the outcome. `assignments.csv` (official NBA assignments, already hashed) has pre-game crews for every 2020–21..2024–25 regular-season game, the 2020–21..2023–24 playoffs and 66 games of the 2024–25 playoffs. Crews come from `assignments.csv`, and from the play-by-play `officialId` set only where it has none. Attendance is limited to the L2M subset and used only in a stated-selection crowd analysis.
