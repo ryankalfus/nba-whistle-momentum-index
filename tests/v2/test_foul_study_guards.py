@@ -297,7 +297,15 @@ def _has_main_guard(tree):
 def sandbox(tmp_path, monkeypatch):
     def no_network(*args, **kwargs):
         raise OSError("network disabled in foul-study guard tests")
-    monkeypatch.setattr(socket.socket, "connect", no_network)
+    real_connect = socket.socket.connect
+
+    def no_inet_connect(sock, address, *args, **kwargs):
+        # Local AF_UNIX sockets stay allowed: Linux's default multiprocessing start method
+        # (forkserver, Python 3.14) talks to its server over one. Only network families are refused.
+        if sock.family == getattr(socket, "AF_UNIX", None):
+            return real_connect(sock, address, *args, **kwargs)
+        raise OSError("network disabled in foul-study guard tests")
+    monkeypatch.setattr(socket.socket, "connect", no_inet_connect)
     monkeypatch.setattr(socket, "create_connection", no_network)
     monkeypatch.setattr(urllib.request, "urlopen", no_network)
     monkeypatch.chdir(tmp_path)
