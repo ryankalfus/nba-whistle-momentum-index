@@ -28,11 +28,11 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from whistle_research.features import _reconstruct_game  # noqa: E402
+from whistle_research.features import _reconstruct_game, load_schedule  # noqa: E402
 from whistle_research.reconcile import archive_games, metadata_rows, verified_snapshot  # noqa: E402
 from whistle_research.sources import OFFICIAL_ARCHIVES, safe_path, verify_sources  # noqa: E402
 
-SCHEMA = "foul-predictors-explore-features-v1"
+SCHEMA = "foul-predictors-explore-features-v2"
 SKIP_APPEARANCE = {"timeout", "instantreplay", "game", "period", "stoppage", "memo", "ejection"}
 PERSON_FIELDS = ("personId", "assistPersonId", "stealPersonId", "blockPersonId", "foulDrawnPersonId",
                  "jumpBallWonPersonId", "jumpBallLostPersonId", "jumpBallRecoverdPersonId")
@@ -145,6 +145,8 @@ def game_features(result, raw_actions, meta):
         if p is not None:
             off = sorted(on_court.get(p.offense_team_id, ()))
             de = sorted(on_court.get(p.defense_team_id, ()))
+            off_ok = len(off) == 5 and period_known.get(p.offense_team_id) and all(pf[x] < 6 for x in off)
+            def_ok = len(de) == 5 and period_known.get(p.defense_team_id) and all(pf[x] < 6 for x in de)
             period = p.start_state.period
             limit = TROUBLE.get(period, 5)
             def_pf = [pf[x] for x in de]
@@ -152,15 +154,14 @@ def game_features(result, raw_actions, meta):
             clock = p.start_state.clock
             rows.append({
                 "game_id": result.game_id, "possession_number": p.possession_number,
-                "off_players": off if len(off) == 5 and period_known.get(p.offense_team_id) else None,
-                "def_players": de if len(de) == 5 and period_known.get(p.defense_team_id) else None,
-                "def_max_pf": max(def_pf) if len(de) == 5 else None,
-                "def_sum_pf": sum(def_pf) if len(de) == 5 else None,
-                "def_in_trouble": sum(v >= limit for v in def_pf) if len(de) == 5 else None,
-                "off_max_pf": max(off_pf) if len(off) == 5 else None,
+                "off_players": off if off_ok else None,
+                "def_players": de if def_ok else None,
+                "def_max_pf": max(def_pf) if def_ok else None,
+                "def_sum_pf": sum(def_pf) if def_ok else None,
+                "def_in_trouble": sum(v >= limit for v in def_pf) if def_ok else None,
+                "off_max_pf": max(off_pf) if off_ok else None,
                 "game_foul_rate_so_far": game_fouls / poss_seen if poss_seen else None,
                 "game_possessions_so_far": poss_seen,
-                "off_drawn_so_far": drawn_by_team[p.offense_team_id],
                 "def_committed_so_far": committed_by_team[p.defense_team_id],
                 "off_committed_so_far": committed_by_team[p.offense_team_id],
                 "prev_end": _prev_end(last_decisive) if last_decisive is not None else "game_start",
@@ -172,6 +173,10 @@ def game_features(result, raw_actions, meta):
             last_start_clock = clock
             timeout_since = False
         kind = (raw.get("actionType") or "").lower()
+        for actor in _appearances(raw, player_team):
+            team = player_team[actor]
+            if actor not in on_court.get(team, set()):
+                period_known[team] = False
         if kind == "substitution":
             pid, team = _pid(raw.get("personId")), player_team.get(_pid(raw.get("personId")))
             if pid and team:
@@ -192,7 +197,10 @@ def game_features(result, raw_actions, meta):
                 if drawer and drawer in player_team:
                     drawn_by_team[player_team[drawer]] += 1
         if kind in DECISIVE and not (kind == "rebound" and (raw.get("subType") or "").lower() == "offensive"):
-            if not (kind == "foul" and (raw.get("subType") or "").lower() in {"technical", "double technical"}):
+            technical_ft = kind == "freethrow" and "technical" in " ".join(
+                str(raw.get(k) or "") for k in ("subType", "description", "descriptor", "qualifiers")).lower()
+            if not technical_ft and not (
+                    kind == "foul" and (raw.get("subType") or "").lower() in {"technical", "double technical"}):
                 last_decisive = raw
     # Counting records for prior-rate features.
     commits, draws = defaultdict(int), defaultdict(int)
@@ -337,6 +345,7 @@ def main(argv=None):
     ap.add_argument("--source-manifest", required=True)
     ap.add_argument("--cache", required=True)
     ap.add_argument("--metadata", action="append", required=True)
+    ap.add_argument("--schedule", required=True, help="bound schedule packet with corrected game dates")
     ap.add_argument("--seasons", nargs="+", default=["2020-21", "2021-22"])
     ap.add_argument("--output", required=True)
     args = ap.parse_args(argv)
@@ -382,7 +391,14 @@ def main(argv=None):
     df = df.drop(columns="_merge")
     df = df[df["game_id"].isin(records)]
 
-    meta_all, _ = metadata_rows([Path(m) for m in args.metadata])
+    historical, _ = metadata_rows([Path(m) for m in args.metadata])
+    schedule, schedule_info = load_schedule(Path(args.schedule), historical)
+    # Order and rest days use the corrected (actually played) date, never the historical one.
+    meta_all = {gid: {**row, "date": schedule[gid]["date"]} for gid, row in historical.items()}
+    played = df.groupby("game_id")["date"].first()
+    bad = [g for g, d in played.items() if d != meta_all[g]["date"]]
+    if bad:
+        raise ValueError(f"cohort row dates disagree with corrected schedule for {len(bad)} games")
     df = attach_prior_rates(df, records, meta_all)
     rest = schedule_features(meta_all)
     df["off_rest_days"] = [rest.get((g, meta_all[g]["home"] if h == 0 else meta_all[g]["away"]))
@@ -396,7 +412,8 @@ def main(argv=None):
                "rows": int(len(df)), "games": int(df["game_id"].nunique()),
                "unmatched_feature_rows": missing, "failed_games": failures,
                "lineups_known_share": float(df["lineups_known"].mean()),
-               "manifest_sha256": verification["manifest_sha256"]}
+               "manifest_sha256": verification["manifest_sha256"],
+               "schedule_sha256": schedule_info["sha256"], "corrected_dates": schedule_info["corrected_dates"]}
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps({k: v for k, v in summary.items() if k != "failed_games"}, indent=2),
           "failed:", len(failures))

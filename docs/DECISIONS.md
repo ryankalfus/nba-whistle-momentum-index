@@ -188,3 +188,9 @@ Reason: in the Session 4 meeting the tutor redirected the project from "can rece
 - Stage 0 exploration uses only 2020-21 (train) and 2021-22 (validation). Those seasons are now exposed for this study. Test seasons are 2024-25 (retrospective; previously exposed for a different question) and 2025-26 (newly available upstream; never used by the v2 pipeline, although a legacy descriptive WMI snapshot touched part of it).
 - Gradient-boosted trees are the main model. Team identity is excluded from the trees because Stage 0 showed it overfits across seasons. A sequence model is optional and cannot move the bar.
 - Importance claims rest on drop-group refit ablation with whole-game bootstrap intervals. Permutation importance and partial dependence are descriptive. No causal or referee-intent claims.
+- Same day, after an independent adversarial review of Stage 0:
+  - The feature builder now orders prior-rate updates and rest days by the corrected (actually played) schedule dates. Using historical dates leaked postponed 2020-21 games into earlier training rows; the 2021-22 validation rows were unaffected.
+  - The builder also skips technical free throws when recording how the previous possession ended, marks lineups unknown on unexplained actors or foul-outs, and drops a duplicate column. The exploratory results were rerun, and the conclusions are unchanged.
+  - The proposed bar's wording was clarified without changing its metric or value. The base rate is the training-season rate. The interval is two-sided 95% for (model − reference), entirely below 0, on each test season. Draft decision categories were added, the AUC equivalence was removed, and the test seasons now match the plan.
+  - 2025-26 is labelled retrospective and partly exposed, and 2026-27 is pre-registered as the prospective test.
+  - Referee crews will come from play-by-play `officialId`, because L2M assignments stop in May 2025. Attendance is dropped.

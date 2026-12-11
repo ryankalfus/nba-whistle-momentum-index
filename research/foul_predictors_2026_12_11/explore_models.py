@@ -40,7 +40,7 @@ GROUPS = {
                             "off_lineup_draw_max"],
     "player_foul_trouble": ["def_max_pf", "def_sum_pf", "def_in_trouble", "off_max_pf"],
     "referee_crew": ["crew_foul_rate"],
-    "game_flow_so_far": ["game_foul_rate_so_far", "game_possessions_so_far", "off_drawn_so_far",
+    "game_flow_so_far": ["game_foul_rate_so_far", "game_possessions_so_far",
                          "def_committed_so_far", "recent_foul_l"],
     "schedule_rest": ["off_rest_days", "def_rest_days"],
 }
@@ -141,6 +141,7 @@ def paired_bootstrap(y, pa, pb, codes, n_games, rng):
             auc_draws.append(roc_auc_score(y[rows], pb[rows]) - roc_auc_score(y[rows], pa[rows]))
     return {"delta_log_loss": float((lb - la).mean()),
             "delta_log_loss_ci": np.quantile(ll_draws, [0.025, 0.975]).tolist(),
+            "delta_log_loss_ci_995": np.quantile(ll_draws, [0.0025, 0.9975]).tolist(),
             "delta_roc_auc": float(roc_auc_score(y, pb) - roc_auc_score(y, pa)),
             "delta_roc_auc_ci": np.quantile(auc_draws, [0.025, 0.975]).tolist()}
 
