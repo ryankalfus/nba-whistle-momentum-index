@@ -3,9 +3,10 @@
 Study `foul-predictor-v1`, Stage 1 ("data") of `docs/FOUL_PREDICTOR_PLAN.html`. This file defines the game
 metadata, crews, completeness checks and cohort that later stages read, and how to rebuild them.
 
-**State (2026-12-11): implemented and automated-verified for 2020-21 to 2024-25. Two parts are not finished:**
-- **The 2025-26 cohort is blocked.** The new `heave` label excludes most 2025-26 games under the v7 parser. A fix
-  needs a new parser revision, and that needs an owner decision.
+**State (2026-12-11): implemented and automated-verified for 2020-21 to 2025-26.** The cohort is built with
+`canonical_candidate_v8`, which is the audited `canonical_candidate_v7` plus a documented normalization of the
+2025-26 `heave` label (see Cohort and exclusions). For 2020-21 to 2024-25 it is byte-identical to the v7 cohort.
+One part is not finished:
 - **The ESPN cross-check is `unverified`.** 25 games from the 2025-26 playoffs are not available at the approved
   commit.
 
@@ -144,9 +145,9 @@ from the whole-game quality filter.
 | 2023-24 | regular season | 1230 | 1230 | 1230 | 1230 | 821 | 403 | 6 | 242,588 | 162,257 |
 | 2024-25 | playoffs | 84 | 84 | 84 | 66 | 39 | 45 | 0 | 16,192 | 7,522 |
 | 2024-25 | regular season | 1230 | 1230 | 1230 | 1230 | 799 | 429 | 2 | 244,463 | 158,810 |
-| 2025-26 | playoffs | 60 | 60 | 85 | 0 | 15 | 45 | 0 | 11,521 | 2,825 |
-| 2025-26 | regular season | 1230 | 1230 | 1230 | 0 | 273 | 955 | 2 | 246,306 | 54,166 |
-| **total** | | **7,712** | **7,712** | **7,737** | **6,405** | **4,300** | **3,358** | **54** | **1,521,161** | **851,287** |
+| 2025-26 | playoffs | 60 | 60 | 85 | 0 | 31 | 29 | 0 | 11,521 | 5,940 |
+| 2025-26 | regular season | 1230 | 1230 | 1230 | 0 | 715 | 513 | 2 | 246,306 | 143,182 |
+| **total** | | **7,712** | **7,712** | **7,737** | **6,405** | **4,758** | **2,900** | **54** | **1,521,161** | **943,418** |
 
 - **ESPN.** Both snapshots verify with no errors. 7,712 of 7,737 completed ESPN games match a metadata game
   exactly on season, type, America/New_York date and home/away. There are 0 date and 0 home/away disagreements,
@@ -249,28 +250,18 @@ game with both:
 
 ## Cohort and exclusions
 
-Built by `whistle_research.foul_cohort` (`foul-cohort-v1`).
-- **Pipeline.** The audited parser `canonical_candidate_v7` runs through the same primitives as Stage 5, then
-  `whole_game_quality_filter_v1`: one incomplete or flagged possession excludes the whole game. Team-foul states
-  must agree with the parser's defense counts; all 4,300 included games were checked and 0 were withheld.
+Built by `whistle_research.foul_cohort` (`foul-cohort-v2`).
+- **Pipeline.** The parser named by `--parser` (default `canonical_candidate_v8`, recorded in the receipt) runs
+  through the same primitives as Stage 5, then `whole_game_quality_filter_v1`: one incomplete or flagged
+  possession excludes the whole game. Team-foul states must agree with the parser's defense counts; all 4,758
+  included games were checked and 0 were withheld.
 - **Consistency failures.** Stage 5 aborts on a reconciliation or team-foul accounting mismatch. Such a game is
   withheld here, and the run is marked failed (`ok=false`, exit 1). The report then refuses to build. None
   occurred.
 - **Ledger.** `cohort_ledger.csv` has one row per metadata game: status, reasons, possessions reconstructed and
   blocking parser issue codes. `exclusion_table.csv` gives games per reason, season and type.
-- **Primary reasons:** `critical_unresolved` 3,355; `reconstruction_error` 54 (all "clock/period regression");
+- **Primary reasons:** `critical_unresolved` 2,897; `reconstruction_error` 54 (all "clock/period regression");
   `game_incomplete` 3.
-- **The new `heave` label: open data problem, awaiting an owner decision.**
-  - From 2025-26 the feed records end-of-period heaves (the last seconds of a period) as `actionType = heave`.
-    779 regular-season games and 28 playoff games contain one.
-  - `canonical_candidate_v7` treats the label as unsupported, which is a blocking issue. It is why 2025-26 keeps
-    only 273 of 1,230 regular-season games, against 703–821 in earlier seasons.
-  - The heave is the only blocking issue in 442 excluded regular-season games and 16 excluded playoff games.
-  - The surviving 2025-26 games are selected toward games without an end-of-period heave, so they cannot serve as
-    a test season yet.
-  - A fix needs a new, versioned parser module that wraps the v7 parser and maps `heave` explicitly.
-    `possessions.py` is hash-bound, so it is not patched here. The mapping would be designed from label semantics
-    and the development seasons only.
 - **Stage 5 equivalence.** For 2020-21 to 2024-25 the rebuilt cohort is identical to `plan-stage5-v1` in every
   season and type it covered:
   - the same game sets: 703, 740, 727, 821 and 799 regular-season games, and 39 2024-25 playoff games;
@@ -281,12 +272,98 @@ Built by `whistle_research.foul_cohort` (`foul-cohort-v1`).
   `foul-metadata-v2` rebuild changed only crews, not dates, so the cohort files are byte-identical to the
   `foul-metadata-v1` run.
 
+### Parser `canonical_candidate_v8` (the `heave` label)
+
+`whistle_research.foul_parser` defines `canonical_candidate_v8`. It rewrites the 2025-26 `heave` label into the
+representation v7 already supports, then runs the unmodified v7 `possessions.reconstruct`. `possessions.py` is
+hash-bound and not edited. Every v8 entry point (`foul_parser.reconstruct`, `foul_parser.reconstruct_game` and
+the cohort CLI) refuses to run unless `possessions.py` has the pinned sha256 `9ee7d5e8…d991f`. `foul_stage1`
+refuses a cohort whose recorded parser and module hashes differ from the registry or from the files on disk
+(`check_cohort_parser`).
+
+**What a heave is.** From 2025-26 the NBA records an unsuccessful end-of-period heave as a missed field-goal attempt
+of the team, not the player: the last three seconds of a period, from beyond about 36 feet, play started in the
+backcourt. Facts from the archives (structural fields only; `cdnnba_2025` and `cdnnba_po_2025`):
+- `heave` is the only new label. It is the only action type, subType, descriptor or qualifier value present in
+  2025-26 and absent from all of 2020-21 to 2024-25, and no column is new. Games containing it: 779 regular season,
+  28 playoffs.
+- Every heave has a blank subType, descriptor and shotResult, `personId = "0"` (no player; the archive reader
+  keeps it as the string `"0"`, not a blank), `isFieldGoal = 0`, no x/y, the team as both `teamId` and
+  `possession`, and a clock of at most 3 s. `shotDistance` is 24 ft or more (about 95% at 40 ft
+  or more). About 5% fall in the fourth period or overtime, beyond the rule as reported; their structure is the
+  same.
+- No heave changes the score: on every heave, `scoreHome`/`scoreAway` equal the preceding scored action. A heave
+  that goes in stays an ordinary `3pt` make.
+- The next action is an offensive rebound (96%; almost all team rebounds), a block (3%; description
+  "Heave - blocked") or a defensive rebound (1%). Every following rebound links back through `shotActionNumber`.
+- In 2024-25 the same plays (3pt attempts of 36 ft or more with at most 3 s left) are all `3pt / Jump Shot`, with
+  a person and `isFieldGoal = 1`, and they are followed the same way (offensive rebound 97%, block 2%, defensive
+  rebound under 1%). In 2025-26 about 97% of such misses are a `heave` instead. The few that remain `3pt`
+  presumably fall outside the rule (for example, play not started in the backcourt); v8 does not touch them.
+
+**The normalization** (`foul_parser.NORMALIZATION`, recorded in the cohort receipt):
+
+| field | heave value | v8 value |
+|---|---|---|
+| `actionType` | `heave` | `3pt` |
+| `subType` | blank | `Jump Shot` (the only 3pt subType in 2024-25 and 2025-26) |
+| `shotResult` | blank or `Missed` | `Missed` |
+
+- Every other field is kept: clock, period, team, possession, `personId` (`"0"`), qualifiers, descriptor,
+  `isFieldGoal`, scores, action and order numbers. v7 does not read the subType, person or `isFieldGoal` of a shot.
+- A heave is rewritten only if it has a team and its scores are present and unchanged from the preceding scored
+  action. Otherwise it is left as is and stays a blocking `unsupported_label:heave/`; it is never guessed. Every
+  heave in all 807 heave games (779 regular season, 28 playoffs) met the requirements (`heave_not_normalized`:
+  0). 806 of those games are reconstructed; `0022501031` then fails on a v7 clock regression (below).
+- **Accounting.** The normalization is a pure step (`foul_parser.prepare`). The cohort records it for every game
+  before and independent of reconstruction, so the receipt's `normalization_games` (779 and 28 games) includes
+  a heave game v7 then fails. The receipt and the completeness report also list the game ids
+  (`normalization_game_ids`) and count the included games among them (442 regular season, 16 playoffs).
+- **Label census.** The census runs the same normalization per game. A label on an action the parser rewrote
+  counts under "rewritten by the parser"; a label v7 still sees, including a heave the parser refused, counts
+  as unsupported, as in the cohort ledger. `foul_stage1` refuses to build when the census and the cohort count
+  different normalized or refused games for an archive (`check_normalization_agreement`).
+- The source rows are not mutated. Each rewritten heave adds a non-blocking `heave_normalized` issue; actions
+  without a heave reach v7 as the same objects, so v8 equals v7 on them (`tests/v2/test_foul_parser.py`).
+
+**Equivalence with v7 on earlier seasons.** The first v8 run (`output/foul-study/stage1/cohort_v8/`) was compared
+with the v7 run (`cohort_v2/`) per cohort (`output/foul-study/stage1/cohort_v8_equivalence/`). For every 2020-21 to
+2024-25 cohort, regular season and playoffs, these are byte-identical: the full per-archive rows file, the selected
+rows, the team-foul states, the ledger rows, the exclusion-table rows and the receipt counts. Only the receipt's
+parser fields and module hashes differ.
+
+**Current run (`cohort_v8_r2/`).** The review fixes changed `foul_parser.py` (the pin check in every entry point,
+the `prepare` step, the docstring) and `foul_cohort.py` (normalization recorded before reconstruction, game ids in
+the receipt), not the reconstruction. The cohort was re-run into `output/foul-study/stage1/cohort_v8_r2/` and
+compared with `cohort_v8/` (`output/foul-study/stage1/cohort_v8_r2_equivalence/equivalence.json`): all 15 data
+files (12 per-archive rows files, selected rows, team-foul states, ledger, exclusion table) are byte-identical, and
+so are the receipt counts, per-archive hashes and team-foul agreement. The receipt differs only in the
+`foul_parser` and `foul_cohort` hashes, the added `normalization_game_ids`, and the 2025-26 regular-season
+`heave_normalized` count (778 → 779, the failed `0022501031`).
+
+**2025-26 under v8.**
+- Regular season: 715 of 1,230 games included (v7: 273), 513 excluded, 2 failed; 143,182 of 246,306 possessions
+  selected.
+- Playoffs: 31 of 60 included (v7: 15), 29 excluded, 0 failed; 5,940 of 11,521 possessions selected.
+- The 458 newly included games (442 regular season, 16 playoffs) are exactly the games whose only v7 blocking
+  issue was the heave. No game was dropped. In every 2025-26 game the possession count is unchanged and the v8
+  blocking codes equal the v7 codes minus the heave. The 450 regular-season and 32 playoff reconstructed games
+  without a heave have byte-identical rows under both parsers.
+- Remaining blocking codes in excluded regular-season games (games): `retained_ball_requires_audit` 289,
+  `special_descriptor_requires_audit` 107, `unexplained_control_transfer` 80, `foul_defense_unresolved` 68,
+  `jump_loss_timing_requires_audit` 52, `violation_requires_audit` 45, `double_foul_requires_audit` 28,
+  `offensive_foul_owner_conflict` 4, `unknown_ownership` 4, `partial_start` 1. Playoffs: 15, 8, 6, 7, 5, 1, 2, 2,
+  0, 0 respectively. These are the same v7 rules that exclude 33–41% of earlier regular seasons.
+- The two failed games are v7 clock regressions. In `0022501031` the period-2 end marker is stamped 0.3 s after a
+  heave and its rebound at 0.0 s; this is the general clock-regression class (54 games over all seasons), not a
+  heave problem, so 778 of the 779 regular-season heave games are reconstructed.
+
 ## Known limits
 
 - **2025-26 playoffs.** 25 games are unavailable at the approved commit, so the playoff test cohort covers rounds
   1–2 only.
-- **2025-26 heave label.** Until a parser revision handles it, 2025-26 inclusion is low and selected toward games
-  without an end-of-period heave.
+- **2025-26 inclusion.** With the heave normalized, 2025-26 includes 58% of regular-season games (715 of 1,230),
+  against 59–67% in 2020-21 to 2024-25.
 - **Crews in the test seasons.**
   - They come from the officials who made a recorded call, not from the pre-game assignment (see Crews).
   - Seven playoff crews are unknown because a fourth official appears.
@@ -308,8 +385,8 @@ mkdir output/foul-study/stage1/espn_comparison_v2
   --study-metadata output/foul-study/stage1/metadata_v2/games.csv \
   --report output/foul-study/stage1/espn_comparison_v2/report.json
 .venv/bin/python -m whistle_research.foul_cohort --metadata output/foul-study/stage1/metadata_v2/games.csv \
-  --output output/foul-study/stage1/cohort_v2 --workers 12
-.venv/bin/python -m whistle_research.foul_stage1 --output output/foul-study/stage1/report_v2 \
+  --output output/foul-study/stage1/cohort_v8_r2 --workers 12 --parser canonical_candidate_v8
+.venv/bin/python -m whistle_research.foul_stage1 --output output/foul-study/stage1/report_v3_r2 \
   --publish research/foul_sources_2026_12_11
 ```
 
@@ -320,8 +397,12 @@ mkdir output/foul-study/stage1/espn_comparison_v2
   - `--study-metadata` refuses to run without `--legacy-raw`.
   - `foul_stage1` re-derives the ESPN comparison from both raw snapshots and refuses a saved report that differs.
     It also refuses a cohort run that was not built from the same `games.csv`, or that is not ok.
+  - `foul_stage1` refuses a cohort receipt whose parser block differs from `foul_parser.PARSERS`, or whose
+    recorded module hashes (`foul_cohort.MODULES`, parser and wrapped v7 included) differ from the files on
+    disk: a cohort built by other code must be re-run. It also refuses a label census and a cohort that count
+    different normalized or refused heave games.
   - `foul_stage1` refuses any ESPN error, disagreement or missing game outside the truncated `cdnnba_po_2025`.
-- **Runtime.** About 8 s (metadata), 31 s (cohort) and 14 s (report) on 12 workers.
+- **Runtime.** About 8 s (metadata), 32 s (cohort) and 14 s (report) on 12 workers.
 
 Committed artifacts in `research/foul_sources_2026_12_11/`:
 - `game_metadata.csv`, `crew_agreement.json`;
@@ -332,5 +413,8 @@ Committed artifacts in `research/foul_sources_2026_12_11/`:
 - `source_manifest.json` for the archives.
 
 The selected rows and team-foul states (`rows.selected.jsonl`, `team_foul_states.jsonl`) carry outcomes. They stay
-in gitignored `output/foul-study/stage1/cohort_v2/`, bound by sha256 in the receipt. The superseded v1 artifacts
-are kept in gitignored `output/foul-study/stage1/superseded_published_v1/`.
+in gitignored `output/foul-study/stage1/cohort_v8_r2/`, bound by sha256 in the receipt. Superseded published
+artifacts are kept in gitignored `output/foul-study/stage1/`: `superseded_published_v1/` (metadata v1),
+`superseded_published_v2/` (the `canonical_candidate_v7` cohort, built from `cohort_v2/`) and
+`superseded_published_v3/` (the first v8 publication from `cohort_v8/` and `report_v3/`, before the review
+fixes; its 2025-26 regular-season heave count was 778).

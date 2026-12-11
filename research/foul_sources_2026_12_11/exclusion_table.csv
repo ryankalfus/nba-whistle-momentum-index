@@ -9,8 +9,8 @@ blocking_issue,2023-24,playoffs,0,36
 blocking_issue,2023-24,regular_season,0,403
 blocking_issue,2024-25,playoffs,0,45
 blocking_issue,2024-25,regular_season,0,429
-blocking_issue,2025-26,playoffs,0,45
-blocking_issue,2025-26,regular_season,0,955
+blocking_issue,2025-26,playoffs,0,29
+blocking_issue,2025-26,regular_season,0,513
 critical_unresolved,2020-21,playoffs,35,35
 critical_unresolved,2020-21,regular_season,361,361
 critical_unresolved,2021-22,playoffs,45,45
@@ -21,8 +21,8 @@ critical_unresolved,2023-24,playoffs,36,36
 critical_unresolved,2023-24,regular_season,403,403
 critical_unresolved,2024-25,playoffs,45,45
 critical_unresolved,2024-25,regular_season,428,429
-critical_unresolved,2025-26,playoffs,45,45
-critical_unresolved,2025-26,regular_season,955,955
+critical_unresolved,2025-26,playoffs,29,29
+critical_unresolved,2025-26,regular_season,513,513
 flagged_row_provenance,2020-21,playoffs,0,35
 flagged_row_provenance,2020-21,regular_season,0,347
 flagged_row_provenance,2021-22,playoffs,0,42
@@ -33,8 +33,8 @@ flagged_row_provenance,2023-24,playoffs,0,36
 flagged_row_provenance,2023-24,regular_season,0,397
 flagged_row_provenance,2024-25,playoffs,0,45
 flagged_row_provenance,2024-25,regular_season,0,424
-flagged_row_provenance,2025-26,playoffs,0,45
-flagged_row_provenance,2025-26,regular_season,0,954
+flagged_row_provenance,2025-26,playoffs,0,29
+flagged_row_provenance,2025-26,regular_season,0,511
 game_incomplete,2020-21,regular_season,1,1
 game_incomplete,2021-22,regular_season,1,1
 game_incomplete,2024-25,regular_season,1,1
@@ -62,5 +62,5 @@ unknown_target,2023-24,playoffs,0,36
 unknown_target,2023-24,regular_season,0,397
 unknown_target,2024-25,playoffs,0,45
 unknown_target,2024-25,regular_season,0,424
-unknown_target,2025-26,playoffs,0,45
-unknown_target,2025-26,regular_season,0,954
+unknown_target,2025-26,playoffs,0,29
+unknown_target,2025-26,regular_season,0,511

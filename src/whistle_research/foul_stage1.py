@@ -9,8 +9,9 @@ Joins the Stage 1 build outputs into the committed, outcome-free Stage 1 artifac
 * `foul_cohort` (cohort_ledger.csv, exclusion_table.csv, receipt.json, rows.selected.jsonl),
 * the hash-verified `assignments.csv` (playoff and regular-season game lists, original
   dates of postponed games),
-* a raw label census of every declared archive (games containing a label the audited
-  parser does not support, timestamp bounds; no event counts),
+* a raw label census of every declared archive (games containing a label outside the v7 label
+  tables, split into labels the cohort's parser rewrote and labels v7 still sees as unsupported,
+  including any the parser refused to rewrite; timestamp bounds; no event counts),
 * the Stage 5 selected rows (`plan-stage5-v1`), read for game ids, seasons, dates and
   possession numbers only.
 
@@ -19,7 +20,9 @@ exclusion counts and agreement rates. No target, foul count, event count, score 
 into a report, and every output is checked for outcome keys, event-level foul labels and
 machine-specific paths before it is written. The report also fails closed on its inputs
 (`check_inputs`): ESPN snapshot errors, any ESPN disagreement or unexplained missing game, or a
-cohort run that is not ok refuse the build instead of being published.
+cohort run that is not ok refuse the build instead of being published. A cohort receipt whose
+parser block or module hashes differ from the registry or from the bytes on disk is refused too
+(`check_cohort_parser`), so a cohort built by other parser code is never published under its name.
 """
 
 from __future__ import annotations
@@ -40,10 +43,15 @@ import re
 import shutil
 
 from whistle_research import (
-    foul_archives, foul_cohort, foul_guard, foul_metadata, possessions, reconcile, schedule,
+    foul_archives, foul_cohort, foul_guard, foul_metadata, foul_parser, possessions, reconcile, schedule,
 )
 
-VERSION = "foul-stage1-report-v2"
+# v3 (2026-12-11): cohort built with a named parser (default canonical_candidate_v8); the label census
+# runs that parser's normalization per game and separates labels it rewrote (`normalized_label_games`)
+# from labels v7 still sees as unsupported, refused rewrites included; the cohort section and the
+# receipt carry the parser block (wrapped v7 hash, normalization table) and the heave game ids; the
+# cohort receipt's parser and module hashes must equal the registry and the bytes on disk.
+VERSION = "foul-stage1-report-v3"
 # ESPN request manifests (URL, query, status, byte count, sha256; no bodies): the 2026-12-11 snapshot
 # (its 180 legacy-cohort requests were outside the approved list and are not read) and the
 # 2026-11-02 snapshot the legacy cohorts are read from.
@@ -57,13 +65,14 @@ PUBLISHED = ("game_metadata.csv", "crew_agreement.json", "completeness_report.js
 # Parser-supported action types besides possessions.ADMIN (mirrors possessions.normalize).
 SUPPORTED_KINDS = frozenset({"foul", "freethrow", "2pt", "3pt", "rebound", "turnover", "steal",
                              "jumpball", "violation"})
+_V7_KINDS = possessions.ADMIN | SUPPORTED_KINDS
 # Keys that would carry an outcome, a foul count or a score into a report.
 OUTCOME_KEYS = frozenset({"outcome", "home_score", "away_score", "score", "scorehome", "scoreaway",
                           "score_margin", "score_difference", "foul_drawn_ids", "fouls", "foul_count",
                           "defense_counted_fouls", "previous_foul_1", "previous_foul_2", "wmi",
                           "counted_foul_events", "defense_team_fouls", "offense_team_fouls",
                           "defense_in_penalty", "offense_in_penalty", "shotresult", "pointstotal"})
-MODULES = ("foul_archives", "foul_guard", "foul_metadata", "foul_cohort", "foul_stage1", "schedule",
+MODULES = ("foul_archives", "foul_guard", "foul_metadata", "foul_parser", "foul_cohort", "foul_stage1", "schedule",
            "possessions", "features", "reconcile", "team_fouls", "exploratory_cohort", "sources",
            "audit", "release", "modeling")
 MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep",
@@ -71,7 +80,7 @@ MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", 
 STAGE1 = Path("output/foul-study/stage1")
 ESPN_RAW = STAGE1 / "espn_raw"  # the 2026-12-11 snapshot; only its STUDY_NEW_COHORTS are read
 ESPN_LEGACY_RAW = Path("output/v2/independent-schedule-2026-11-02")  # LEGACY_COHORTS, never re-fetched
-METADATA_DIR, COHORT_DIR = STAGE1 / "metadata_v2", STAGE1 / "cohort_v2"
+METADATA_DIR, COHORT_DIR = STAGE1 / "metadata_v2", STAGE1 / "cohort_v8_r2"
 ESPN_REPORT = STAGE1 / "espn_comparison_v2" / "report.json"
 COMMANDS = [
     "# only if the new-cohort snapshot is absent; acquire fetches STUDY_NEW_COHORTS only",
@@ -80,15 +89,16 @@ COMMANDS = [
     f".venv/bin/python -m whistle_research.schedule --raw {ESPN_RAW.as_posix()} --legacy-raw {ESPN_LEGACY_RAW.as_posix()} "
     f"--study-metadata {(METADATA_DIR / 'games.csv').as_posix()} --report {ESPN_REPORT.as_posix()}",
     f".venv/bin/python -m whistle_research.foul_cohort --metadata {(METADATA_DIR / 'games.csv').as_posix()} "
-    f"--output {COHORT_DIR.as_posix()} --workers 12",
-    f".venv/bin/python -m whistle_research.foul_stage1 --output {(STAGE1 / 'report_v2').as_posix()} "
+    f"--output {COHORT_DIR.as_posix()} --workers 12 --parser {foul_parser.PARSER_VERSION}",
+    f".venv/bin/python -m whistle_research.foul_stage1 --output {(STAGE1 / 'report_v3_r2').as_posix()} "
     "--publish research/foul_sources_2026_12_11",
 ]
 # The only ESPN completed games allowed to be absent from the metadata: the 2025-26 playoff games
 # dated after the last game of cdnnba_po_2025 (the archive at the pinned commit was cut in round 2).
 ESPN_MISSING_ALLOWED = {("2025-26", "playoffs"): "cdnnba_po_2025.tar.xz"}
 # Keys a label-census entry may carry: games containing a label, never event counts.
-CENSUS_KEYS = frozenset({"archive", "season", "game_type", "sha256", "games", "unsupported_label_games",
+CENSUS_KEYS = frozenset({"archive", "season", "game_type", "sha256", "games", "parser",
+                         "unsupported_label_games", "normalized_label_games", "normalization_games",
                          "first_time_actual_utc", "last_time_actual_utc", "last_edited_utc"})
 # The only container whose keys may be raw `foul/<subType>` labels: games (exclusion counts), not events.
 FOUL_LABEL_CONTAINERS = frozenset({"unsupported_label_games"})
@@ -148,8 +158,9 @@ def check_label_census(census: list[dict]) -> None:
         extra = set(entry) - CENSUS_KEYS
         if extra:
             raise Stage1Error(f"label census {entry.get('archive')}: undeclared keys {sorted(extra)}")
-        if not all(isinstance(v, int) for v in entry["unsupported_label_games"].values()):
-            raise Stage1Error(f"label census {entry['archive']}: games-with-label counts must be integers")
+        for key in ("unsupported_label_games", "normalized_label_games", "normalization_games"):
+            if not all(isinstance(v, int) for v in entry.get(key, {}).values()):
+                raise Stage1Error(f"label census {entry['archive']}: games-with-label counts must be integers")
     assert_outcome_free(census, "label_census")
 
 
@@ -170,25 +181,39 @@ def _season_code(season: str, game_type: str) -> str:
 
 # ----------------------------------------------------------------------------- label census
 
-def scan_labels(root: str, name: str) -> dict:
-    """Games containing a label the parser does not support, and timestamp bounds, of one archive.
+def _unsupported_label(record) -> str | None:
+    """`actionType/subType` (lowercase) when the label is outside the v7 label tables, else None."""
+    kind = str(record.get("actionType") or "").lower()
+    sub = str(record.get("subType") or "").lower()
+    if kind not in _V7_KINDS or (kind == "foul" and sub not in possessions.FOULS):
+        return f"{kind}/{sub}"
+    return None
 
-    Only games-with-label counts are kept (exclusion counts); events are never counted.
+
+def scan_labels(root: str, name: str, parser: str = foul_parser.DEFAULT_PARSER) -> dict:
+    """Games containing a label outside the v7 label tables, and timestamp bounds, of one archive.
+
+    Each game goes through `parser`'s own normalization (`foul_parser.prepare`, the step the cohort
+    runs). A source label on an action the parser rewrote counts in `normalized_label_games`; a label
+    v7 still sees (no normalization for it, or a refused rewrite) counts in `unsupported_label_games`,
+    which is what the cohort ledger blocks on. A game with both counts in both. Only games-with-label
+    counts are kept (exclusion counts); events are never counted. `normalization_games` counts games
+    by normalization code exactly as the cohort receipt does (`check_normalization_agreement`).
     """
     verified = foul_cohort.verify_archive(name, Path(root))
-    supported = possessions.ADMIN | SUPPORTED_KINDS
-    games_with = Counter()
+    games_with, games_normalized, codes = Counter(), Counter(), Counter()
     first = last = last_edit = None
     games = 0
     with reconcile.verified_snapshot(verified["path"], verified["bytes"], verified["sha256"]) as snapshot:
         for _gid, records, _rows, _member in reconcile.archive_games(snapshot):
             games += 1
-            labels = set()
+            seen, issues = foul_parser.prepare(parser, records)
+            codes.update({issue.code for issue in issues})
+            # `prepare` returns every action it did not rewrite as the very same object.
+            games_with.update({label for label in map(_unsupported_label, seen) if label})
+            games_normalized.update({label for record, after in zip(records, seen, strict=True)
+                                     if after is not record and (label := _unsupported_label(record))})
             for record in records:
-                kind = str(record.get("actionType") or "").lower()
-                sub = str(record.get("subType") or "").lower()
-                if kind not in supported or (kind == "foul" and sub not in possessions.FOULS):
-                    labels.add(f"{kind}/{sub}")
                 moment = foul_metadata.parse_utc(record.get("timeActual"))
                 if moment is not None:
                     first = moment if first is None or moment < first else first
@@ -196,22 +221,24 @@ def scan_labels(root: str, name: str) -> dict:
                 edited = foul_metadata.parse_utc(record.get("edited"))
                 if edited is not None and (last_edit is None or edited > last_edit):
                     last_edit = edited
-            games_with.update(labels)
     spec = foul_archives.ARCHIVES[name]
     return {"archive": name, "season": spec["season"], "game_type": spec["game_type"],
-            "sha256": verified["sha256"], "games": games,
+            "sha256": verified["sha256"], "games": games, "parser": parser,
             "unsupported_label_games": dict(sorted(games_with.items())),
+            "normalized_label_games": dict(sorted(games_normalized.items())),
+            "normalization_games": {code: codes.get(code, 0) for code in foul_cohort.NORMALIZATION_CODES},
             "first_time_actual_utc": first.isoformat() if first else None,
             "last_time_actual_utc": last.isoformat() if last else None,
             "last_edited_utc": last_edit.isoformat() if last_edit else None}
 
 
-def label_census(root: Path, names: list[str], workers: int) -> list[dict]:
+def label_census(root: Path, names: list[str], workers: int, parser: str = foul_parser.DEFAULT_PARSER) -> list[dict]:
     """`scan_labels` for every archive in guarded pool workers; checked before it is returned."""
+    foul_parser.parser_spec(parser)
     with ProcessPoolExecutor(max_workers=max(1, min(workers, len(names))),
                              initializer=foul_guard.install) as pool:
         census = list(pool.map(functools.partial(foul_guard.call_guarded, scan_labels),
-                               [str(root)] * len(names), names))
+                               [str(root)] * len(names), names, [parser] * len(names)))
     check_label_census(census)
     return census
 
@@ -443,6 +470,7 @@ def crew_section(crew_report: dict, meta_rows: list[dict]) -> dict:
 
 
 def cohort_section(receipt: dict, ledger: list[dict]) -> dict:
+    status = {game["game_id"]: game["status"] for game in ledger}
     blocking = defaultdict(Counter)
     only_heave, failed = Counter(), []
     for game in ledger:
@@ -454,6 +482,11 @@ def cohort_section(receipt: dict, ledger: list[dict]) -> dict:
         if game["status"] in ("failed", "missing_in_archive"):
             failed.append({k: game[k] for k in ("game_id", "season", "game_type", "status", "reason", "detail")})
     return {"ok": receipt["ok"], "failures": receipt["failures"], "parser_version": receipt["parser_version"],
+            "parser": receipt["parser"], "normalization_games": receipt["normalization_games"],
+            "normalization_game_ids": receipt["normalization_game_ids"],
+            "normalized_games_included": {
+                cohort: sum(status.get(gid) == "included" for gid in ids[foul_parser.NORMALIZED])
+                for cohort, ids in receipt["normalization_game_ids"].items()},
             "quality_policy": receipt["quality_policy"], "counts": receipt["counts"],
             "rows_selected": receipt["rows_selected"],
             "team_foul_agreement": receipt["team_foul_agreement"],
@@ -541,6 +574,66 @@ def check_inputs(espn: dict, meta_rows: list[dict], cohort_receipt: dict) -> Non
         raise Stage1Error("refusing to build the Stage 1 report: " + "; ".join(problems))
 
 
+def check_cohort_parser(receipt: dict, here: Path | None = None) -> str:
+    """Refuse a cohort receipt not built by the registered parser and the module bytes on disk.
+
+    The parser block must equal the registry entry; the recorded module set and every module hash
+    (`foul_cohort.MODULES`, which includes the parser and the wrapped v7 module) must equal the files
+    in `here`; the parser's recorded hash must be its module's; a wrapped base must have its pinned
+    hash, recorded and on disk. Any difference means the cohort is stale: re-run it.
+    """
+    here = Path(here) if here is not None else Path(__file__).parent
+    parser = receipt.get("parser_version")
+    try:
+        spec = foul_parser.parser_spec(parser)
+    except foul_parser.ParserError as exc:
+        raise Stage1Error(f"cohort run used an unknown parser: {exc}") from None
+    if receipt.get("schema_version") != foul_cohort.COHORT_VERSION:
+        raise Stage1Error(f"cohort was built by {receipt.get('schema_version')}, not {foul_cohort.COHORT_VERSION}")
+    block = receipt.get("parser") or {}
+    if (block.get("version"), block.get("module"), block.get("wraps"), block.get("normalization")) != (
+            parser, spec["module"], spec["wraps"], spec["normalization"]):
+        raise Stage1Error("cohort receipt parser block differs from the parser registry")
+    recorded = receipt.get("module_sha256") or {}
+    if set(recorded) != set(foul_cohort.MODULES):
+        raise Stage1Error("cohort receipt module set differs from foul_cohort.MODULES")
+    current = {name: _sha(here / f"{name}.py") for name in foul_cohort.MODULES}
+    stale = sorted(name for name in current if recorded[name] != current[name])
+    if stale:
+        raise Stage1Error(f"cohort was built by other bytes of {stale}; re-run the cohort")
+    if not (block.get("module_sha256") == receipt.get("parser_sha256") == current[spec["module"]]):
+        raise Stage1Error("cohort parser hash differs from the parser module on disk")
+    if spec["wraps"] is not None:
+        if recorded[spec["wraps"]["module"]] != spec["wraps"]["sha256"]:
+            raise Stage1Error("cohort's wrapped base parser differs from the pinned hash")
+        try:
+            foul_parser.verify_base(here)
+        except foul_parser.ParserError as exc:
+            raise Stage1Error(str(exc)) from None
+    return parser
+
+
+def check_normalization_agreement(census: list[dict], receipt: dict) -> None:
+    """The census and the cohort must count the same normalized / refused games per archive.
+
+    Both run the same pure normalization step over every game. They may differ only by archive games
+    the cohort does not ledger (absent from the metadata or declared in another archive); then the
+    cohort count must not exceed the census count.
+    """
+    zero = dict.fromkeys(foul_cohort.NORMALIZATION_CODES, 0)
+    for entry in census:
+        name = entry["archive"]
+        if name in receipt["archives_not_in_metadata"]:
+            continue
+        cohort = receipt["normalization_games"].get(cohort_key(entry["season"], entry["game_type"]), zero)
+        unledgered = (receipt["archive_games_absent_from_metadata"].get(name)
+                      or receipt["games_in_other_declared_archive"].get(name))
+        for code in foul_cohort.NORMALIZATION_CODES:
+            found, counted = entry["normalization_games"][code], cohort[code]
+            if counted > found or (counted != found and not unledgered):
+                raise Stage1Error(f"{name}: label census finds {found} {code} games, the cohort {counted}")
+
+
 def build_report(*, root: Path, metadata_dir: Path, cohort_dir: Path, espn_raw: Path, espn_legacy_raw: Path,
                  espn_report: Path, stage5_rows: Path, legacy_schedule: Path,
                  workers: int = 12) -> tuple[dict, dict, dict]:
@@ -556,8 +649,10 @@ def build_report(*, root: Path, metadata_dir: Path, cohort_dir: Path, espn_raw: 
         raise Stage1Error("ESPN comparison was not made against this metadata")
     cohort_receipt = json.loads((cohort_dir / "receipt.json").read_text(encoding="utf-8"))
     check_inputs(saved, meta_rows, cohort_receipt)
+    parser = check_cohort_parser(cohort_receipt)
     assignments, assignment_provenance = foul_metadata.load_assignments(root)
-    census = label_census(root, list(foul_archives.ARCHIVES), workers)
+    census = label_census(root, list(foul_archives.ARCHIVES), workers, parser)
+    check_normalization_agreement(census, cohort_receipt)
     bounds = {c["archive"]: {k: c[k] for k in ("first_time_actual_utc", "last_time_actual_utc", "last_edited_utc")}
               for c in census}
     meta_receipt = json.loads((metadata_dir / "build_receipt.json").read_text(encoding="utf-8"))
@@ -724,16 +819,33 @@ def render_markdown(report: dict, crew: dict) -> str:
                    for w in crew["pbp_id_swap_evidence"]])
     out += ["Never model features: " + ", ".join(f"`{c}`" for c in crew["never_model_features"]) + ".", ""]
     cohort = report["cohort"]
+    parser = cohort["parser"]
     out += ["## Cohort (`whole_game_quality_filter_v1`, parser `" + cohort["parser_version"] + "`)", "",
             f"Run ok: {cohort['ok']}. Selected possessions: {cohort['rows_selected']}. Team-foul state check: "
             f"{cohort['team_foul_agreement']['games_checked']} included games checked, "
-            f"{cohort['team_foul_agreement']['games_withheld_count_mismatch']} withheld.", "",
-            "Unsupported parser labels in the raw archives (games containing the label):", ""]
-    out += _table(["archive", "games", "unsupported labels (games)"],
-                  [[c["archive"], c["games"], ", ".join(f"{k}: {v}" for k, v in c["unsupported_label_games"].items())]
+            f"{cohort['team_foul_agreement']['games_withheld_count_mismatch']} withheld.", ""]
+    if parser["wraps"]:
+        out += [f"Parser `{parser['version']}` (module `{parser['module']}`, sha256 `{parser['module_sha256']}`) runs "
+                f"the unmodified `{parser['wraps']['version']}` (`{parser['wraps']['module']}`, sha256 "
+                f"`{parser['wraps']['sha256']}`) after this normalization:", ""]
+        for row in parser["normalization"]:
+            out += [f"- `{row['label']}`: " + "; ".join(f"{field} {' or '.join(repr(v) for v in sources)} -> {target!r}"
+                                                       for field, sources, target in row["fields"])
+                    + ". Requires: " + "; ".join(row["requires"]) + f". Kept: {row['kept']}. Reason: {row['reason']}."]
+        out += ["", "Games containing a heave the parser normalized / left unsupported, counted whether or not "
+                "the game then reconstructs (ids in the JSON report), with the included games among the normalized: "
+                + "; ".join(f"{k}: {v['heave_normalized']} / {v['heave_not_normalized']} "
+                            f"({cohort['normalized_games_included'][k]} included)"
+                            for k, v in cohort["normalization_games"].items() if any(v.values())), ""]
+    out += ["Raw labels outside the v7 label tables (games containing the label; a label the parser refuses to "
+            "rewrite counts as unsupported):", ""]
+    out += _table(["archive", "games", "rewritten by the parser (games)", "unsupported (games)"],
+                  [[c["archive"], c["games"], ", ".join(f"{k}: {v}" for k, v in c["normalized_label_games"].items()),
+                    ", ".join(f"{k}: {v}" for k, v in c["unsupported_label_games"].items())]
                    for c in report["label_census"]])
-    out += ["Excluded games whose only blocking parser issue is the new `heave` label: "
-            + ", ".join(f"{k}: {v}" for k, v in cohort["excluded_games_whose_only_blocking_issue_is_heave"].items()), "",
+    heave_only = cohort["excluded_games_whose_only_blocking_issue_is_heave"]
+    out += ["Excluded games whose only blocking parser issue is the `heave` label: "
+            + (", ".join(f"{k}: {v}" for k, v in heave_only.items()) or "none"), "",
             "Failed games (reconstruction errors):", ""]
     out += _table(["game_id", "season", "type", "reason", "detail"],
                   [[g["game_id"], g["season"], g["game_type"], g["reason"], g["detail"]] for g in cohort["failed_games"]])
@@ -804,6 +916,7 @@ def write(output: Path, *, root: Path, metadata_dir: Path, cohort_dir: Path, esp
         "schema_version": VERSION, "study": foul_archives.STUDY, "pinned_commit": foul_archives.PINNED_COMMIT,
         "commands": COMMANDS, "environment": environment(), "module_sha256": modules_before,
         "parser_version": provenance["cohort_receipt"]["parser_version"],
+        "parser": provenance["cohort_receipt"]["parser"],
         "inputs": {
             "archives": archives, "assignments": provenance["assignments"],
             "espn_raw_manifest_sha256": _sha(espn_dir / "manifest.json"),

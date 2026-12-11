@@ -4,8 +4,8 @@
     ".venv/bin/python -m whistle_research.schedule --raw output/foul-study/stage1/espn_raw --acquire",
     ".venv/bin/python -m whistle_research.foul_metadata --output output/foul-study/stage1/metadata_v2 --workers 12",
     ".venv/bin/python -m whistle_research.schedule --raw output/foul-study/stage1/espn_raw --legacy-raw output/v2/independent-schedule-2026-11-02 --study-metadata output/foul-study/stage1/metadata_v2/games.csv --report output/foul-study/stage1/espn_comparison_v2/report.json",
-    ".venv/bin/python -m whistle_research.foul_cohort --metadata output/foul-study/stage1/metadata_v2/games.csv --output output/foul-study/stage1/cohort_v2 --workers 12",
-    ".venv/bin/python -m whistle_research.foul_stage1 --output output/foul-study/stage1/report_v2 --publish research/foul_sources_2026_12_11"
+    ".venv/bin/python -m whistle_research.foul_cohort --metadata output/foul-study/stage1/metadata_v2/games.csv --output output/foul-study/stage1/cohort_v8_r2 --workers 12 --parser canonical_candidate_v8",
+    ".venv/bin/python -m whistle_research.foul_stage1 --output output/foul-study/stage1/report_v3_r2 --publish research/foul_sources_2026_12_11"
   ],
   "environment": {
     "implementation": "CPython",
@@ -121,10 +121,10 @@
       "sha256": "1c09dbb32d07dd9e8003e1d6dca78565312668d6e4941ed552e2daa91d197c72",
       "url": "https://raw.githubusercontent.com/atlhawksfanatic/L2M/330ab64acf052fbfd7b4b111294e4b835f26799e/0-data/official_nba/nba_referee_assignments.csv"
     },
-    "cohort_receipt_sha256": "bb9805e5716c9d0e0bbf43773837a39a5b25f806af3829383f4d80494cfc7139",
-    "cohort_rows_selected_file_sha256": "64a8e975cc554b112e64258f61ed563acde88680164b038d177e59e28d17ad22",
-    "cohort_selected_rows_sha256": "38bd4fedc8e66c4ac8a966a313d566d9831cec723f09d853dbc3935eb6bb4554",
-    "cohort_team_foul_states_file_sha256": "4179d3faf514906395aa95b430a9054c6818c996feb8a30115447f7c66f29a20",
+    "cohort_receipt_sha256": "c574eca14b729772ba7b8dfe4ba42dba7238d4a8516d0a5ede3e8a8e0a24d294",
+    "cohort_rows_selected_file_sha256": "2c3ae847c5250b718a1649f494aafc83a50ebfb3c978ce0f25a86764a998e007",
+    "cohort_selected_rows_sha256": "a5521d6f4f5059cd956e65a7774217af4968b6d9aacfed4f6ec1b6e2aeb9eeb4",
+    "cohort_team_foul_states_file_sha256": "e4bdf8169fdb3f3c4e391ec74a30d3e2549ebd55f83bbaa163bcb6981efce9f4",
     "espn_comparison_sha256": "22ee16473d7be02eb3360ef1a129bc719fc70d714159e9c90f744e0b1a5418c9",
     "espn_legacy_raw_cohorts_read": [
       [
@@ -193,10 +193,11 @@
     "exploratory_cohort": "7e7a1c7ba325281f05bb6cf39d22c784c4d3c8caedeafbff940a9177cdf832de",
     "features": "ef6cbda2c504f8ffb64bb9dc40d99431ed3c7067b43a89def316d34a36cddd1e",
     "foul_archives": "47d48519459e60a15516debdad9bd3f84a733dce484e114b9023f97c846853bc",
-    "foul_cohort": "efdf7a1a17785caa610a0b00324f1f67b02f3aa4b871580b140d209967872f5b",
+    "foul_cohort": "0dc43eded92060eef11bc834fd6516d09539efaed2fb5cc77dc3e6b2db05cfc1",
     "foul_guard": "9cfad17e34d06dd955b7e4425082fd23bd3040ee761db1b67e0e4576bb388a36",
     "foul_metadata": "5631a97f15f87bbf938630a41551bd7ad2e5137b5be833b0c24f612461d3021e",
-    "foul_stage1": "21786e86c2f0e11d6d7522716c8103746aa43854b14f7d03ae17c235e9de3201",
+    "foul_parser": "f9ba7a86a486a1da00317eabee8ece7b97e188b21e350946da68d862c2fed808",
+    "foul_stage1": "7080b1b10639aeb2e94456bd92c4ea13d6bdc28116ae2bbf818c2c9411db6a6b",
     "modeling": "a4c9ce4d99fca8b2bd107042361af119f247dbdb4335a2994e2d8f9cc5fa1bc0",
     "possessions": "9ee7d5e81b5a99f0b42bf94e617269104bcb90e47f796af02fa4d0bb256d991f",
     "reconcile": "140396aa2fdf2638975ba1346562390200b6d74e30901036883a83ad3ac99320",
@@ -206,19 +207,64 @@
     "team_fouls": "4bfbce616c38b2e38296a937411d91c5266c0703fb04cd4b239b87b09920ff01"
   },
   "outputs": {
-    "cohort_ledger.csv": "d708cf3ac145e953d3f5c0cdee043e9c971eb218254e6c165981e62eed4dbd91",
-    "completeness_report.json": "f603e71e97d9003704de40c54c3422383dee4655293cd5c52f3bffea9f94e0ea",
-    "completeness_report.md": "06b6d6ecc8741413ed61f76d264094f9765164dfafc5a1f717df48da6605beb1",
+    "cohort_ledger.csv": "d4473ee2602d72caa3df8b1792b5cc5916fdf1ffbd1ff07da1d62e6844e29aa0",
+    "completeness_report.json": "f3cce83d876cab0bfd80f36af8d717c7482995fe9361b94a7877b9e558a94ca6",
+    "completeness_report.md": "442798e1b25a4862637ae8d8f77a03aa176edf8aa755f4c1c910bb580a8c8bb0",
     "crew_agreement.json": "996df37e7dfad3d17d68403b30bb94a2310ee2759be31c9a6199bf1d062c294e",
     "espn_legacy_manifest.json": "7911aff928cf1630e6af90948e74ec38117f5d4222d15d2beaee6ecc3d559086",
     "espn_legacy_teams_manifest.json": "d7040c9f19f72d3dc1a1be8cc680ce1ee165bcee322e81563035cc687902453c",
     "espn_manifest.json": "8e1cf4b1147d83577441f25538d2c785564a24e4269cbfe7e33d53b674e850c1",
     "espn_teams_manifest.json": "f5e5f6b0fc3c230c3d7b9b625f06a19ba903cfb0ae4d63251c6a9fee5bfefe95",
-    "exclusion_table.csv": "d127248bdd5c5b567ecbc6746a8162aa1ad89c8c61103f5b32e8d486198c26be",
+    "exclusion_table.csv": "8f60b1ad7b055c7f6777423c38057cd49d5d4a161dc5086bfabc16cdc485ebed",
     "game_metadata.csv": "ab99acd1a843e0f8ff06e6131b63488d977ba25e40f613abb1f922be90af3103"
   },
-  "parser_version": "canonical_candidate_v7",
+  "parser": {
+    "module": "foul_parser",
+    "module_sha256": "f9ba7a86a486a1da00317eabee8ece7b97e188b21e350946da68d862c2fed808",
+    "normalization": [
+      {
+        "fields": [
+          [
+            "actionType",
+            [
+              "heave"
+            ],
+            "3pt"
+          ],
+          [
+            "subType",
+            [
+              ""
+            ],
+            "Jump Shot"
+          ],
+          [
+            "shotResult",
+            [
+              "",
+              "missed"
+            ],
+            "Missed"
+          ]
+        ],
+        "kept": "every other field, including clock, period, teamId, possession, personId, qualifiers, descriptor, isFieldGoal, scores, actionNumber and orderNumber",
+        "label": "heave/",
+        "reason": "NBA 2025-26 stat rule: a missed end-of-period heave is a team field-goal attempt; until 2024-25 the feed recorded the same play as 3pt / Jump Shot / Missed",
+        "requires": [
+          "teamId names a team (nonblank, nonzero)",
+          "scoreHome and scoreAway present and equal to the nearest preceding action (by orderNumber, actionNumber) that has both, so the attempt scored no points"
+        ]
+      }
+    ],
+    "version": "canonical_candidate_v8",
+    "wraps": {
+      "module": "possessions",
+      "sha256": "9ee7d5e81b5a99f0b42bf94e617269104bcb90e47f796af02fa4d0bb256d991f",
+      "version": "canonical_candidate_v7"
+    }
+  },
+  "parser_version": "canonical_candidate_v8",
   "pinned_commit": "46488f0f8e1cab58fc1256511ea808166a443a15",
-  "schema_version": "foul-stage1-report-v2",
+  "schema_version": "foul-stage1-report-v3",
   "study": "foul-predictor-v1"
 }

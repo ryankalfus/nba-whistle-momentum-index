@@ -225,3 +225,64 @@ def test_postponement_reports_strict_and_slack_id_ranges():
     assert link["game_id"] == "0022000179" and link["link_method"] == "game_id_sequence"
     assert link["game_id_in_scheduled_date_id_range"] is False
     assert link["game_id_within_slack_of_scheduled_date_id_range"] is True
+
+
+@pytest.fixture(scope="module")
+def cohort_receipt(tmp_path_factory):
+    """A real receipt from a fixture cohort run under the default parser (canonical_candidate_v8)."""
+    from test_foul_cohort import setup
+    from whistle_research import foul_cohort
+    root = tmp_path_factory.mktemp("cohort")
+    metadata, _ = setup(root)
+    return foul_cohort.run(metadata, root / "out", root, workers=1)
+
+
+def _tamper(receipt, path, value):
+    out = json.loads(json.dumps(receipt))
+    target = out
+    for key in path[:-1]:
+        target = target[key]
+    if value is KeyError:
+        del target[path[-1]]
+    else:
+        target[path[-1]] = value
+    return out
+
+
+def test_cohort_parser_provenance_accepts_the_current_bytes(cohort_receipt):
+    assert foul_stage1.check_cohort_parser(cohort_receipt) == "canonical_candidate_v8"
+
+
+@pytest.mark.parametrize("path, value, match", [
+    (("parser", "module_sha256"), "0" * 64, "parser hash differs"),
+    (("parser_sha256",), "0" * 64, "parser hash differs"),
+    (("module_sha256", "foul_parser"), "0" * 64, r"other bytes of \['foul_parser'\]"),
+    (("module_sha256", "possessions"), "f" * 64, r"other bytes of \['possessions'\]"),
+    (("module_sha256", "foul_cohort"), "0" * 64, r"other bytes of \['foul_cohort'\]"),
+    (("module_sha256", "team_fouls"), KeyError, "module set differs"),
+    (("module_sha256", "extra"), "0" * 64, "module set differs"),
+    (("parser", "wraps", "sha256"), "0" * 64, "differs from the parser registry"),
+    (("parser", "module"), "possessions", "differs from the parser registry"),
+    (("parser", "normalization"), [], "differs from the parser registry"),
+    (("parser_version",), "canonical_candidate_v9", "unknown parser"),
+    (("schema_version",), "foul-cohort-v1", "not foul-cohort-v2"),
+])
+def test_cohort_parser_provenance_refuses_each_tampered_field(cohort_receipt, path, value, match):
+    """A cohort built by other parser code is never published under the parser's name (fail closed)."""
+    with pytest.raises(foul_stage1.Stage1Error, match=match):
+        foul_stage1.check_cohort_parser(_tamper(cohort_receipt, path, value))
+
+
+def test_cohort_parser_provenance_refuses_changed_files_and_base(cohort_receipt, tmp_path, monkeypatch):
+    from pathlib import Path
+    from whistle_research import foul_cohort, possessions
+    here = Path(foul_stage1.__file__).parent
+    for name in foul_cohort.MODULES:
+        (tmp_path / f"{name}.py").write_bytes((here / f"{name}.py").read_bytes())
+    assert foul_stage1.check_cohort_parser(cohort_receipt, tmp_path) == "canonical_candidate_v8"
+    (tmp_path / "foul_parser.py").write_bytes((here / "foul_parser.py").read_bytes() + b"\n")
+    with pytest.raises(foul_stage1.Stage1Error, match=r"other bytes of \['foul_parser'\]"):
+        foul_stage1.check_cohort_parser(cohort_receipt, tmp_path)
+    monkeypatch.setattr(possessions, "PARSER_VERSION", "canonical_candidate_v6")
+    with pytest.raises(foul_stage1.Stage1Error, match="found canonical_candidate_v6"):
+        foul_stage1.check_cohort_parser(cohort_receipt)

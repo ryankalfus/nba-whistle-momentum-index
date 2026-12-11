@@ -63,7 +63,7 @@ The legacy `--metadata` comparison reads `cdnnba_*_games.csv`, which carry outco
 
 ## Stage 1 artifacts (outcome-free)
 
-Written by `python -m whistle_research.foul_stage1 --output output/foul-study/stage1/report_v2 --publish
+Written by `python -m whistle_research.foul_stage1 --output output/foul-study/stage1/report_v3_r2 --publish
 research/foul_sources_2026_12_11` from the metadata, ESPN comparison and cohort runs. The full contract,
 counts and reproduction commands are in `docs/FOUL_DATA.md`.
 
@@ -79,4 +79,4 @@ counts and reproduction commands are in `docs/FOUL_DATA.md`.
 
 For 2022-23 to 2025-26 these files hold only game, possession and exclusion counts, agreement rates, and ids,
 dates, teams, crews and statuses. Rows and team-foul states carry outcomes. They stay in the gitignored
-`output/foul-study/stage1/cohort_v2/`.
+`output/foul-study/stage1/cohort_v8_r2/` (parser `canonical_candidate_v8`).

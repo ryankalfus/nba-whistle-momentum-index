@@ -10,7 +10,7 @@ import pytest
 
 from test_features import event
 from whistle_research.audit import digest
-from whistle_research import features, foul_archives, foul_cohort, reconcile, team_fouls
+from whistle_research import features, foul_archives, foul_cohort, foul_parser, reconcile, team_fouls
 
 ARCHIVE = "cdnnba_2020.tar.xz"
 CLEAN, FLAGGED, MISSING, EXTRA, WRONG_TEAM = (
@@ -90,7 +90,12 @@ def test_end_to_end_ledger_rows_states_and_receipt(tmp_path):
     metadata, sha = setup(tmp_path)
     output = tmp_path / "out"
     receipt = foul_cohort.run(metadata, output, tmp_path, workers=2)
-    assert receipt["ok"] and receipt["parser_version"] == "canonical_candidate_v7"
+    assert receipt["ok"] and receipt["parser_version"] == "canonical_candidate_v8"
+    assert receipt["parser"]["wraps"] == {"version": "canonical_candidate_v7", "module": "possessions",
+                                          "sha256": foul_parser.BASE_PARSER_SHA256}
+    assert receipt["parser_sha256"] == receipt["module_sha256"]["foul_parser"]
+    assert receipt["normalization_games"] == {"2020-21|regular_season": {"heave_normalized": 0,
+                                                                         "heave_not_normalized": 0}}
     games = ledger(output)
     # Every metadata game appears exactly once; the archive-only game is listed, not ledgered.
     assert sorted(games) == [CLEAN, FLAGGED, MISSING, WRONG_TEAM]
@@ -263,8 +268,10 @@ def test_main_installs_the_legacy_guard_and_prints_counts_only(tmp_path, capsys)
         foul_guard.uninstall()
     printed = json.loads(capsys.readouterr().out)
     assert code == 0
-    assert set(printed) == {"ok", "rows_selected", "counts", "metadata_games_absent_from_archive",
-                            "archive_games_absent_from_metadata", "team_foul_games_withheld"}
+    assert set(printed) == {"ok", "parser_version", "rows_selected", "normalization_games", "counts",
+                            "metadata_games_absent_from_archive", "archive_games_absent_from_metadata",
+                            "team_foul_games_withheld"}
+    assert printed["parser_version"] == "canonical_candidate_v8"
     assert "outcome" not in json.dumps(printed) and "foul_count" not in json.dumps(printed)
 
 

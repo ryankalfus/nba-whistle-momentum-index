@@ -1,11 +1,13 @@
 """Stage 1 cohort for `foul-predictor-v1`: audited reconstruction plus the whole-game filter.
 
-Reconstructs every game of every declared archive (`foul_archives.ARCHIVES`) with the
-audited parser (`possessions.PARSER_VERSION`, canonical_candidate_v7) through the same
+Reconstructs every game of every declared archive (`foul_archives.ARCHIVES`) with a named,
+versioned parser (`--parser`, `foul_parser.PARSERS`; default `canonical_candidate_v8`, which is the
+audited `canonical_candidate_v7` plus the documented 2025-26 heave normalization) through the same
 primitives the Stage 5 chain used (`reconcile.verified_snapshot`/`archive_games`,
 `features._reconstruct_game`/`build_rows`/`game_status`, `team_fouls.states`), then applies
 `whole_game_quality_filter_v1` by calling `exploratory_cohort._quality` and repeating its
-row-level provenance rule. No hash-bound module is edited or patched.
+row-level provenance rule. No hash-bound module is edited or patched. The parser name, its module
+hash, the v7 hash it wraps and its normalization table are recorded in the receipt.
 
 The only replicated logic is the subset of `reconcile.game_diagnostic` that `_quality`
 reads (full-game markers, unassigned control events, issue counts, uncertain
@@ -19,7 +21,7 @@ and the receipt hold game, possession and exclusion counts only.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import csv
 from dataclasses import asdict
@@ -36,11 +38,14 @@ import shutil
 import tarfile
 
 from whistle_research import (
-    exploratory_cohort, features, foul_archives, foul_guard, possessions, reconcile, team_fouls,
+    exploratory_cohort, features, foul_archives, foul_guard, foul_parser, reconcile, team_fouls,
 )
 from whistle_research.sources import canonical_game_id, file_digest, safe_path
 
-COHORT_VERSION = "foul-cohort-v1"
+# v2 (2026-12-11): `--parser` (default canonical_candidate_v8), the receipt's `parser` block and its
+# `normalization_games` / `normalization_game_ids` (from the pure normalization step, so games v7 then
+# fails count too); ledger, exclusion table, rows and states keep the v1 format.
+COHORT_VERSION = "foul-cohort-v2"
 QUALITY_POLICY = "whole_game_quality_filter_v1"
 METADATA_COLUMNS = ("game_id", "season", "game_type", "postseason", "date", "home_team_id",
                     "away_team_id", "home_tricode", "away_tricode", "archive", "archive_sha256")
@@ -55,7 +60,7 @@ ROW_KEYS = ("clock", "date", "defense_counted_fouls", "defense_team_id", "game_i
             "start_type", "archive")
 # Every module whose bytes determine the output; rechecked after the run.
 MODULES = ("possessions", "features", "reconcile", "team_fouls", "exploratory_cohort", "sources",
-           "audit", "release", "modeling", "foul_archives", "foul_cohort")
+           "audit", "release", "modeling", "foul_archives", "foul_parser", "foul_cohort")
 _TRUE, _FALSE = {"1", "true", "True"}, {"0", "false", "False"}
 # Per-game reasons that signal an implementation inconsistency, not a data-quality problem.
 # Stage 5 aborts on them (exploratory_cohort raises ArtifactError, team_fouls.attach raises);
@@ -272,18 +277,22 @@ def blocking_issue_codes(result) -> str:
     return "|".join(sorted(codes))
 
 
-def process_game(gid, actions, meta, archive, sha256) -> dict:
-    """Reconstruct, filter and check one game; returns ledger fields, rows and states."""
+def process_game(gid, actions, meta, archive, sha256, parser: str = foul_parser.DEFAULT_PARSER) -> dict:
+    """Reconstruct (under `parser`), filter and check one game; returns ledger fields, rows and states."""
     out = {"game_id": gid, "season": meta["season"], "game_type": meta["game_type"], "archive": archive,
            "status": "failed", "reasons": [], "n_possessions_reconstructed": 0, "detail": "",
            "blocking_issues": "", "rows": [], "states": None, "team_foul_checked": False,
-           "team_foul_mismatches": 0}
+           "team_foul_mismatches": 0, "normalizations": []}
+    # The parser's normalization is pure: record it for every game in the archive, before and
+    # independent of reconstruction, so a game v7 later refuses still counts as a heave game.
+    _actions, normalization = foul_parser.prepare(parser, actions)
+    out["normalizations"] = sorted({issue.code for issue in normalization})
     if meta.get("incomplete"):
         out.update(reasons=["metadata_incomplete"], detail="blank: " + ",".join(meta["incomplete"]))
         return out
     try:
-        result = features._reconstruct_game(
-            actions, gid, {"home": meta["home_tricode"], "away": meta["away_tricode"]}, sha256)
+        result = foul_parser.reconstruct_game(
+            parser, actions, gid, {"home": meta["home_tricode"], "away": meta["away_tricode"]}, sha256)
         if (result.home_team_id, result.away_team_id) != (meta["home_team_id"], meta["away_team_id"]):
             raise ValueError("source team ids differ from metadata team ids")
         rows = features.build_rows(result, {k: meta[k] for k in ("game_id", "date", "season", "game_type")})
@@ -319,12 +328,15 @@ def _sort_key(row):
     return (row["date"], row["game_id"], row["possession_number"])
 
 
-def process_archive(archive, path, size, sha256, declared, all_games, output) -> dict:
+def process_archive(archive, path, size, sha256, declared, all_games, output,
+                    parser: str = foul_parser.DEFAULT_PARSER) -> dict:
     """Stream one verified archive; write its full rows file and sorted selected parts.
 
     `declared` holds the metadata games of this archive; `all_games` maps every metadata
     game to its declared archive (to separate misplaced games from unknown ones).
     """
+    if foul_parser.parser_spec(parser)["wraps"] is not None:
+        foul_parser.verify_base()
     output, stem = Path(output), _stem(archive)
     ledger, seen, absent, misplaced, failure = {}, set(), [], [], None
     lines, selected = [], []
@@ -338,13 +350,13 @@ def process_archive(archive, path, size, sha256, declared, all_games, output) ->
                 if gid not in declared:
                     misplaced.append({"game_id": gid, "declared_archive": all_games[gid]})
                     continue
-                game = process_game(gid, actions, declared[gid], archive, sha256)
+                game = process_game(gid, actions, declared[gid], archive, sha256, parser)
                 lines.extend(_jsonline(row) for row in game["rows"])
                 if game["status"] == "included":
                     selected.extend((row, game["states"][row["possession_number"]]) for row in game["rows"])
                 ledger[gid] = {k: game[k] for k in ("game_id", "season", "game_type", "archive", "status",
                                                     "reasons", "n_possessions_reconstructed",
-                                                    "blocking_issues", "detail",
+                                                    "blocking_issues", "detail", "normalizations",
                                                     "team_foul_checked", "team_foul_mismatches")}
     except (ValueError, OSError, EOFError, csv.Error, tarfile.TarError) as exc:
         failure = str(exc)
@@ -355,13 +367,14 @@ def process_archive(archive, path, size, sha256, declared, all_games, output) ->
             ledger[gid] = {"game_id": gid, "season": meta["season"], "game_type": meta["game_type"],
                            "archive": archive, "status": "failed", "reasons": ["archive_iteration_failed"],
                            "n_possessions_reconstructed": 0, "blocking_issues": "", "detail": failure,
-                           "team_foul_checked": False, "team_foul_mismatches": 0}
+                           "normalizations": [], "team_foul_checked": False, "team_foul_mismatches": 0}
     for gid, meta in declared.items():
         if gid not in ledger:
             ledger[gid] = {"game_id": gid, "season": meta["season"], "game_type": meta["game_type"],
                            "archive": archive, "status": "missing_in_archive",
                            "reasons": ["missing_in_archive"], "n_possessions_reconstructed": 0,
-                           "blocking_issues": "", "detail": "", "team_foul_checked": False, "team_foul_mismatches": 0}
+                           "blocking_issues": "", "detail": "", "normalizations": [], "team_foul_checked": False,
+                           "team_foul_mismatches": 0}
     rows_path = output / f"rows_{stem}.jsonl"
     with rows_path.open("x", encoding="utf-8") as stream:
         stream.writelines(lines)
@@ -445,13 +458,44 @@ def exclusion_table(ledger: list[dict]) -> list[dict]:
              "games_any": anywhere[(r, s, t)]} for r, s, t in sorted(anywhere)]
 
 
+NORMALIZATION_CODES = (foul_parser.NORMALIZED, foul_parser.NOT_NORMALIZED)
+
+
+def normalization_games(ledger: list[dict]) -> dict:
+    """Per cohort, games with a rewritten heave and games with a heave left unsupported (games, never events).
+
+    Counted from the pure normalization step, so a game that v7 then fails to reconstruct is included.
+    """
+    counts = Counter((cohort_name(g), code) for g in ledger for code in g["normalizations"])
+    return {cohort: {code: counts.get((cohort, code), 0) for code in NORMALIZATION_CODES}
+            for cohort in sorted({cohort_name(g) for g in ledger})}
+
+
+def normalization_game_ids(ledger: list[dict]) -> dict:
+    """The game ids behind `normalization_games` (structure only), so v8-dependent games are recoverable."""
+    ids = defaultdict(list)
+    for game in ledger:
+        for code in game["normalizations"]:
+            ids[(cohort_name(game), code)].append(game["game_id"])
+    return {cohort: {code: sorted(ids[(cohort, code)]) for code in NORMALIZATION_CODES}
+            for cohort in sorted({cohort_name(g) for g in ledger})}
+
+
+def cohort_name(game: dict) -> str:
+    return f"{game['season']}|{game['game_type']}"
+
+
 def run(metadata: Path, output: Path, root: Path = Path("."), workers: int = 12,
-        schedule: Path | None = None) -> dict:
+        schedule: Path | None = None, parser: str = foul_parser.DEFAULT_PARSER) -> dict:
     output, root = Path(output), Path(root)
     if output.exists():
         raise FileExistsError("output already exists; choose a new directory")
     if type(workers) is not int or workers < 1:
         raise CohortError("workers must be a positive integer")
+    try:
+        foul_parser.describe(parser, module_hashes())
+    except foul_parser.ParserError as exc:
+        raise CohortError(str(exc)) from None
     games, metadata_sha = load_metadata(Path(metadata))
     archives = sorted({g["archive"] for g in games.values()},
                       key=lambda a: (foul_archives.ARCHIVES[a]["season"], foul_archives.ARCHIVES[a]["game_type"]))
@@ -471,7 +515,7 @@ def run(metadata: Path, output: Path, root: Path = Path("."), workers: int = 12,
             v = verified[name]
             jobs.append(pool.submit(functools.partial(foul_guard.call_guarded, process_archive),
                                     name, str(v["path"]), v["bytes"], v["sha256"],
-                                    declared, all_games, str(output)))
+                                    declared, all_games, str(output), parser))
         results = [job.result() for job in jobs]
     merged = _merge_selected(output, archives)
     ledger = sorted((game for res in results for game in res["ledger"].values()), key=lambda g: g["game_id"])
@@ -486,12 +530,14 @@ def run(metadata: Path, output: Path, root: Path = Path("."), workers: int = 12,
     cohorts = sorted({(g["season"], g["game_type"]) for g in ledger})
     failures = [{"archive": r["archive"], "error": r["failure"]} for r in results if r["failure"]]
     failures += consistency_failures(ledger)
+    parser_block = foul_parser.describe(parser, modules_before)
     modules_after = module_hashes()
     if modules_after != modules_before:
         failures.append({"error": "implementation changed during the run"})
     receipt = {
         "schema_version": COHORT_VERSION, "study": foul_archives.STUDY, "quality_policy": QUALITY_POLICY,
-        "parser_version": possessions.PARSER_VERSION, "parser_sha256": modules_before["possessions"],
+        "parser_version": parser, "parser_sha256": parser_block["module_sha256"], "parser": parser_block,
+        "normalization_games": normalization_games(ledger), "normalization_game_ids": normalization_game_ids(ledger),
         "feature_version": features.FEATURE_VERSION, "module_sha256": modules_before,
         "metadata_sha256": metadata_sha, "schedule_check": schedule_check,
         "archives": {name: {"sha256": v["sha256"], "bytes": v["bytes"], "manifest_sha256": v["manifest_sha256"],
@@ -541,10 +587,13 @@ def main(argv=None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."), help="repository root for archive manifests")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--schedule", type=Path, default=None)
+    parser.add_argument("--parser", choices=sorted(foul_parser.PARSERS), default=foul_parser.DEFAULT_PARSER,
+                        help="versioned reconstruction (recorded in the receipt)")
     args = parser.parse_args(argv)
-    receipt = run(args.metadata, args.output, args.root, args.workers, args.schedule)
+    receipt = run(args.metadata, args.output, args.root, args.workers, args.schedule, args.parser)
     # Counts only: games by status, possessions, exclusions. Never outcomes or foul counts.
-    print(json.dumps({"ok": receipt["ok"], "rows_selected": receipt["rows_selected"],
+    print(json.dumps({"ok": receipt["ok"], "parser_version": receipt["parser_version"],
+                      "rows_selected": receipt["rows_selected"], "normalization_games": receipt["normalization_games"],
                       "counts": receipt["counts"],
                       "metadata_games_absent_from_archive": len(receipt["metadata_games_absent_from_archive"]),
                       "archive_games_absent_from_metadata": sum(
