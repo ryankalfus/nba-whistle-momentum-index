@@ -516,8 +516,10 @@ def test_runtime_import_and_help_under_guard(path, sandbox, monkeypatch):
 # --- outcome lock -----------------------------------------------------------
 
 def test_protected_seasons_follow_registry():
-    assert foul_guard.protected_seasons(1) == foul_archives.PROTECTED_PHASE1
-    assert foul_guard.protected_seasons(2) == foul_archives.PROTECTED_PHASE2
+    # The prospective season (amendment foul-predictor-v1.1) is protected in phases 1 and 2: phase 3 lifts only
+    # after phase 2, and foul_lock decides it itself.
+    assert foul_guard.protected_seasons(1) == (*foul_archives.PROTECTED_PHASE1, "2026-27")
+    assert foul_guard.protected_seasons(2) == (*foul_archives.PROTECTED_PHASE2, "2026-27")
     assert set(foul_archives.DEVELOPMENT).isdisjoint(foul_guard.protected_seasons(1))
     with pytest.raises(ValueError):
         foul_guard.protected_seasons(3)

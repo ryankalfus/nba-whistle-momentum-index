@@ -57,6 +57,8 @@ from pathlib import Path
 from whistle_research import foul_guard
 
 SPEC_ID = "foul-predictor-v1"
+# The specification's version: SPEC_ID plus the dated amendments in amendment_rule()["amendments"] (Section 13).
+SPEC_VERSION = "foul-predictor-v1.1"
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "whistle_research"
 PACKAGE_DIR = "src/whistle_research"
@@ -80,7 +82,8 @@ STAGE2_RUN_DIR = "output/foul-study/stage2"
 # Modules bound now (Stage 1 data path + Stage 2 feature path and report), the reference model and this
 # module. Their whistle_research import closure is bound too (computed from the source at call time).
 FEATURE_MODULES = ("foul_state", "foul_features", "foul_sequences", "foul_lock", "foul_guard", "foul_crowd",
-                   "foul_stage2", "foul_parser", "foul_cohort", "foul_archives", "foul_metadata")
+                   "foul_stage2", "foul_parser", "foul_cohort", "foul_archives", "foul_metadata",
+                   "foul_prospective")   # foul_prospective: amendment foul-predictor-v1.1
 REFERENCE_MODULES = ("plan_stage5",)
 SPEC_MODULES = ("foul_spec",)
 # Modules written in Stage 4. foul_freeze binds them, their whistle_research import closure, the gatekeepers
@@ -96,7 +99,13 @@ REPLAY_SCRIPT = "research/foul_predictors_2026_12_11/stage5/independent_replay.p
 FREEZE_TAG = "foul-spec-v1-freeze"
 FREEZE_MANIFEST = "research/foul_predictors_2026_12_11/freeze/freeze_manifest.json"
 RESULTS_LEDGER = "research/foul_predictors_2026_12_11/results/scoring_ledger.json"
+# Where the single-scoring rule's attempt markers live (<season>.json; amendment foul-predictor-v1.1).
+RESULTS_ATTEMPTS = "research/foul_predictors_2026_12_11/results/attempts"
 PROSPECTIVE_DIR = "research/foul_prospective_2026_27"
+PROSPECTIVE_FILES = ("registry.json", "source_manifest.json", "receipt.json")
+PROSPECTIVE_SCHEMAS = ("foul-prospective-registry-v1", "foul-prospective-receipt-v1")
+PROSPECTIVE_BUILD = ("prospective_build.json", "foul-prospective-build-v1")
+PROSPECTIVE_CACHE_IGNORE = f"/{PROSPECTIVE_DIR}/cache/"   # the root .gitignore line (archives never committed)
 
 # ---------------------------------------------------------------------------------------------
 # Declared constants (import these; never copy them)
@@ -870,6 +879,8 @@ def _check_lock_seasons() -> None:
     declared_freeze = (FREEZE_TAG, tuple(FREEZE_GATEKEEPER_PATHS), FREEZE_MANIFEST)
     if (lock.FREEZE_TAG, tuple(lock.FREEZE_GATEKEEPER_PATHS), lock.FREEZE_MANIFEST) != declared_freeze:
         raise SpecError("foul_lock's freeze tag, gatekeeper paths or manifest path differ from the declared ones")
+    if (lock.RESULTS_LEDGER, lock.RESULTS_ATTEMPTS) != (RESULTS_LEDGER, RESULTS_ATTEMPTS):
+        raise SpecError("foul_lock's results ledger or attempt-marker directory differs from the declared one")
     archives = _import("foul_archives")
     declared = (tuple(archives.DEVELOPMENT), tuple(archives.PROTECTED_PHASE1), tuple(archives.PROTECTED_PHASE2))
     if declared != (DEVELOPMENT_SEASONS, PHASE1_LOCKED, PHASE2_LOCKED):
@@ -879,6 +890,34 @@ def _check_lock_seasons() -> None:
     seasons = {entry["season"] for entry in archives.ARCHIVES.values()}
     if seasons != {*TRAINING_SEASONS, *TEST_SEASONS}:
         raise SpecError(f"archived seasons {sorted(seasons)} differ from training + test seasons")
+    # foul-predictor-v1.1: the registry reader and lock phase 3 name the declared season, directory and files.
+    prospective = _import("foul_prospective")
+    declared_prospective = (PROSPECTIVE_SEASON, PROSPECTIVE_DIR)
+    if ((prospective.SEASON, prospective.REGISTRY_DIR) != declared_prospective
+            or (lock.PROSPECTIVE_SEASON, lock.PROSPECTIVE_DIR) != declared_prospective
+            or (prospective.REGISTRY_FILE, prospective.MANIFEST_FILE, prospective.RECEIPT_FILE) != PROSPECTIVE_FILES
+            or (prospective.REGISTRY_SCHEMA, prospective.RECEIPT_SCHEMA) != PROSPECTIVE_SCHEMAS
+            or (prospective.BUILD_FILE, prospective.BUILD_SCHEMA) != PROSPECTIVE_BUILD
+            or set(prospective.EXPECTED_ARCHIVES.values()) != set(GAME_TYPES)):
+        raise SpecError("foul_prospective or foul_lock differ from the declared prospective season, registry "
+                        "directory, files, schemas or game types")
+    # The Stage 2 reproduction gate compares a prospective build with the bound feature run and the committed report
+    # that binds its manifests (foul_prospective.bound_features_problems).
+    bound_features = {"locked/features/manifest.json": "features_manifest_sha256",
+                      "targets/manifest.json": "features_targets_manifest_sha256"}
+    if (prospective.BOUND_FEATURES_RUN != f"{STAGE2_RUN_DIR}/features_v5"
+            or "features_v5" not in _import("foul_guard").CURRENT_STAGE2_RUNS
+            or prospective.BOUND_ALIGNMENT != f"{STAGE2_DIR}/alignment.json"
+            or prospective.BOUND_FEATURE_MANIFESTS != bound_features
+            or prospective.foul_lock_rel(_import("foul_features").FEATURE_TABLE) not in bound_features):
+        raise SpecError("foul_prospective's bound feature run, report or manifests differ from the declared ones")
+    # Until phase 3 lifts, 2026-27 is protected like the archived test seasons: in the guard's phase-1 and
+    # phase-2 sets and in the Stage 2 report's coarsening of foul-count denominators (Stage 3 review LL-1).
+    guard, stage2 = _import("foul_guard"), _import("foul_stage2")
+    if (guard.PROSPECTIVE_SEASON != PROSPECTIVE_SEASON
+            or any(PROSPECTIVE_SEASON not in guard.protected_seasons(phase) for phase in (1, 2))
+            or PROSPECTIVE_SEASON not in stage2.PROTECTED_AUDIT_SEASONS):
+        raise SpecError("foul_guard or foul_stage2 do not protect the prospective season before phase 3")
 
 
 def _features_used(analyses: dict) -> set[str]:
@@ -1533,7 +1572,33 @@ def lock_phases() -> dict:
         "phase_3": {"locked": [PROSPECTIVE_SEASON],
                     "lifts_when": "prospective_protocol()['lock']; until then foul_lock refuses 2026-27 (today as "
                                   "an unknown season); the phase-3 code is a pre-freeze requirement "
-                                  "(freeze_protocol()['pre_freeze_requirements'])"},
+                                  "(freeze_protocol()['pre_freeze_requirements'])",
+                    "implementation": "amendment foul-predictor-v1.1: foul_lock._phase3. Without a complete local "
+                                      "registry that verifies (foul_prospective.read_registry(REPO_ROOT, "
+                                      "require_stage1=True)) 2026-27 is not a study season (foul_lock.study_seasons) "
+                                      "and every read, write and manifest of it is refused. With one, 2026-27 is "
+                                      "locked until: phase 2 has lifted (verified freeze tag and "
+                                      "foul_freeze.verify()); every file of the registry directory on main's tip "
+                                      "(cloned fresh with foul_lock's hardened git) is identical to the local file "
+                                      "(object ids) and the local registry verifies against its sha256s (receipt -> "
+                                      "registry -> source manifest); and this checkout is a clean checkout of the "
+                                      "verified tag with only the registry directory added. Git is asked about "
+                                      "REPO_ROOT itself (--work-tree, and its top level must be REPO_ROOT), never a "
+                                      "work tree the checkout's configuration names; HEAD is the tag commit; every "
+                                      "file of the tag's tree, cloned fresh, is identical locally; every index entry "
+                                      "is in the tag or the registry directory on main; every untracked file not "
+                                      "ignored by the per-directory .gitignore files is in that registry directory; "
+                                      "no ignored .gitignore; no ignored file under src/ but __pycache__/, "
+                                      "*.egg-info/ and .DS_Store, and no ignored sourceless module (*.pyc, *.pyo, "
+                                      "*.pyd) outside "
+                                      "__pycache__/ and .venv/. The one allowed exception is the run's own "
+                                      "single-scoring record, which freeze_protocol()['single_scoring'] writes before "
+                                      f"load_targets (foul_lock.phase3_record): the results ledger {RESULTS_LEDGER} "
+                                      f"may differ from the tag and attempt markers {RESULTS_ATTEMPTS}/<season>.json "
+                                      "may exist. phase_in_force keeps describing phases 1 and 2; phase 3 is "
+                                      "lock_state()['phase3'] and 2026-27 in locked_seasons. After it lifts, 2026-27 "
+                                      "is read only from a build foul_prospective.verify_stage2 accepts "
+                                      "(prospective_protocol()['stage2_binding'])"},
         "unknown_seasons": "refused (fail closed)",
         "targets": "read only through foul_lock.load_targets",
         "phase_1_rule_until_push": "no code prints, summarizes, plots or models a target, foul count, WMI or "
@@ -1554,7 +1619,17 @@ def freeze_protocol() -> dict:
             "touches bound modules: outcome-lock phase 3 in foul_lock (exactly the conditions of "
             "prospective_protocol()['lock']), the reader of the prospective registry, and a registry-driven Stage 1 "
             "and Stage 2 build path for 2026-27, with tests that the code refuses 2026-27 without a verified registry "
-            "and accepts a synthetic verified one"],
+            "and accepts a synthetic verified one (amendment foul-predictor-v1.1 adds foul_prospective and foul_lock "
+            "phase 3 with these tests; it neither changes nor verifies the Stage 5 runner, which is the next "
+            "requirement)",
+            "a dry run of the Stage 5 runner's prospective path, from a clean checkout of the candidate freeze "
+            "commit, on a synthetic verified prospective registry and a synthetic prospective Stage 2 build that "
+            "foul_prospective.verify_stage2 accepts (no real 2026-27 data; no protected target read): the runner "
+            "must find 2026-27, its tables and the lock only through prospective_protocol()['runner'] (never "
+            "foul_lock.SEASONS, which never lists 2026-27, or a registry reader of its own), refuse to score 2026-27 "
+            "while lock phase 3 is in force, and complete with every output written when a test double lifts phase "
+            "3; the runner must use exactly those interfaces, and this requirement is met only when that dry run "
+            "passes"],
         "commit_contains": ["final model file(s)", "every variant model file, or their sha256 when the total "
                             "exceeds 50 MB (files then stored deterministically reproducible)",
                             f"the freeze manifest {FREEZE_MANIFEST} (sha256 of every bound path)",
@@ -1595,18 +1670,114 @@ def prospective_protocol() -> dict:
         "season": PROSPECTIVE_SEASON, "k": SEASON_INDEX[PROSPECTIVE_SEASON], "game_types": list(GAME_TYPES),
         "when": "the season is complete and archived upstream",
         "data": f"enters through a data-only registry and receipt in {PROSPECTIVE_DIR}/ (archive names, sources, "
-                "sha256s, and the Stage 1 ledger, metadata and selected-row hashes built for 2026-27 by the frozen "
-                "Stage 1 code). It lies outside this specification's binding and the freeze binding, so neither "
-                "hash changes; foul_archives.ARCHIVES never lists 2026-27. The registry reader, the registry-driven "
-                "Stage 1/Stage 2 build path and lock phase 3 do not exist in v1: they are added by the dated "
-                "amendment foul-predictor-v1.1 pushed before the freeze (freeze_protocol()['pre_freeze_requirements']; "
-                "absent registry = no prospective season)",
+                "sha256s, the 2026-27 NBA Cup final as an outcome-free schedule fact, and the Stage 1 ledger, "
+                "metadata and selected-row hashes built for 2026-27 by the frozen Stage 1 code). It lies outside "
+                "this specification's binding and the freeze binding, so neither hash changes; "
+                "foul_archives.ARCHIVES never lists 2026-27. The registry reader, the registry-driven Stage 1/Stage 2 "
+                "build path and lock phase 3 are added by the dated amendment foul-predictor-v1.1, pushed before the "
+                "freeze (absent registry = no prospective season)",
+        "registry": {
+            "dir": PROSPECTIVE_DIR, "files": list(PROSPECTIVE_FILES), "schemas": list(PROSPECTIVE_SCHEMAS),
+            "cache": f"the archives sit in {PROSPECTIVE_DIR}/cache/, ignored by the root .gitignore line "
+                     f"{PROSPECTIVE_CACHE_IGNORE} (in the freeze tag), so they are never committed and phase 3 "
+                     "never sees them as untracked files",
+            "reader": "foul_prospective.read_registry (foul-prospective-v1): regular files, strict JSON (no duplicate "
+                      "keys, NaN or Infinity), exact keys; registry.json lists exactly the two 2026-27 archives "
+                      "cdnnba_2026.tar.xz (regular season) and cdnnba_po_2026.tar.xz (playoffs) with upstream "
+                      "shufinskiy/nba_data, a 40-hex commit, the pinned-commit URL, bytes and sha256; the sha256 of "
+                      "source_manifest.json (the same archives in the Stage 1 manifest format); cup_final (the date "
+                      "and two team ids of the 2026-27 NBA Cup final, or null) with cup_final_source; and stage1 "
+                      "(null in a draft; then the parser version, the content sha256s of the metadata, play-by-play "
+                      "officials, ledger, exclusion table, selected rows (content and file), team-foul states and "
+                      "Stage 1 checks, the provenance sha256s of the metadata and cohort receipts, and the builder "
+                      "module sha256s); receipt.json holds the sha256 of registry.json and exists only when stage1 is "
+                      "recorded. Absent files = no prospective season; anything else that is not exactly a draft or a "
+                      "complete registry is refused",
+            "overlay": "the frozen builders are never edited for 2026-27 (their bytes are recorded in the bound Stage 1 "
+                       "and Stage 2 receipts; foul_stage1.check_cohort_parser refuses a cohort built by other bytes). "
+                       "foul_prospective.registry_overlay gives them the registry's data through their own lookups for "
+                       "one build: foul_archives.ARCHIVES gains the registry archives (manifest source_manifest.json, "
+                       "cache cache/), every builder's ProcessPoolExecutor gains an initializer that applies the same "
+                       "overlay in its workers, foul_features.CUP_FINALS (with check_cup_finals and "
+                       "schedule_features) gains the registry's Cup final, and foul_features.CUP_FINALS_SOURCE (the "
+                       "features receipt's cup_finals_source) gains the registry's cup_final_source; everything is "
+                       "restored afterwards. Outside an overlay no builder knows a 2026-27 archive",
+            "stage2_use": "only the complete registry with its receipt: foul_lock writes, manifests and reads of "
+                          "2026-27 and lock phase 3"},
+        "build_path": "foul_prospective (amendment foul-predictor-v1.1), never new feature or model code. declare "
+                      "(draft registry and source manifest). build_stage1: inside the overlay, the frozen "
+                      "foul_metadata.build and foul_cohort.run over foul_archives.ARCHIVES plus the registry archives "
+                      "(history features and rest days need every earlier season), then the Stage 1 gates written to "
+                      "checks.json: foul_stage1.label_census and check_normalization_agreement over the registry "
+                      "archives; season_completeness(rows, season) for 2026-27 from the metadata (30 teams with 82 "
+                      "regular-season games each and 1,230 distinct games, with no home/away split: since the NBA Cup, "
+                      "2023-24, two teams play 40 home games and two play 42 in a complete season; every series of the "
+                      "playoff bracket, 8/4/2/1 by round, between two regular-season teams with games 1..n, n in 4..7, "
+                      "on increasing dates, each team in one series per round and exactly one team of each round 1-3 "
+                      "series in the next round); the home/away check resolving every 2026-27 game with no "
+                      "disagreement; and bound reproduction (the bound archives reproduce exactly the archive sha256s "
+                      "of stage1_receipt.json, the published game_metadata.csv, cohort_ledger.csv and "
+                      "exclusion_table.csv rows, and the receipt's three sha256s of the bound cohort's selected rows "
+                      "(content, rows file, team-foul-states file), computed on the build's cohort files by "
+                      "foul_lock.cohort_selected_subset_sha256, hashes only). A failing gate stops the build; returns "
+                      "the stage1 "
+                      "hashes, whose content hashes must reproduce a complete registry's (the two receipt hashes embed "
+                      "the environment and are provenance only). record_stage1 (completes registry.json and writes "
+                      "receipt.json). build_stage2: verify_stage1 (content hashes equal the registry's, builder bytes "
+                      "are the registry's and the running code's, the cohort and metadata were built by the bytes on "
+                      "disk, each registry archive has its registry sha256, the gates hold again) and the bound "
+                      f"feature manifests ({STAGE2_RUN_DIR}/features_v5: locked/features and targets) must have the "
+                      f"sha256s that the committed {STAGE2_DIR}/alignment.json records (features_manifest_sha256, "
+                      "features_targets_manifest_sha256), before anything is written; then, inside the overlay, the "
+                      "frozen foul_state.run, foul_sequences.run and foul_features.run write the tables through "
+                      "foul_lock (foul_features.run writes every season's features and targets in one call), and the "
+                      "bound seasons of the build's feature table and targets must then be the bound ones: exactly the "
+                      "bound seasons plus 2026-27, per bound season the bound manifest's files and row counts, and the "
+                      "same content sha256 (foul_lock.stored_content_sha256, the canonical form of "
+                      "foul_features.content_digest, hashes only; content rather than stored bytes, because a "
+                      "season's pickle and padding budget depend on the other seasons written with it); "
+                      "foul_prospective.bound_features_problems. Otherwise the build stops before "
+                      "prospective_build.json is written, so no 2026-27 table of it can be read. "
+                      "prospective_build.json (foul-prospective-build-v1) records the registry, Stage 1 and "
+                      "builder hashes and the sha256 of every Stage 2 receipt and foul_lock manifest. verify_stage2 "
+                      "re-checks a build: those sha256s, every receipt ok and built by the module bytes on disk, and "
+                      "the chain registry -> state and sequences inputs -> features inputs",
+        "stage2_binding": "even after phase 3 lifts, foul_lock reads 2026-27 (load_targets, load_locked_frame, "
+                          "load_locked_arrays) only from a directory of a prospective Stage 2 build that "
+                          "foul_prospective.verify_stage2 accepts against the verified registry; the access record "
+                          "carries the build's sha256",
         "code": f"runs from a clean checkout of the {FREEZE_TAG} tag with only the registry directory added; "
-                "foul_freeze.verify() must pass; any other difference from the tag refuses the run. Later edits on "
+                "foul_freeze.verify() must pass. The only other allowed difference from the tag is the run's own "
+                f"single-scoring record, which freeze_protocol()['single_scoring'] writes before load_targets: the "
+                f"results ledger {RESULTS_LEDGER} may differ and attempt markers {RESULTS_ATTEMPTS}/<season>.json may "
+                "exist (foul_lock.phase3_record); the run's output goes outside the checkout or under the gitignored "
+                "output/ (foul_lock.prospective_output_problems). Any other difference refuses the run. Later edits on "
                 "main (including legacy modules in the bound closure) do not affect it: foul_lock evaluates phases 1 "
                 "and 2 against the verified tag (lock_phases()['freeze_tag'])",
         "lock": "2026-27 targets stay locked (phase 3) until the prospective registry and receipt are pushed to "
-                "origin/main and verified against their sha256s, and the run is from the verified tag checkout",
+                "origin/main and verified against their sha256s, and the run is from the verified tag checkout "
+                "(lock_phases()['phase_3']['implementation'])",
+        "runner": "the Stage 5 runner's prospective path uses only these interfaces, never foul_lock.SEASONS (which "
+                  "never lists 2026-27) or a reader of its own: foul_prospective.read_registry(REPO_ROOT, "
+                  "require_stage1=True) and foul_prospective.verify_stage2(REPO_ROOT, build_dir) for the 2026-27 "
+                  "tables; foul_lock.study_seasons() and foul_lock.lock_state()['phase3']['lifted'] for the season "
+                  "and the lock (phase 3 already requires the clean tag checkout); foul_lock.phase3_record for the "
+                  "single-scoring records it may write; and foul_lock.prospective_output_problems(output), empty "
+                  "before the attempt marker is created",
+        "limits": [
+            "completeness is checked from the archive's own schedule structure (team game counts, with no home/away "
+            "split, and the playoff bracket), not against an independent schedule feed; whether a decided series or "
+            "the Finals ended at its "
+            "last archived game needs the results and is not checked; a cancelled regular-season game fails the check "
+            "closed, and 2026-27 is then withheld with that reason",
+            "crews of 2026-27 come from play-by-play (the assignment file of Section 3 ends before 2026-27), as in "
+            "2025-26",
+            "before phase 3 lifts, no person or agent opens a prospective build's Stage 2 receipts (state/receipt.json "
+            "holds lineup-audit rates over a count of fouls, as the local receipts of the protected seasons do); "
+            "published reports coarsen them (foul_stage2.PROTECTED_AUDIT_SEASONS includes 2026-27)",
+            "phase 3 detects added, changed and shadowing files, not a forged bytecode file inside __pycache__/ "
+            "beside a tracked module; once it lifts any process can call load_targets, so the clean-checkout "
+            "condition is a procedural safeguard"],
         "scoring": "once, with the same final models, reference fit, metrics and bootstrap (k = 3) as the test "
                    "seasons; the same one-time scoring rule",
         "criterion": {"prospectively_confirmed": "both bar conditions hold in 2026-27",
@@ -1676,8 +1847,44 @@ def amendment_rule() -> dict:
                   "choose thresholds or revise analyses after examining protected evaluation outcomes"],
         "hash": "every amendment changes spec_sha256; the new line and every bound file must be pushed to "
                 "origin/main (phase 1 stays or returns in force until they are)",
-        "amendments": [],
+        "amendments": [dict(a) for a in AMENDMENTS],
     }
+
+
+AMENDMENTS = (
+    {"version": "foul-predictor-v1.1", "date": "2026-12-11",
+     "reason": "Section 12 requires the prospective path (outcome-lock phase 3, the reader of the prospective "
+               "registry and a registry-driven Stage 1 and Stage 2 build path for 2026-27, with tests) to exist "
+               "before the freeze; it touches bound modules, so it is this dated amendment, pushed before the freeze",
+     "changes": [
+         "new bound module foul_prospective (foul-prospective-v1): the registry reader and writer (read_registry, "
+         "archive_entries, declare, record_stage1), registry_overlay (with cup_finals_source), the Stage 1 gates "
+         "(season_completeness, bound_reproduction_problems, stage1_checks), the Stage 2 reproduction gate "
+         "(bound_feature_manifests, bound_features_problems) and the registry-driven build path (build_stage1, "
+         "stage1_block, verify_stage1, build_stage2, verify_stage2) that runs the frozen Stage 1 and Stage 2 "
+         "builders (prospective_protocol()['registry'], ['build_path'])",
+         "foul_lock: outcome-lock phase 3 (_phase3, study_seasons, lock_state()['phase3']; "
+         "lock_phases()['phase_3']['implementation']); 2026-27 reads, writes and manifests need the verified "
+         "registry, and reads after phase 3 need a verified prospective build; phase3_record, "
+         "prospective_output_problems and RESULTS_ATTEMPTS for the runner; cohort_selected_subset_sha256 and "
+         "stored_content_sha256 (hashes only) for the Stage 1 and Stage 2 reproduction gates; _git can feed stdin",
+         "foul_guard.protected_seasons(1|2) and foul_stage2.PROTECTED_AUDIT_SEASONS include 2026-27 (protected until "
+         "phase 3, like the archived test seasons)",
+         "the root .gitignore ignores the registry directory's cache/ (the 2026-27 archives)",
+         "foul_spec: SPEC_VERSION, this amendment list, foul_prospective among FEATURE_MODULES, RESULTS_ATTEMPTS, the "
+         "prospective registry, overlay, build-path, Stage 2 binding, runner-interface and limit declarations and "
+         "their consistency checks"],
+     "unchanged": "the approved bar, the question, targets, features, splits, models, grids, seeds, metrics, "
+                  "analyses A-P, decision rules and lock phases 1 and 2; the bytes of the Stage 1 and Stage 2 "
+                  "builders foul_archives, foul_metadata, foul_cohort, foul_parser, foul_stage1, foul_state, "
+                  "foul_sequences and foul_features (foul_stage2, the Stage 2 report, changed above), so the bound "
+                  "Stage 1 cohort still passes "
+                  "foul_stage1.check_cohort_parser; no protected outcome was read to write it",
+     "provenance": "the features_v5 Stage 2 receipts record the module bytes that built them; after this amendment "
+                   "foul_lock and foul_guard differ from the bytes recorded there (as foul_features, foul_guard and "
+                   "foul_lock already did for some of them before it). No code re-checks those recorded hashes, the "
+                   "tables are unchanged, and the Stage 2 binding is by file sha256 (alignment.json)"},
+)
 
 
 def freeze_timing() -> str:
@@ -1727,6 +1934,7 @@ def specification(root: Path | str | None = None) -> dict:
         raise SpecError(f"analyses name feature columns that foul_features does not declare: {unknown}")
     return {
         "spec_id": SPEC_ID,
+        "version": SPEC_VERSION,
         "declared": "2026-12-11. Within foul-predictor-v1, no multi-feature model has been fitted on or scored "
                     "against 2022-23..2025-26 (Stage 0 used only 2020-21 and 2021-22), and those seasons stay under "
                     "the outcome lock; earlier project analyses did see some of their outcomes (prior_exposure)",
@@ -1915,7 +2123,8 @@ def main(argv=None) -> int:
             for problem in problems:
                 print(f"FAIL: {problem}", file=sys.stderr)
             if not problems:
-                print(f"OK: {args.check} matches {SPEC_ID} spec_sha256 {specification_sha256()}")
+                print(f"OK: {args.check} matches {SPEC_VERSION} ({SPEC_ID} as amended) spec_sha256 "
+                      f"{specification_sha256()}")
             return 1 if problems else 0
         if args.write_hash:
             print(f"wrote spec_sha256: {write_hash(args.write_hash)}")

@@ -571,12 +571,17 @@ def assert_no_forbidden_predictors(columns: Iterable[str], *, allow_pbp_sensitiv
 
 # --- Outcome lock -----------------------------------------------------------
 
+# The prospective season (foul-predictor-v1.1; foul_spec.PROSPECTIVE_SEASON, checked). Phase 3 lifts only after
+# phase 2, so it is protected in phases 1 and 2; foul_lock decides phase 3 itself.
+PROSPECTIVE_SEASON = "2026-27"
+
+
 def protected_seasons(phase: int) -> tuple[str, ...]:
-    """Seasons whose outcomes may not be summarized in lock ``phase`` (1 or 2)."""
+    """Seasons whose outcomes may not be summarized in lock ``phase`` (1 or 2), the prospective season included."""
     if phase == 1:
-        return tuple(foul_archives.PROTECTED_PHASE1)
+        return (*foul_archives.PROTECTED_PHASE1, PROSPECTIVE_SEASON)
     if phase == 2:
-        return tuple(foul_archives.PROTECTED_PHASE2)
+        return (*foul_archives.PROTECTED_PHASE2, PROSPECTIVE_SEASON)
     raise ValueError(f"unknown outcome-lock phase {phase!r}; expected 1 or 2")
 
 
