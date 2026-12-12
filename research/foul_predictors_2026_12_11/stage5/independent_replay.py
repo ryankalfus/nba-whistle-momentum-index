@@ -41,7 +41,11 @@ analysis code, not the reconstruction.
   check (cohort, metadata, archives, runner results, prior receipt, output directory) is a one-time marker per season
   created exclusively (`REPLAY_ATTEMPTS_RELDIR/replay-<season>.json`, the runner's attempt directory, so the marker
   never blocks the runner's next season); on macOS the LightGBM re-exec happens in `main` before any check. The
-  decision is computed when both test seasons are available (this run plus `--prior-receipt`).
+  decision is computed when both test seasons are available (this run plus `--prior-receipt`). `--runner-results`
+  must give exactly the scored seasons' runner results and, when this run computes the decision, the runner's
+  `decision.json` (`final_comparison_problems`, before the marker). Order: runner 2024-25, replay 2024-25, runner
+  2025-26, `foul_runner --decide`, then replay 2025-26 with `--prior-receipt` (the 2024-25 replay receipt) and
+  `--runner-results` 2025-26 `primary/result.json` and `decision/decision.json`.
 
 Output: `<output>/replay_receipt.json` and `replay_features.pkl` (keys and features only; no targets).
 """
@@ -2100,6 +2104,11 @@ def run(args) -> dict:
         runner = normalize_runner_results([json.loads(Path(p).read_text(encoding="utf-8"))
                                            for p in args.runner_results])
     prior = _prior_seasons(args.prior_receipt, split, config_source) if args.prior_receipt else {}
+    if split.name == "final":  # before the marker: inputs that cannot be compared would use up the single replay
+        unusable = final_comparison_problems(runner, seasons_scored, prior, split)
+        if unusable:
+            raise ReplayError(f"the final replay cannot compare with these runner results (spec 10P agreement): "
+                              f"{unusable}")
 
     cohort, metadata, root = Path(args.cohort), Path(args.metadata), Path(args.root)
     inputs = {"cohort": str(cohort), "metadata": str(metadata), "cohort_files_sha256": verify_cohort(cohort, metadata)}
@@ -2206,6 +2215,30 @@ def run(args) -> dict:
         json.dump(receipt, stream, indent=2, sort_keys=True, default=_json_default)
         stream.write("\n")
     return receipt
+
+
+def final_comparison_problems(runner: dict | None, seasons_scored, prior: dict, split: Split) -> list[str]:
+    """Why a final replay could not compare with the runner (empty = it can); checked before the marker.
+
+    Spec 10P agreement is per season and on the decision category. ``--runner-results`` must therefore give
+    exactly the seasons this run scores (each season's ``primary/result.json``), and when this run computes the
+    category (both test seasons: this run plus ``--prior-receipt``) also the runner's decision
+    (``decision/decision.json`` from ``foul_runner --decide``, which therefore runs before the second season's
+    replay). The prior receipt may not hold a season scored here. Otherwise the comparison would report "not
+    reproduced" for an input mistake, after the season's single replay was used up (review finding ENG-3)."""
+    if runner is None:
+        return ["pass each scored season's runner primary/result.json with --runner-results"]
+    problems = []
+    if set(runner["seasons"]) != set(seasons_scored):
+        problems.append(f"--runner-results give the seasons {sorted(runner['seasons'])}; this run scores "
+                        f"{list(seasons_scored)} (one primary/result.json per scored season)")
+    overlap = sorted(set(prior) & set(seasons_scored))
+    if overlap:
+        problems.append(f"--prior-receipt already holds {overlap}, which this run scores")
+    if set(split.evaluate) <= set(seasons_scored) | set(prior) and runner["decision"] is None:
+        problems.append("this run computes the decision category: also pass the runner's decision/decision.json "
+                        "(foul_runner --decide runs before this replay) with --runner-results")
+    return problems
 
 
 def _prior_seasons(path, split: Split, config_source) -> dict:

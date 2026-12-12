@@ -9,7 +9,8 @@ output)`` scores one declared test season with the frozen models, exactly once:
    results ledger (``LEDGER_RELPATH``) must hold no entry for the season in the
    working tree, in ``HEAD``, in any committed version reachable from a local ref
    or reflog entry, or on ``origin/main`` (fetched), the working-tree ledger must
-   equal the committed one, and no attempt marker may exist;
+   equal the committed one, no attempt marker may exist, and the checkout may not
+   be shallow (its history could lack a committed scoring);
    ``foul_freeze.verify_report(deep=True)`` must pass (every hash recomputed
    from disk and the freeze tag on origin holding the same manifest); every
    existing ledger entry must carry this verified freeze (manifest sha256, tag
@@ -79,12 +80,20 @@ prospective Stage 2 build; the training seasons' from the frozen
 ``foul_lock.lock_state()["phase3"]["lifted"]``, ``foul_lock.phase3_record`` for
 the ledger and attempt marker it writes, and
 ``foul_lock.prospective_output_problems(output)``, empty before the marker;
-never ``foul_lock.SEASONS`` or a registry reader of its own. Phase 3 requires
-``HEAD`` to stay the tag commit, so the prospective single-scoring records are
-committed on the local ref ``PROSPECTIVE_RECORD_REF`` (plumbing only: ``HEAD``,
-the index and the working tree are untouched), never on ``HEAD``; the crews of
-2026-27 (analysis J) come from the prospective Stage 1 metadata file whose
-sha256 the verified registry records.
+never ``foul_lock.SEASONS`` or a registry reader of its own. Every file the
+build's manifests list must exist before the marker (``build_file_problems``).
+The working-tree ledger must be ``origin/main``'s committed ledger (the one that
+holds the test seasons), and no earlier 2026-27 scoring may be recorded on
+origin's ``PROSPECTIVE_RECORD_REF`` either. Phase 3 requires ``HEAD`` to stay
+the tag commit, so the prospective single-scoring records are committed on the
+local ref ``PROSPECTIVE_RECORD_REF`` (plumbing only: what ``HEAD`` names, the
+index and the working tree are unchanged; each record is also entered in
+``HEAD``'s reflog), never on ``HEAD``. Right after the run the operator pushes
+that ref to origin and appends its records to ``main`` with
+``publish_prospective`` (CLI ``--publish-prospective``; ``PROSPECTIVE_PUBLISH_STEPS``,
+printed and written into ``receipt.json``). The crews of 2026-27 (analysis J)
+come from the prospective Stage 1 metadata file whose sha256 the verified
+registry records.
 
 ``run_dev(model_dir, features_dir, output)`` (CLI ``--dev``) runs the same
 pipeline on the development split (train 2020-21, score 2021-22) with
@@ -1548,7 +1557,14 @@ def _attempt_marker(season: str) -> Path:
 
 def _ledger_history() -> dict:
     """{commit: entries} for every committed version of the ledger reachable from any local ref or reflog entry (a
-    reset, stash or checkout cannot hide a scoring that was committed in this checkout). Refuses if git cannot tell."""
+    reset, stash or checkout cannot hide a scoring that was committed in this checkout). Refuses if git cannot tell,
+    and in a shallow repository, whose history may lack the commits that recorded a scoring."""
+    shallow = foul_freeze._git("rev-parse", "--is-shallow-repository")
+    if shallow is None or shallow.strip() not in ("true", "false"):
+        raise RunnerRefusal("git cannot tell whether this checkout is shallow")
+    if shallow.strip() == "true":
+        raise RunnerRefusal("this checkout is a shallow clone: its history may lack committed scoring records; score "
+                            "from a full clone")
     listed = foul_freeze._git("log", "--all", "--reflog", "--format=%H", "--", LEDGER_RELPATH)
     if listed is None:
         raise RunnerRefusal("git cannot list the committed versions of the scoring ledger")
@@ -1577,18 +1593,24 @@ def freeze_pin_problems(entries, freeze: Mapping) -> list[str]:
 
 def check_ledger(season: str, *, remote: bool, freeze: Mapping | None = None, prospective: bool = False) -> dict:
     """Refuse if ``season`` was ever scored (working tree, HEAD, any committed version reachable from a local ref or
-    reflog, origin/main) or the ledger is uncommitted; with ``freeze``, also refuse if any entry was made under
-    another freeze. ``prospective``: the run is a clean checkout of the tag (HEAD = the tag commit, phase 3), so the
-    working-tree ledger may instead equal origin/main's committed ledger (checked when ``remote``)."""
+    reflog, origin/main; for the prospective season also origin's ``PROSPECTIVE_RECORD_REF``) or the ledger is
+    uncommitted; with ``freeze``, also refuse if any entry was made under another freeze. ``prospective``: the run is
+    a clean checkout of the tag (HEAD = the tag commit, phase 3), whose committed ledger is the tag's (none), so the
+    working-tree ledger must instead be origin/main's committed ledger byte for byte (HEAD's only while origin/main
+    has none; checked when ``remote``): the 2026-27 entries are appended to the ledger that holds the test
+    seasons, and that ledger is what the publish step (``publish_prospective``) appends to main."""
     path = ledger_path()
     local = path.read_bytes() if path.is_file() else None
     head = _committed("HEAD")
     if local != head and not prospective:
         raise RunnerRefusal("the scoring ledger has uncommitted changes; commit it before scoring")
     sources = {"working_tree": _parse_ledger(local, "the working tree"), "HEAD": _parse_ledger(head, "HEAD")}
-    for commit, entries in _ledger_history().items():
+    history = _ledger_history()
+    for commit, entries in history.items():
         sources[f"commit {commit[:12]}"] = entries
-    if remote:  # a fresh hardened clone of origin's branch tip, never this checkout's refs or configuration
+    start = head
+    remote_records = 0
+    if remote:  # fresh hardened clones of origin, never this checkout's refs or configuration
         try:
             found, data = foul_freeze.remote_branch_blob(LEDGER_REMOTE_BRANCH, LEDGER_RELPATH)
         except foul_freeze.FreezeError as exc:
@@ -1596,21 +1618,35 @@ def check_ledger(season: str, *, remote: bool, freeze: Mapping | None = None, pr
                                 f"{exc}") from None
         where = f"{foul_freeze.REMOTE}/{LEDGER_REMOTE_BRANCH}"
         sources[where] = _parse_ledger(data if found else None, where)
-        if prospective and local not in (head, data if found else None):
-            raise RunnerRefusal(f"the scoring ledger differs from HEAD and from {where}; the prospective run starts "
-                                "from one of them")
+        if found:
+            start = data
+        if prospective:  # a pushed record ref of an earlier prospective run (its records are not on a branch)
+            try:
+                commit, record = foul_freeze.remote_ref_blob(PROSPECTIVE_RECORD_REF, LEDGER_RELPATH)
+            except foul_freeze.FreezeError as exc:
+                raise RunnerRefusal(f"cannot read {foul_freeze.REMOTE} {PROSPECTIVE_RECORD_REF} to check the "
+                                    f"ledger: {exc}") from None
+            if commit is not None:
+                where = f"{foul_freeze.REMOTE} {PROSPECTIVE_RECORD_REF} ({commit[:12]})"
+                sources[where] = _parse_ledger(record, where)
+                remote_records = 1
     for where, entries in sources.items():
         if any(e.get("season") == season and e.get("event") != "decision_recorded" for e in entries):
             raise RunnerRefusal(f"{season} already has a scoring receipt in the ledger ({where}); "
                                 "each test season is scored exactly once")
     if _attempt_marker(season).exists():
         raise RunnerRefusal(f"an attempt marker for {season} exists ({ATTEMPTS_RELDIR}); it was already scored")
+    if remote and prospective and local != start:
+        raise RunnerRefusal(f"the scoring ledger differs from {foul_freeze.REMOTE}/{LEDGER_REMOTE_BRANCH}'s committed "
+                            f"ledger; the prospective run starts from it (copy it into the working tree: git show "
+                            f"{foul_freeze.REMOTE}/{LEDGER_REMOTE_BRANCH}:{LEDGER_RELPATH})")
     if freeze is not None:
         problems = sorted({p for entries in sources.values() for p in freeze_pin_problems(entries, freeze)})
         if problems:
             raise RunnerRefusal(f"the ledger records scoring under another freeze: {problems[:5]}")
     return {"ledger_sha256": hashlib.sha256(local).hexdigest() if local is not None else None,
-            "entries": len(sources["working_tree"]), "committed_versions_checked": len(sources) - 2 - int(remote)}
+            "entries": len(sources["working_tree"]), "committed_versions_checked": len(history),
+            **({"remote_record_ref_checked": remote_records} if remote and prospective else {})}
 
 
 def _git_identity() -> list[str]:
@@ -1662,11 +1698,41 @@ def _tree_with(base: str | None, parts: list[str], blob: str) -> str:
     return out.decode().strip()
 
 
+def _log_in_head_reflog(commit: str, message: str) -> None:
+    """Enter ``commit`` in HEAD's reflog without changing what HEAD names: HEAD is pointed at ``commit`` and back at
+    once (``--no-deref``; a symbolic HEAD is re-attached to its branch, which never moves), with
+    ``core.logAllRefUpdates`` forced on. The index and the working tree are untouched. A record commit on a non-branch
+    ref has no reflog of its own and one ``git update-ref -d`` would erase every local trace of it; HEAD's reflog
+    survives that (review finding F2). Raises ``RunnerRefusal`` unless HEAD is restored and the reflog holds
+    ``commit``."""
+    log = ("-c", "core.logAllRefUpdates=true")
+    symbolic = foul_freeze._git("symbolic-ref", "--quiet", "HEAD")
+    head = foul_freeze._git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if head is None:
+        raise RunnerRefusal("git cannot resolve HEAD")
+    head = head.strip()
+    moved = foul_freeze._git(*log, "update-ref", "--no-deref", "-m", f"{message} [record]", "HEAD", commit, head)
+    if symbolic is not None:
+        back = foul_freeze._git(*log, "symbolic-ref", "-m", f"{message} [back to the checkout]", "HEAD",
+                                symbolic.strip())
+    else:
+        back = foul_freeze._git(*log, "update-ref", "--no-deref", "-m", f"{message} [back to the checkout]", "HEAD",
+                                head, *((commit,) if moved is not None else ()))
+    now = foul_freeze._git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    now_symbolic = foul_freeze._git("symbolic-ref", "--quiet", "HEAD")
+    if back is None or now is None or now.strip() != head or (now_symbolic or "").strip() != (symbolic or "").strip():
+        raise RunnerRefusal(f"git could not restore HEAD to {head} after logging the record {commit}")
+    logged = foul_freeze._git("log", "--walk-reflogs", "--format=%H", "-n", "4", "HEAD")
+    if moved is None or logged is None or commit not in logged.split():
+        raise RunnerRefusal(f"git did not enter the record {commit} in HEAD's reflog")
+
+
 def record_paths(paths, message: str, ref: str) -> str:
     """Commit exactly ``paths`` (repository-relative, their working-tree bytes) on the local ``ref`` (parent: the
-    ref's tip, else HEAD) with git plumbing; HEAD, the index and the working tree are untouched. Used for the
-    prospective season, whose lock phase 3 requires HEAD to stay the tag commit; ``_ledger_history`` (every local
-    ref and reflog) then sees the ledger versions committed here. Returns the new commit id."""
+    ref's tip, else HEAD) with git plumbing; what HEAD names, the index and the working tree are unchanged. Used for
+    the prospective season, whose lock phase 3 requires HEAD to stay the tag commit; the commit is also entered in
+    HEAD's reflog (``_log_in_head_reflog``), so ``_ledger_history`` (every local ref and reflog) sees the ledger
+    versions committed here even after the ref is deleted. Returns the new commit id."""
     tip = foul_freeze._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
     parent = (tip or foul_freeze._git("rev-parse", "--verify", "--quiet", "HEAD^{commit}") or "").strip()
     tree = foul_freeze._git("rev-parse", "--verify", "--quiet", f"{parent}^{{tree}}") if parent else None
@@ -1685,6 +1751,7 @@ def record_paths(paths, message: str, ref: str) -> str:
     commit = commit.strip()
     if foul_freeze._git("update-ref", "-m", message, ref, commit, *((tip.strip(),) if tip else ("",))) is None:
         raise RunnerRefusal(f"git update-ref {ref} failed")
+    _log_in_head_reflog(commit, message)
     return commit
 
 
@@ -2072,6 +2139,7 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str, prospectiv
                                             "reason": result.get("reason") or "primary step failed"}
         receipt["registry"] = prospective["registry"]  # in receipt.json, whose sha256 the ledger records
         receipt["prospective_build"] = prospective["build"]
+        receipt["records"] = {"ref": PROSPECTIVE_RECORD_REF, "publish": list(PROSPECTIVE_PUBLISH_STEPS)}
         receipt["output_files"] = _output_hashes(output)
     receipt_sha = _write_json(output / "receipt.json", receipt)
     append_ledger({"event": "scoring_completed", **common, "at_utc": _now(), "status": status,
@@ -2085,6 +2153,7 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str, prospectiv
         receipt["ledger_commit"] = f"not committed: {exc}"
     if mode == "prospective":
         receipt["ledger_ref"] = PROSPECTIVE_RECORD_REF
+        receipt["publish"] = list(PROSPECTIVE_PUBLISH_STEPS)
     return receipt
 
 
@@ -2112,11 +2181,55 @@ def score(season: str, freeze_manifest, output) -> dict:
 PROSPECTIVE_SEASON = foul_spec.PROSPECTIVE_SEASON
 PROSPECTIVE_RELDIR = foul_spec.PROSPECTIVE_DIR
 # Local ref holding the prospective run's ledger and attempt-marker commits (lock phase 3 requires HEAD to stay the
-# freeze tag's commit, so the runner never commits on HEAD for 2026-27). Push it, or the ledger it holds, to main.
+# freeze tag's commit, so the runner never commits on HEAD for 2026-27); each commit is also entered in HEAD's reflog.
+# A fresh clone does not fetch this ref, so both PROSPECTIVE_PUBLISH_STEPS are required right after the run:
+# check_ledger reads origin's copy of the ref (and origin/main) before any later prospective scoring.
 PROSPECTIVE_RECORD_REF = "refs/foul-runner/prospective"
+PROSPECTIVE_PUBLISH_STEPS = (
+    f"1. At once, from this checkout: git push origin {PROSPECTIVE_RECORD_REF} (check_ledger reads it on origin, so "
+    "no other checkout can score 2026-27 again).",
+    f"2. In a full clone on main at origin/main: git fetch origin {PROSPECTIVE_RECORD_REF}:{PROSPECTIVE_RECORD_REF}, "
+    "then python -m whistle_research.foul_runner --publish-prospective (appends the 2026-27 ledger entries and the "
+    "attempt marker as one commit, refusing unless main's ledger is the one the run started from), then git push "
+    "origin HEAD:main.",
+)
 PROSPECTIVE_FEATURE_DIR = "features"
 PROSPECTIVE_SEQUENCE_DIR = "sequences"
 assert PROSPECTIVE_SEASON == foul_prospective.SEASON and PROSPECTIVE_RELDIR == foul_prospective.REGISTRY_DIR
+
+
+def build_file_problems(build: Path, manifests: Mapping) -> list[str]:
+    """Files that the build's ``foul_lock`` manifests (``{relative path: sha256}`` as ``verify_stage2`` returns them)
+    list but that are not regular, non-symlink files (empty = every listed file exists). Only the manifests are
+    read (hashes, seasons and row counts); no table file is opened: its bytes are checked against the manifest when
+    ``foul_lock`` reads it. Checked before the attempt marker, so a partial copy of the build cannot consume the
+    season (as ``foul_freeze.feature_block(content_digest=True)`` does for the frozen tables)."""
+    problems = []
+    for rel in sorted(manifests):
+        path = build / rel
+        if path.name != foul_lock.MANIFEST or path.is_symlink() or not path.is_file():
+            problems.append(f"{rel} is not a regular manifest file")
+            continue
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            problems.append(f"{rel} is not readable JSON: {exc}")
+            continue
+        files = manifest.get("files") if isinstance(manifest, Mapping) else None
+        if not isinstance(files, Mapping) or not files:
+            problems.append(f"{rel} lists no files")
+            continue
+        targets = path.parent.name == foul_lock.TARGET_SUBDIR  # {season: {file, ...}}; locked tables: {file: {...}}
+        for name, entry in sorted(files.items()):
+            listed = entry.get("file") if targets and isinstance(entry, Mapping) else name
+            if not isinstance(listed, str) or not listed or "/" in listed or listed in (".", ".."):
+                problems.append(f"{rel} lists a malformed file entry {name!r}")
+                continue
+            file = path.parent / listed
+            if file.is_symlink() or not file.is_file():
+                problems.append(f"{(Path(rel).parent / listed).as_posix()} (listed in {rel}) is missing or not a "
+                                "regular file")
+    return problems
 
 
 def prospective_inputs(build_dir, metadata) -> dict:
@@ -2146,6 +2259,9 @@ def prospective_inputs(build_dir, metadata) -> dict:
         raise RunnerRefusal(f"the prospective Stage 2 build does not verify: {exc}") from None
     if PROSPECTIVE_SEASON not in (checked["record"].get("seasons") or []):
         raise RunnerRefusal(f"the verified prospective build holds no {PROSPECTIVE_SEASON} tables")
+    incomplete = build_file_problems(Path(checked["build_dir"]), checked["manifests"])
+    if incomplete:  # verify_stage2 hashes the manifests, not the files they list (review finding ENG-2)
+        raise RunnerRefusal(f"the verified prospective build is incomplete: {incomplete[:5]}")
     prefix = PROSPECTIVE_FEATURE_DIR + "/"
     files = {rel[len(prefix):]: {"sha256": sha} for rel, sha in checked["manifests"].items() if rel.startswith(prefix)}
     lacking = [rel for rel in (foul_freeze.FEATURES_MANIFEST, foul_freeze.LINEUPS_MANIFEST) if rel not in files]
@@ -2174,6 +2290,65 @@ def score_prospective(freeze_manifest, output, build_dir=None, metadata=None) ->
     """
     prospective = prospective_inputs(build_dir, metadata)
     return _score_season(PROSPECTIVE_SEASON, freeze_manifest, output, mode="prospective", prospective=prospective)
+
+
+def publish_prospective() -> dict:
+    """Append the prospective run's single-scoring records to this checkout's branch (publish step 2 of
+    ``PROSPECTIVE_PUBLISH_STEPS``; never pushes).
+
+    Reads the local ``PROSPECTIVE_RECORD_REF`` (fetched from origin). Refuses unless HEAD is on a branch, the ledger
+    has no uncommitted change, HEAD's committed ledger is a prefix of the ref's (the run started from it, as
+    ``check_ledger`` requires), the ref adds only 2026-27 ``scoring_started``/``scoring_completed`` entries (one
+    start, first) made under the freeze of HEAD's entries, and the ref holds the 2026-27 attempt marker. Then writes
+    the ref's ledger and marker bytes and commits exactly those two files (hardened git). An append, never a copy
+    over main's ledger: entries main holds are kept byte for byte (review findings F1, F3, ENG-1)."""
+    foul_guard.install()
+    ref = PROSPECTIVE_RECORD_REF
+    if foul_freeze._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is None:
+        raise RunnerRefusal(f"this checkout has no {ref}; fetch it first: git fetch origin {ref}:{ref}")
+    if foul_freeze._git("symbolic-ref", "--quiet", "HEAD") is None:
+        raise RunnerRefusal("HEAD is detached; publish on the branch that is pushed to main")
+    head = _committed("HEAD")
+    if head != (ledger_path().read_bytes() if ledger_path().is_file() else None):
+        raise RunnerRefusal("the scoring ledger has uncommitted changes; commit it first")
+    marker_rel = _marker_rel(PROSPECTIVE_SEASON)
+    if _attempt_marker(PROSPECTIVE_SEASON).exists():
+        raise RunnerRefusal(f"{marker_rel} already exists in this checkout; the records are already published")
+    record = _committed(ref)
+    if record is None:
+        raise RunnerRefusal(f"{ref} holds no scoring ledger")
+    have, new = _parse_ledger(head, "HEAD"), _parse_ledger(record, ref)
+    if new[:len(have)] != have:
+        raise RunnerRefusal(f"HEAD's ledger is not the ledger the prospective run started from ({ref} does not "
+                            "extend it); append the 2026-27 entries by hand")
+    added = new[len(have):]
+    events = [e.get("event") for e in added]
+    if (not added or any(e.get("season") != PROSPECTIVE_SEASON for e in added) or events[0] != "scoring_started"
+            or events.count("scoring_started") != 1 or events.count("scoring_completed") > 1
+            or set(events) - {"scoring_started", "scoring_completed"}):
+        raise RunnerRefusal(f"{ref} must add only one {PROSPECTIVE_SEASON} scoring (scoring_started first, at most one "
+                            f"scoring_completed); it adds {[(e.get('event'), e.get('season')) for e in added]}")
+    pinned = [e for e in have if e.get("event") == "scoring_started"]
+    if pinned:
+        problems = freeze_pin_problems(added, {k: pinned[0][k] for k in FREEZE_KEYS if k in pinned[0]})
+        if problems:
+            raise RunnerRefusal(f"the {PROSPECTIVE_SEASON} records were not made under the freeze of the test seasons: "
+                                f"{problems[:5]}")
+    if foul_freeze._git("cat-file", "-e", f"{ref}:{marker_rel}") is None:
+        raise RunnerRefusal(f"{ref} holds no {marker_rel}")
+    marker = foul_freeze._git("cat-file", "blob", f"{ref}:{marker_rel}", binary=True)
+    if marker is None:
+        raise RunnerRefusal(f"git cannot read {marker_rel} at {ref}")
+    for rel, data in ((LEDGER_RELPATH, record), (marker_rel, marker)):
+        target = foul_freeze._repo_root() / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    tip = foul_freeze._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").strip()
+    commit = commit_paths([LEDGER_RELPATH, marker_rel],
+                          f"foul-runner: publish the {PROSPECTIVE_SEASON} single-scoring records ({ref} {tip[:12]})")
+    return {"season": PROSPECTIVE_SEASON, "record_ref": ref, "record_commit": tip, "commit": commit,
+            "entries_added": [{k: e.get(k) for k in ("event", "season", "attempt_id", "status")} for e in added],
+            "next": "git push origin HEAD:main"}
 
 
 # --- decision ------------------------------------------------------------------------
@@ -2419,6 +2594,9 @@ def main(argv=None) -> int:
                       help="score 2026-27 once from the verified prospective registry (clean freeze-tag checkout)")
     mode.add_argument("--abandon", metavar="SEASON",
                       help="record a scoring whose process ended without scoring_completed (hard kill) as aborted")
+    mode.add_argument("--publish-prospective", action="store_true",
+                      help=f"commit the 2026-27 records of {PROSPECTIVE_RECORD_REF} onto this branch (main) as an "
+                           "append; then push")
     parser.add_argument("--season", help=f"test season to score, one of {list(TEST_SEASONS)}")
     parser.add_argument("--manifest", type=Path,
                         help=f"freeze manifest ({foul_freeze.MANIFEST_RELPATH})")
@@ -2439,6 +2617,13 @@ def main(argv=None) -> int:
     if args.abandon:
         try:
             print(json.dumps(abandon(args.abandon), indent=2, sort_keys=True))
+        except RunnerRefusal as exc:
+            print(json.dumps({"refused": str(exc)}, indent=2))
+            return 3
+        return 0
+    if args.publish_prospective:
+        try:
+            print(json.dumps(publish_prospective(), indent=2, sort_keys=True))
         except RunnerRefusal as exc:
             print(json.dumps({"refused": str(exc)}, indent=2))
             return 3
@@ -2472,7 +2657,8 @@ def main(argv=None) -> int:
                       "failed_steps": receipt["failed_steps"], "integrity_problems": receipt["integrity_problems"],
                       "timing_seconds": receipt["timing_seconds"], "output": _display(args.output),
                       **({"ledger_commit": receipt["ledger_commit"]} if "ledger_commit" in receipt else {}),
-                      **({"ledger_ref": receipt["ledger_ref"]} if "ledger_ref" in receipt else {})},
+                      **({"ledger_ref": receipt["ledger_ref"]} if "ledger_ref" in receipt else {}),
+                      **({"publish": receipt["publish"]} if "publish" in receipt else {})},
                      indent=2))
     return 0 if receipt["status"] == "completed" else 4
 

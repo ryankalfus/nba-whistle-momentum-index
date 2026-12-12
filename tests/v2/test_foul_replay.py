@@ -111,24 +111,39 @@ def _imports_of(node) -> set[str]:
 # foul_lock functions that evaluate the outcome lock (from git, importing foul_spec / foul_freeze on the way) or, from
 # amendment foul-predictor-v1.1, call into foul_prospective (the registry, phase 3 and the prospective build, whose
 # verification imports the Stage 2 builders); the replay may only run them in its child interpreter (LOCK_CHILD),
-# never in its own process.
+# never in its own process. Listed for documentation; the enforced set is the transitive closure
+# (``_foul_lock_lock_evaluating``), which must contain every name here.
 LOCK_EVALUATING = {"summarize_guard", "load_targets", "lock_state", "locked_seasons", "_check", "_phase1", "_phase2",
                    "_local_spec_sha256", "_import_optional", "_bound_paths", "_freeze_tag", "_published",
                    "study_seasons", "_local_registry", "_phase3", "_season_labels", "_prospective_source",
                    "_tag_checkout_problems", "_ignored_code_problems", "_ls_files", "load_locked_arrays"}
+# Lock-evaluating foul_lock functions the replay calls in its own process, with the reason it may (review findings
+# R-PROSP-4, ENG-6): crosscheck_features reads the Stage 2 table of the development seasons only (run() refuses
+# --feature-crosscheck otherwise). For them _check returns before lock_state and _prospective_source before
+# foul_prospective; _season_labels and locked_manifest still call study_seasons, which reads the prospective
+# registry in-process (foul_prospective.read_registry, whose functions import nothing). Checked at run time by
+# test_in_process_load_locked_frame_on_development_seasons_reaches_only_the_registry_reader.
+IN_PROCESS_ALLOWED = {"load_locked_frame": "crosscheck_features, development seasons only"}
 
 
-def _foul_lock_functions_calling(names: set[str]) -> set[str]:
-    """Top-level foul_lock functions whose bodies reference ``foul_prospective`` or call a function in ``names``."""
+def _foul_lock_lock_evaluating() -> set[str]:
+    """Top-level foul_lock functions and classes that reach git (``_git``), a dynamic import (``_import_optional``)
+    or ``foul_prospective``, directly or through other foul_lock functions (transitive closure of the call graph)."""
     tree = ast.parse((SRC / "foul_lock.py").read_text(encoding="utf-8"))
-    out = set()
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef):
-            for sub in ast.walk(node):
-                if (isinstance(sub, ast.Attribute) and ast.unparse(sub.value) == "foul_prospective") or (
-                        isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id in names):
-                    out.add(node.name)
-    return out
+    nodes = {n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    calls, closure = {}, {"_git", "_import_optional"}
+    for name, node in nodes.items():
+        calls[name] = {s.id for s in ast.walk(node) if isinstance(s, ast.Name) and s.id in nodes and s.id != name}
+        if any(isinstance(s, ast.Attribute) and ast.unparse(s.value) == "foul_prospective" for s in ast.walk(node)):
+            closure.add(name)
+    grown = True
+    while grown:
+        grown = False
+        for name, called in calls.items():
+            if name not in closure and called & closure:
+                closure.add(name)
+                grown = True
+    return closure
 
 
 def _foul_lock_attributes(path: Path) -> set[str]:
@@ -162,14 +177,17 @@ def test_replay_import_graph_excludes_forbidden_modules():
     # lock-evaluating functions; the replay runs those in its child interpreter only (checked below).
     dynamic = {name: sorted(d for d in deps if d.startswith("<dynamic")) for name, deps in graph.items()}
     assert {name for name, deps in dynamic.items() if deps} <= {"foul_lock"}, dynamic
-    # Every foul_lock function that calls into foul_prospective or imports dynamically is lock-evaluating (the
-    # direct ones; load_locked_frame, which the replay calls in-process for development seasons only, evaluates
-    # nothing there: _check skips the lock and _prospective_source returns before foul_prospective for them).
-    direct = _foul_lock_functions_calling({"_import_optional"})
-    assert direct <= LOCK_EVALUATING, sorted(direct - LOCK_EVALUATING)
-    assert {"study_seasons", "_local_registry", "_phase3", "_season_labels"} <= LOCK_EVALUATING
+    # Every foul_lock function that reaches git, a dynamic import or foul_prospective, transitively, is
+    # lock-evaluating; the replay calls none in its own process but the allowed ones (IN_PROCESS_ALLOWED).
+    evaluating = _foul_lock_lock_evaluating()
+    assert LOCK_EVALUATING <= evaluating, sorted(LOCK_EVALUATING - evaluating)
+    assert {"load_locked_frame", "study_seasons", "_season_labels", "locked_manifest"} <= evaluating
     used = _foul_lock_attributes(SCRIPT)
-    assert not used & LOCK_EVALUATING, sorted(used & LOCK_EVALUATING)
+    assert used & evaluating <= set(IN_PROCESS_ALLOWED), sorted(used & evaluating - set(IN_PROCESS_ALLOWED))
+    calls = [(f.name, ast.unparse(c.func)) for f in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8")))
+             if isinstance(f, ast.FunctionDef) for c in ast.walk(f)
+             if isinstance(c, ast.Call) and ast.unparse(c.func) == "foul_lock.load_locked_frame"]
+    assert calls == [("crosscheck_features", "foul_lock.load_locked_frame")], calls
     assert "foul_lock.summarize_guard" in replay.LOCK_CHILD and "foul_lock.load_targets" in replay.LOCK_CHILD
 
 
@@ -227,6 +245,45 @@ def test_clean_interpreter_import_loads_no_forbidden_module():
     loaded = set(json.loads(done.stdout.strip().replace("'", '"')))
     assert "foul_parser" in loaded
     assert not loaded & set(replay.FORBIDDEN_MODULES), sorted(loaded & set(replay.FORBIDDEN_MODULES))
+
+
+def test_in_process_load_locked_frame_on_development_seasons_reaches_only_the_registry_reader(tmp_path, monkeypatch):
+    """R-PROSP-4, ENG-6: the one lock-evaluating foul_lock function the replay calls in its own process
+    (IN_PROCESS_ALLOWED: load_locked_frame on the development seasons, --feature-crosscheck) evaluates no lock and
+    reaches foul_prospective only through read_registry; in a clean interpreter that imported the replay it loads
+    no forbidden module. Synthetic table, written before the calls are recorded."""
+    code = f"""
+import importlib.util, json, sys
+import pandas as pd
+spec = importlib.util.spec_from_file_location('r', {str(SCRIPT)!r})
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+from whistle_research import foul_guard, foul_lock, foul_prospective
+foul_guard.install()
+frame = pd.DataFrame({{"season": ["2020-21", "2020-21", "2021-22"], "game_id": ["1", "1", "2"],
+                       "possession_number": [1, 2, 1], "x": [0.1, 0.2, 0.3]}})
+foul_lock.write_locked_frame(frame, {str(tmp_path)!r}, "features")
+called = []
+for name, value in list(vars(foul_prospective).items()):
+    if callable(value) and getattr(value, "__module__", "") == foul_prospective.__name__:
+        setattr(foul_prospective, name, lambda *a, _n=name, _f=value, **k: called.append(_n) or _f(*a, **k))
+before = len(foul_lock.access_log())
+out = foul_lock.load_locked_frame({str(tmp_path)!r}, "features", ["2020-21", "2021-22"], purpose="test")
+log = foul_lock.access_log()[before:]
+print(json.dumps({{"rows": len(out), "called": sorted(set(called)), "forbidden": m.loaded_forbidden_modules(),
+                  "lock_evaluated": [r.get("lock_evaluated") for r in log]}}))
+"""
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=True)
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    assert result["rows"] == 3 and result["forbidden"] == []
+    assert result["called"] == ["read_registry"] and result["lock_evaluated"] == [False]
+    for name in replay.FORBIDDEN_MODULES:  # other tests import them into this process
+        monkeypatch.delitem(sys.modules, f"whistle_research.{name}", raising=False)
+    with pytest.raises(replay.ReplayError, match="development diagnostic"):
+        replay.run(replay.build_parser().parse_args([
+            "--split", "final", "--cohort", "c", "--metadata", "m", "--targets", "t", "--output",
+            str(tmp_path / "out"), "--feature-crosscheck", str(tmp_path)]))
+    assert not (tmp_path / "out").exists()
 
 
 def test_runtime_independence_check(monkeypatch):
@@ -1014,6 +1071,28 @@ def _final_args(tmp_path, *extra):
                                              "--output", str(tmp_path / "out"), *extra])
 
 
+def _runner_files(root, seasons, decision=None, numbers=None):
+    """``--runner-results`` arguments: foul_runner primary/result.json shapes (numbers under ``bar``) for
+    ``seasons`` and, with ``decision``, a foul_runner decision.json; written inside ``root`` (the checkout)."""
+    args = []
+    for season in seasons:
+        skill, interval = (numbers or {}).get(season, (0.02, [-0.006, -0.004]))
+        path = root / "runner" / season / "primary" / "result.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"season": season, "k": replay.SEASON_INDEX[season], "model": "main",
+                                    "reference": "reference", "base_rate": 0.17,
+                                    "bar": {"skill": skill, "delta_interval_95": list(interval),
+                                            "statistical": True, "practical": skill >= replay.BAR_SKILL}}))
+        args += ["--runner-results", str(path.relative_to(root))]
+    if decision is not None:
+        path = root / "runner" / "decision" / "decision.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"runner_version": "foul-runner-v1", "manifest_sha256": "0" * 64,
+                                    "tag_commit": "c" * 40, "decision": {"category": decision, "label": decision}}))
+        args += ["--runner-results", str(path.relative_to(root))]
+    return args
+
+
 def _frozen(manifest_sha256, root=None):
     return {"path": replay.FREEZE_MANIFEST_RELPATH, "sha256": manifest_sha256}, replay.resolve_config(
         {"family": "hgb", "params": {}, "n_iter": 5})
@@ -1077,7 +1156,7 @@ def test_final_replay_never_evaluates_the_lock_in_process(tmp_path, monkeypatch)
          "possession_number": pd.Series([], dtype=int)}))
     monkeypatch.setattr(replay, "feature_digest", lambda table: "0" * 64)
     with pytest.raises(replay.ReplayError, match="stop after the child"):
-        replay.run(_final_args(tmp_path))
+        replay.run(_final_args(tmp_path, *_runner_files(tmp_path, ("2024-25", "2025-26"), "useful")))
     assert calls == ["verification", "markers", ("child", False)]
     assert replay.loaded_forbidden_modules() == []
 
@@ -1178,8 +1257,9 @@ def test_markers_come_after_every_input_check(tmp_path, monkeypatch):
     monkeypatch.setattr(replay, "final_verification", lambda *a, **k: dict(verification))
     monkeypatch.setattr(replay, "frozen_config", _frozen)
     monkeypatch.setattr(replay, "verify_cohort", lambda *a: (_ for _ in ()).throw(replay.ReplayError("bad cohort")))
+    runner = _runner_files(tmp_path, ("2024-25",))
     with pytest.raises(replay.ReplayError, match="bad cohort"):
-        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+        replay.run(_final_args(tmp_path, "--season", "2024-25", *runner))
     marker = tmp_path / replay._replay_marker("2024-25")
     assert not marker.exists() and not (tmp_path / "out").exists()
     monkeypatch.setattr(replay, "verify_cohort", lambda *a: {})
@@ -1187,13 +1267,16 @@ def test_markers_come_after_every_input_check(tmp_path, monkeypatch):
                                                                               "archive": "missing.tar.xz"}})
     monkeypatch.setattr(replay, "included_games", lambda path: {"0022400001"})
     with pytest.raises(replay.ReplayError, match="undeclared archive"):  # archives are checked before the marker
-        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+        replay.run(_final_args(tmp_path, "--season", "2024-25", *runner))
     assert not marker.exists()
     monkeypatch.setattr(replay, "check_archives", lambda universe, root: None)
+    with pytest.raises(replay.ReplayError, match="cannot compare"):  # runner results are checked before it too
+        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+    assert not marker.exists()
     monkeypatch.setattr(replay, "replay_archives", lambda *a: (_ for _ in ()).throw(
         replay.ReplayError("first derivation reached")))
     with pytest.raises(replay.ReplayError, match="first derivation reached"):
-        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+        replay.run(_final_args(tmp_path, "--season", "2024-25", *runner))
     assert json.loads(marker.read_text())["manifest_sha256"] == "0" * 64
 
 
@@ -1245,3 +1328,113 @@ def test_score_difference_comes_from_the_reconstructed_start_state():
     unknown = types.SimpleNamespace(start_state=types.SimpleNamespace(home_score=None, away_score=0), defense_team_id=1)
     assert replay._score_difference(unknown, home=1) is None
     assert set(replay.COHORT_ROW_FIELDS) <= set(replay.foul_lock.COHORT_IDENTITY_FIELDS)
+
+
+# --- the final split's post-archive tail: two seasons, the decision and the runner comparison (ENG-3, ENG-4) -------
+
+def test_final_comparison_problems_name_every_unusable_runner_input():
+    split = replay.FINAL_SPLIT
+    one = {"seasons": {"2024-25": {"mcfadden": 0.02, "ci95": [-0.006, -0.004]}}, "decision": None}
+    two = {"seasons": {"2025-26": {"mcfadden": 0.02, "ci95": [-0.006, -0.004]}}, "decision": None}
+    assert replay.final_comparison_problems(one, ("2024-25",), {}, split) == []
+    assert "pass each scored season" in replay.final_comparison_problems(None, ("2024-25",), {}, split)[0]
+    assert "this run scores ['2025-26']" in replay.final_comparison_problems(one, ("2025-26",), {}, split)[0]
+    prior = {"2024-25": {"mcfadden": 0.02, "ci95": [-0.006, -0.004]}}
+    (problem,) = replay.final_comparison_problems(two, ("2025-26",), prior, split)
+    assert "decision/decision.json" in problem and "foul_runner --decide" in problem
+    assert replay.final_comparison_problems({**two, "decision": "useful"}, ("2025-26",), prior, split) == []
+    both = {"seasons": {**one["seasons"], **two["seasons"]}, "decision": None}
+    assert "decision.json" in replay.final_comparison_problems(both, ("2024-25", "2025-26"), {}, split)[0]
+    assert "already holds ['2025-26']" in " ".join(replay.final_comparison_problems(
+        {**two, "decision": "useful"}, ("2025-26",), {"2025-26": prior["2024-25"]}, split))
+
+
+def test_prior_seasons_reads_only_a_matching_receipt(tmp_path):
+    """R-PROSP-2: the prior receipt must be this script's, of the same split and configuration."""
+    own = replay._sha256_file(SCRIPT)
+    config = {"path": replay.FREEZE_MANIFEST_RELPATH, "sha256": "f" * 64}
+    receipt = {"version": replay.REPLAY_VERSION, "split": {"name": "final"}, "module_sha256": {"replay.py": own},
+               "inputs": {"config": dict(config)},
+               "summary": {"2024-25": {"mcfadden": 0.02, "ci95": [-0.006, -0.004], "statistical": True}}}
+    path = tmp_path / "prior.json"
+
+    def prior(**changes):
+        path.write_text(json.dumps({**receipt, **changes}))
+        return replay._prior_seasons(path, replay.FINAL_SPLIT, config)
+    assert prior() == receipt["summary"]
+    for changes, match in (({"version": "other"}, "not a replay receipt"), ({"split": {"name": "dev"}}, "this split"),
+                           ({"module_sha256": {"replay.py": "0" * 64}}, "another replay script"),
+                           ({"inputs": {"config": {"sha256": "e" * 64}}}, "another configuration")):
+        with pytest.raises(replay.ReplayError, match=match):
+            prior(**changes)
+
+
+def test_final_replay_of_both_test_seasons_agrees_with_the_runner(tmp_path, monkeypatch):
+    """ENG-3/ENG-4: run()'s whole post-archive tail on the final split, in the declared order: 2024-25 (no category),
+    then 2025-26 with --prior-receipt; markers, the refit and bootstrap, the decision, the runner comparison and the
+    receipt. Only the archive and target stages are stand-ins (synthetic rows, no archive). With numbers equal to the
+    runner's, agreement holds; without the runner's decision.json the second replay refuses before its marker."""
+    for name in replay.FORBIDDEN_MODULES:
+        monkeypatch.delitem(sys.modules, f"whistle_research.{name}", raising=False)
+    seasons = ("2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26")
+    data = _synthetic_data(seasons=seasons, games_per=12, seed=9)
+    config_source, config = _frozen("0" * 64)
+    own = replay._sha256_file(SCRIPT)
+    monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(replay, "final_verification", lambda *a, **k: {
+        "manifest_sha256": "0" * 64, "script_sha256": own, "tag_commit": "c" * 40, "runner_receipts": [],
+        "lock_check": {"access_log": []}})
+    monkeypatch.setattr(replay, "frozen_config", _frozen)
+    monkeypatch.setattr(replay, "verify_cohort", lambda *a: {})
+    monkeypatch.setattr(replay, "read_metadata", lambda path: {})
+    monkeypatch.setattr(replay, "included_games", lambda path: set())
+    monkeypatch.setattr(replay, "check_archives", lambda universe, root: None)
+    keys = data[["game_id", "possession_number"]]
+    monkeypatch.setattr(replay, "replay_archives", lambda *a: {"selfcheck": keys.assign(
+        n_counted=data["y_any"].to_numpy(), n_counted_parser=data["y_any"].to_numpy())})
+    monkeypatch.setattr(replay, "build_feature_table", lambda *a: data.drop(columns=["y_any"]))
+    reads = []
+
+    def child(targets, wanted, purpose, check_only=False):
+        reads.append((tuple(wanted), check_only))
+        if check_only:
+            return {"access_log": []}
+        return {"frame": data.loc[data["season"].isin(wanted), ["game_id", "possession_number", "season", "y_any"]],
+                "access_log": []}
+    monkeypatch.setattr(replay, "locked_targets", child)
+    expected = replay.fit_and_score(data, replay.FINAL_SPLIT, config, ("2024-25", "2025-26"), replay.BOOTSTRAP_SEED)
+    numbers = {s: (v["mcfadden_model"], v["delta_log_loss"]["ci95"]) for s, v in expected["seasons"].items()}
+    category = replay.decide([{"mcfadden": numbers[s][0], "ci95": numbers[s][1],
+                               **replay.season_conditions(*numbers[s])} for s in ("2024-25", "2025-26")])
+
+    def args(season, out, *extra):
+        return replay.build_parser().parse_args(["--split", "final", "--season", season, "--cohort", "c", "--metadata",
+                                                 "m", "--targets", "t", "--output", out, *extra])
+    first = replay.run(args("2024-25", "replay-2024-25", *_runner_files(tmp_path, ("2024-25",), numbers=numbers)))
+    assert first["decision"] is None and first["comparison"]["agree"] is True
+    assert first["comparison"]["decision"] == {"replay": None, "runner": None, "same": None, "compared": False}
+    assert (tmp_path / replay._replay_marker("2024-25")).is_file()
+    # The second season without the runner's decision.json: refused before its marker.
+    second_runner = _runner_files(tmp_path, ("2025-26",), numbers=numbers)
+    prior = ["--prior-receipt", "replay-2024-25/replay_receipt.json"]
+    with pytest.raises(replay.ReplayError, match="decision.json"):
+        replay.run(args("2025-26", "replay-2025-26", *prior, *second_runner))
+    assert not (tmp_path / replay._replay_marker("2025-26")).exists() and not (tmp_path / "replay-2025-26").exists()
+    second = replay.run(args("2025-26", "replay-2025-26", *prior,
+                             *_runner_files(tmp_path, ("2025-26",), category, numbers)))
+    assert second["prior_seasons"]["2024-25"]["mcfadden"] == numbers["2024-25"][0]
+    assert second["decision"] == category and category in replay.CATEGORIES
+    assert second["comparison"]["agree"] is True and set(second["comparison"]["seasons"]) == {"2025-26"}
+    assert second["comparison"]["decision"] == {"replay": category, "runner": category, "same": True,
+                                                "compared": True}
+    assert (tmp_path / replay._replay_marker("2025-26")).is_file()
+    written = json.loads((tmp_path / "replay-2025-26" / "replay_receipt.json").read_text())
+    assert written["decision"] == category and written["final_preconditions"]["markers"] == [
+        replay._replay_marker("2025-26")]
+    # A third run of either season is refused by its marker.
+    with pytest.raises(replay.ReplayError, match="already replayed"):
+        replay.run(args("2025-26", "replay-again", *prior, *_runner_files(tmp_path, ("2025-26",), category, numbers)))
+    assert replay.loaded_forbidden_modules() == []
+    assert [r for r in reads if not r[1]] == [(replay.FINAL_SPLIT.target_seasons(True)[:5], False),
+                                              (replay.FINAL_SPLIT.target_seasons(True)[:4] + ("2025-26",), False)]

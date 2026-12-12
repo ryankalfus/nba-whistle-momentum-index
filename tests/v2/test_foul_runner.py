@@ -1029,6 +1029,10 @@ def test_prospective_scoring_once_from_the_verified_build(study, monkeypatch):
     assert receipt["registry"]["registry_sha256"] and receipt["prospective_build"]["seasons"] == ["2026-27"]
     written = json.loads((study.out("2026-27") / "receipt.json").read_text())
     assert written["registry"] == receipt["registry"] and written["prospective_build"] == receipt["prospective_build"]
+    assert written["records"] == {"ref": foul_runner.PROSPECTIVE_RECORD_REF,
+                                  "publish": list(foul_runner.PROSPECTIVE_PUBLISH_STEPS)}
+    assert receipt["publish"] == list(foul_runner.PROSPECTIVE_PUBLISH_STEPS)
+    assert receipt["ledger_before"]["remote_record_ref_checked"] == 0
     assert written["lock"]["phase3"]["lifted"] is True
     assert receipt["predictions"]["rows"] == world.rows
     reads = foul_lock.access_log()[before:]
@@ -1040,8 +1044,11 @@ def test_prospective_scoring_once_from_the_verified_build(study, monkeypatch):
     training = [r for r in reads if "2026-27" not in r["seasons"]]
     assert training and all(r["seasons"] == sorted(foul_archives.TRAINING) for r in training)
     assert not any(str(r.get("target_dir") or r.get("dir")).startswith(build) for r in training)
-    # HEAD is still the tag commit (phase 3); the records are committed on the runner's ref.
+    # HEAD is still the tag commit (phase 3); the records are committed on the runner's ref and in HEAD's reflog.
     assert git(study.work, "rev-parse", "HEAD").strip() == tag_commit
+    assert git(study.work, "symbolic-ref", "HEAD").strip() == "refs/heads/main"
+    record_commits = git(study.work, "log", "--format=%H", foul_runner.PROSPECTIVE_RECORD_REF, "-2").split()
+    assert set(record_commits) <= set(git(study.work, "log", "--walk-reflogs", "--format=%H", "HEAD").split())
     assert git(study.work, "log", "--format=%s", foul_runner.PROSPECTIVE_RECORD_REF, "-2").splitlines() == [
         f"foul-runner: scoring_completed 2026-27 completed ({receipt['attempt_id']})",
         f"foul-runner: scoring_started 2026-27 ({receipt['attempt_id']})"]
@@ -1564,3 +1571,262 @@ def test_withheld_fits_are_accepted_and_reported_as_withheld(tmp_path, monkeypat
     per_season = foul_runner.completed_primary(entries)
     assert per_season["2024-25"] == {"withheld": True, "reason": result["reason"]}
     assert foul_runner.decide_category(per_season)["category"] == "withheld"
+
+
+# --- prospective single-scoring records (review findings F1-F3, ENG-1, ENG-2, ENG-5) -------------------------------
+
+def _entry(event, season, **extra):
+    return {"event": event, "season": season, "attempt_id": f"{season}-a", **extra}
+
+
+def _test_season_ledger():
+    return _ledger_bytes([_entry("scoring_started", "2024-25"), _entry("scoring_completed", "2024-25"),
+                          _entry("scoring_started", "2025-26"), _entry("scoring_completed", "2025-26")])
+
+
+def _use_checkout(monkeypatch, work):
+    for module in (foul_freeze, foul_lock):
+        monkeypatch.setattr(module, "REPO_ROOT", work)
+
+
+def _record_prospective(events=("scoring_started",)):
+    """Append 2026-27 entries to the working-tree ledger and commit them with the attempt marker on the runner's
+    record ref, as ``_score_season`` does (``append_ledger`` then ``_record``)."""
+    marker = foul_runner._attempt_marker("2026-27")
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text('{"attempt_id": "2026-27-a"}\n')
+    commit = None
+    for event in events:
+        foul_runner.append_ledger(_entry(event, "2026-27"))
+        commit = foul_runner._record("2026-27", [foul_runner.LEDGER_RELPATH, foul_runner._marker_rel("2026-27")],
+                                     f"foul-runner: {event} 2026-27 (a)")
+    return commit
+
+
+def _tag_clone(study, root, name, *, ledger_from_main=True):
+    """A fresh full clone of origin detached at the freeze tag (the phase-3 setup), with origin/main's ledger copied
+    into its working tree when origin/main has one."""
+    clone = root / name
+    git(root, "clone", "--quiet", str(study.origin), str(clone))
+    git(clone, "checkout", "--quiet", "--detach", foul_freeze.FREEZE_TAG)
+    if ledger_from_main:
+        shown = subprocess.run(["git", "show", f"origin/main:{foul_runner.LEDGER_RELPATH}"], cwd=clone,
+                               capture_output=True)
+        if shown.returncode == 0:
+            path = clone / foul_runner.LEDGER_RELPATH
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(shown.stdout)
+    return clone
+
+
+def test_prospective_record_survives_deleting_its_ref(study):
+    """F2: the record ref has no reflog of its own, so each record commit is also entered in HEAD's reflog; HEAD
+    (symbolic or detached), the index and the working tree stay as they were, and deleting the ref plus the
+    working-tree records still refuses a rescore."""
+    study.freeze()
+    head = git(study.work, "rev-parse", "HEAD").strip()
+    for detached in (False, True):
+        if detached:
+            git(study.work, "checkout", "--quiet", "--detach")
+        commit = _record_prospective(("scoring_started", "scoring_completed"))
+        assert git(study.work, "rev-parse", "HEAD").strip() == head
+        symbolic = subprocess.run(["git", "symbolic-ref", "--quiet", "HEAD"], cwd=study.work, capture_output=True,
+                                  text=True).stdout.strip()
+        assert symbolic == ("" if detached else "refs/heads/main")
+        assert git(study.work, "diff", "--cached", "--name-only") == ""
+        assert commit in git(study.work, "log", "--walk-reflogs", "--format=%H", "HEAD").split()
+        assert git(study.work, "reflog", "show", foul_runner.PROSPECTIVE_RECORD_REF) == ""  # no reflog of its own
+        foul_runner.ledger_path().unlink()
+        foul_runner._attempt_marker("2026-27").unlink()
+        git(study.work, "update-ref", "-d", foul_runner.PROSPECTIVE_RECORD_REF)
+        assert "2026-27" not in git(study.work, "for-each-ref")
+        with pytest.raises(foul_runner.RunnerRefusal, match=r"2026-27 already has a scoring receipt.*\(commit"):
+            foul_runner.check_ledger("2026-27", remote=False, prospective=True)
+        if not detached:  # the second round records again, as a fresh start of the test
+            git(study.work, "reflog", "expire", "--expire=now", "--all")
+            git(study.work, "gc", "--quiet", "--prune=now")
+
+
+def test_prospective_run_starts_from_origin_mains_ledger(study):
+    """F3, ENG-5: in the tag checkout (no committed ledger) the working-tree ledger must be origin/main's committed
+    ledger, which holds the test seasons; an absent or other ledger is refused before anything is written."""
+    study.freeze()
+    tag = git(study.work, "rev-parse", "HEAD").strip()
+    path = foul_runner.ledger_path()
+    path.parent.mkdir(parents=True)
+    main_ledger = _test_season_ledger()
+    path.write_text(main_ledger)
+    study.commit_all("test seasons scored")
+    study.push()
+    git(study.work, "checkout", "--quiet", "--detach", tag)
+    assert not path.exists()
+    with pytest.raises(foul_runner.RunnerRefusal, match="differs from origin/main's committed ledger"):
+        foul_runner.check_ledger("2026-27", remote=True, prospective=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_ledger_bytes([_entry("scoring_started", "2024-25")]))
+    with pytest.raises(foul_runner.RunnerRefusal, match="differs from origin/main's committed ledger"):
+        foul_runner.check_ledger("2026-27", remote=True, prospective=True)
+    path.write_text(main_ledger)
+    state = foul_runner.check_ledger("2026-27", remote=True, prospective=True)
+    assert state["entries"] == 4 and state["remote_record_ref_checked"] == 0
+    # The records then extend main's ledger (append, never a replacement).
+    _record_prospective()
+    recorded = json.loads(git(study.work, "show", f"{foul_runner.PROSPECTIVE_RECORD_REF}:{foul_runner.LEDGER_RELPATH}"))
+    assert [(e["event"], e["season"]) for e in recorded["entries"]][:4] == [
+        (e["event"], e["season"]) for e in json.loads(main_ledger)["entries"]]
+    assert recorded["entries"][4]["season"] == "2026-27"
+
+
+def test_a_shallow_checkout_is_refused(study):
+    """F3 (optional part): history-based protection needs the full history."""
+    study.freeze()
+    shallow = study.work / ".git" / "shallow"
+    shallow.write_text(git(study.work, "rev-parse", "HEAD"))
+    with pytest.raises(foul_runner.RunnerRefusal, match="shallow clone"):
+        foul_runner.check_ledger("2024-25", remote=False)
+    shallow.unlink()
+    foul_runner.check_ledger("2024-25", remote=False)
+
+
+def test_published_prospective_records_refuse_a_second_scoring_in_any_fresh_clone(study, tmp_path, monkeypatch):
+    """F1, R-PROSP-1, ENG-1: a fresh clone of the tag does not fetch the record ref. Publish step 1 (push the ref)
+    makes check_ledger refuse in any fresh tag clone (it reads origin's ref); publish step 2
+    (publish_prospective in a main checkout, then push) appends the records to main's ledger, which refuses on its
+    own once the ref is gone."""
+    study.freeze()
+    tag = git(study.work, "rev-parse", "HEAD").strip()
+    path = foul_runner.ledger_path()
+    path.parent.mkdir(parents=True)
+    main_ledger = _test_season_ledger()
+    path.write_text(main_ledger)
+    study.commit_all("test seasons scored")
+    study.push()
+    git(study.work, "checkout", "--quiet", "--detach", tag)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(main_ledger)
+    foul_runner.check_ledger("2026-27", remote=True, prospective=True)
+    record = _record_prospective(("scoring_started", "scoring_completed"))
+    # Before step 1, a fresh tag clone sees nothing of the scoring (the gap the publish steps close).
+    _use_checkout(monkeypatch, _tag_clone(study, tmp_path, "fresh1"))
+    assert foul_runner.check_ledger("2026-27", remote=True, prospective=True)["remote_record_ref_checked"] == 0
+    # Step 1: push the record ref; any fresh tag clone now refuses.
+    git(study.work, "push", "--quiet", "origin", foul_runner.PROSPECTIVE_RECORD_REF)
+    with pytest.raises(foul_runner.RunnerRefusal, match=r"already has a scoring receipt in the ledger \(origin "
+                                                        r"refs/foul-runner/prospective"):
+        foul_runner.check_ledger("2026-27", remote=True, prospective=True)
+    assert foul_freeze.remote_ref_blob(foul_runner.PROSPECTIVE_RECORD_REF, "no/such/file")[0] == record
+    with pytest.raises(foul_freeze.FreezeError, match="not a runner record ref"):
+        foul_freeze.remote_ref_blob("refs/heads/main", foul_runner.LEDGER_RELPATH)
+    # Step 2: append the records to main in a main checkout, then push.
+    main = tmp_path / "main"
+    git(tmp_path, "clone", "--quiet", str(study.origin), str(main))
+    _use_checkout(monkeypatch, main)
+    with pytest.raises(foul_runner.RunnerRefusal, match="fetch it first"):
+        foul_runner.publish_prospective()
+    ref = foul_runner.PROSPECTIVE_RECORD_REF
+    git(main, "fetch", "--quiet", "origin", f"{ref}:{ref}")
+    published = foul_runner.publish_prospective()
+    assert published["record_commit"] == record
+    assert [e["event"] for e in published["entries_added"]] == ["scoring_started", "scoring_completed"]
+    entries = json.loads((main / foul_runner.LEDGER_RELPATH).read_text())["entries"]
+    assert entries[:4] == json.loads(main_ledger)["entries"] and len(entries) == 6
+    assert git(main, "status", "--porcelain") == ""
+    assert git(main, "show", "--name-only", "--format=", "HEAD").split() == sorted(
+        [foul_runner.LEDGER_RELPATH, foul_runner._marker_rel("2026-27")])
+    with pytest.raises(foul_runner.RunnerRefusal, match="already published"):
+        foul_runner.publish_prospective()
+    git(main, "push", "--quiet", "origin", "HEAD:main")
+    git(main, "push", "--quiet", "origin", f":{ref}")  # even without the ref, origin/main now refuses
+    for name, copy in (("fresh2", True), ("fresh3", False)):
+        _use_checkout(monkeypatch, _tag_clone(study, tmp_path, name, ledger_from_main=copy))
+        with pytest.raises(foul_runner.RunnerRefusal, match="2026-27 already has a scoring receipt"):
+            foul_runner.check_ledger("2026-27", remote=True, prospective=True)
+
+
+def test_publish_prospective_appends_only_a_2026_27_scoring(study, tmp_path, monkeypatch):
+    """The publish step refuses anything but an append of one 2026-27 scoring to the ledger the run started from."""
+    study.freeze()
+    path = foul_runner.ledger_path()
+    path.parent.mkdir(parents=True)
+    path.write_text(_test_season_ledger())
+    study.commit_all("test seasons scored")
+    study.push()
+    tag = git(study.work, "rev-parse", "HEAD~1").strip()
+    git(study.work, "checkout", "--quiet", "--detach")
+    with pytest.raises(foul_runner.RunnerRefusal, match="HEAD is detached"):
+        _record_prospective() and foul_runner.publish_prospective()
+    git(study.work, "checkout", "--quiet", "main")
+    foul_runner._attempt_marker("2026-27").unlink()
+    ref = foul_runner.PROSPECTIVE_RECORD_REF
+
+    def refused(match):
+        with pytest.raises(foul_runner.RunnerRefusal, match=match):
+            foul_runner.publish_prospective()
+        assert not foul_runner._attempt_marker("2026-27").exists()
+        assert git(study.work, "status", "--porcelain", "--", foul_runner.LEDGER_RELPATH) == ""
+
+    # main's ledger gained an entry the ref lacks: not an append
+    path.write_text(_ledger_bytes([*json.loads(_test_season_ledger())["entries"],
+                                   {"event": "decision_recorded", "season": None}]))
+    study.commit_all("decision")
+    refused("not the ledger the prospective run started from")
+    git(study.work, "reset", "--quiet", "--hard", "HEAD~1")
+    # the ref adds an entry of another season
+    git(study.work, "update-ref", "-d", ref)
+    path.write_text(_ledger_bytes([*json.loads(_test_season_ledger())["entries"], _entry("scoring_started", "2024-25"),
+                                   _entry("scoring_started", "2026-27")]))
+    marker = foul_runner._attempt_marker("2026-27")
+    marker.write_text("{}\n")
+    foul_runner.record_paths([foul_runner.LEDGER_RELPATH, foul_runner._marker_rel("2026-27")], "bad", ref)
+    git(study.work, "checkout", "--quiet", "--", foul_runner.LEDGER_RELPATH)
+    marker.unlink()
+    refused("must add only one 2026-27 scoring")
+    # made under another freeze than the test seasons
+    git(study.work, "update-ref", "-d", ref)
+    pinned = [_entry(e, s, manifest_sha256="m" * 64, tag_commit=tag) for e, s in (
+        ("scoring_started", "2024-25"), ("scoring_completed", "2024-25"))]
+    path.write_text(_ledger_bytes(pinned))
+    study.commit_all("pinned")
+    path.write_text(_ledger_bytes([*pinned, _entry("scoring_started", "2026-27", manifest_sha256="n" * 64,
+                                                   tag_commit=tag)]))
+    marker.write_text("{}\n")
+    foul_runner.record_paths([foul_runner.LEDGER_RELPATH, foul_runner._marker_rel("2026-27")], "other", ref)
+    git(study.work, "checkout", "--quiet", "--", foul_runner.LEDGER_RELPATH)
+    marker.unlink()
+    refused("not made under the freeze of the test seasons")
+
+
+def test_an_incomplete_prospective_build_is_refused_before_the_marker(study, monkeypatch):
+    """ENG-2: verify_stage2 hashes the manifests only; a listed table file that is missing (a partial copy of the
+    build) or a symlink refuses the run before the attempt marker or any record."""
+    study.freeze()
+    world = write_prospective(study.work)
+    _phase3_test_double(monkeypatch)
+    checked = foul_prospective_verify(study.work, world.build)
+    assert foul_runner.build_file_problems(world.build, checked["manifests"]) == []
+    lineups = world.build / "features" / "locked" / "lineups" / "2026-27.pkl"
+    moved = lineups.with_name("moved.bin")  # never opened: only moved
+    lineups.rename(moved)
+    problems = foul_runner.build_file_problems(world.build, checked["manifests"])
+    assert problems == ["features/locked/lineups/2026-27.pkl (listed in features/locked/lineups/manifest.json) is "
+                        "missing or not a regular file"]
+    with pytest.raises(foul_runner.RunnerRefusal, match="prospective build is incomplete"):
+        foul_runner.score_prospective(study.manifest, study.out("2026-27"), world.build, world.metadata)
+    lineups.symlink_to(moved)
+    with pytest.raises(foul_runner.RunnerRefusal, match="prospective build is incomplete"):
+        foul_runner.score_prospective(study.manifest, study.out("2026-27"), world.build, world.metadata)
+    lineups.unlink()
+    targets = world.build / "state" / "targets" / "2026-27.pkl"
+    moved.rename(lineups)
+    targets.rename(targets.with_name("gone.bin"))
+    assert foul_runner.build_file_problems(world.build, checked["manifests"]) == [
+        "state/targets/2026-27.pkl (listed in state/targets/manifest.json) is missing or not a regular file"]
+    assert not foul_runner._attempt_marker("2026-27").exists() and not foul_runner.ledger_path().exists()
+    assert not study.out("2026-27").exists()
+    assert "2026-27" not in git(study.work, "for-each-ref")
+
+
+def foul_prospective_verify(root, build):
+    from whistle_research import foul_prospective
+
+    return foul_prospective.verify_stage2(root, build)

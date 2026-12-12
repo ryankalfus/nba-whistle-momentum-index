@@ -864,6 +864,48 @@ def remote_branch_blob(branch: str, relpath: str) -> tuple[bool, bytes | None]:
         return True, data
 
 
+# Record refs the Stage 5 runner writes (foul_runner.PROSPECTIVE_RECORD_REF); the only non-branch refs read on origin.
+RECORD_REF = re.compile(r"refs/foul-runner/[a-z0-9][a-z0-9-]*")
+
+
+def remote_ref_blob(ref: str, relpath: str) -> tuple[str | None, bytes | None]:
+    """(commit, bytes) of ``relpath`` at origin's record ref ``ref`` (``RECORD_REF``): (None, None) when origin has
+    no such ref, (commit, None) when the file is absent there. The ref is listed with ``ls-remote`` and fetched
+    (depth 1, blobs on demand) into a fresh hardened clone (``foul_lock._clone_tip``); the fetched commit must be
+    the listed one. Neither step uses this checkout's refs, configuration or object store."""
+    if not RECORD_REF.fullmatch(ref):
+        raise FreezeError(f"{ref} is not a runner record ref")
+    url, reason = fetch_url()
+    if url is None:
+        raise FreezeError(reason)
+    with tempfile.TemporaryDirectory(prefix="foul-freeze-") as scratch:
+        listing = _git("ls-remote", url, ref, timeout=FETCH_TIMEOUT, cwd=scratch)
+        if listing is None:
+            raise FreezeError(f"git ls-remote {REMOTE} failed")
+        listed = [sha.strip() for sha, tab, name in (line.partition("\t") for line in listing.splitlines())
+                  if tab and name.strip() == ref]
+        if not listed:
+            return None, None
+        if len(listed) != 1 or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", listed[0]):
+            raise FreezeError(f"ls-remote returned a malformed listing of {ref}")
+        clone = foul_lock._clone_tip(url, Path(scratch))
+        if clone is None:
+            raise FreezeError(f"git clone from {REMOTE} failed")
+        if _git("fetch", "--quiet", "--no-tags", "--depth", "1", "--filter=blob:none", "origin",
+                f"+{ref}:refs/foul-freeze/record", cwd=clone, timeout=FETCH_TIMEOUT) is None:
+            raise FreezeError(f"git fetch of {ref} from {REMOTE} failed")
+        commit = _git("rev-parse", "--verify", "--quiet", "refs/foul-freeze/record^{commit}", cwd=clone)
+        if commit is None or commit.strip() != listed[0]:
+            raise FreezeError(f"{ref} on {REMOTE} moved while it was read")
+        commit = commit.strip()
+        if _git("cat-file", "-e", f"{commit}:{relpath}", cwd=clone, timeout=FETCH_TIMEOUT) is None:
+            return commit, None
+        data = _git("cat-file", "blob", f"{commit}:{relpath}", binary=True, cwd=clone, timeout=FETCH_TIMEOUT)
+        if data is None:
+            raise FreezeError(f"git cannot read {relpath} at {ref} on {REMOTE}")
+        return commit, data
+
+
 def clean_tag_checkout_problems(extra_allowed=()) -> list[str]:
     """Problems unless this checkout is a clean checkout of the freeze tag's commit on origin.
 
