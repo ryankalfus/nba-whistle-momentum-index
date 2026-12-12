@@ -867,36 +867,197 @@ def test_coverage_note_on_every_2025_26_result():
     assert "60 of the 85" in note and "2026-05-09" in note and "31 of the 60" in note and "Finals" in note
 
 
-def test_prospective_registry_absent_means_no_prospective_season(tmp_path):
-    assert foul_runner.prospective_registry(tmp_path) is None
-    directory = tmp_path / foul_runner.PROSPECTIVE_RELDIR
-    directory.mkdir(parents=True)
-    registry = {"schema": foul_runner.PROSPECTIVE_SCHEMA, "season": "2026-27",
-                "archives": [{"file": "cdnnba_2026.tar.xz", "sha256": "a" * 64, "source": "upstream"}],
-                "stage1": {"ledger_sha256": "b" * 64, "metadata_sha256": "c" * 64, "selected_rows_sha256": "d" * 64}}
-    data = json.dumps(registry).encode()
-    (directory / foul_runner.PROSPECTIVE_REGISTRY).write_bytes(data)
-    (directory / foul_runner.PROSPECTIVE_RECEIPT).write_text(json.dumps({"registry_sha256": "0" * 64}))
-    with pytest.raises(foul_runner.RunnerRefusal, match="receipt"):
-        foul_runner.prospective_registry(tmp_path)
+# --- prospective season (spec prospective_protocol()['runner'], amendment foul-predictor-v1.1) ---------------------
+
+PROSPECTIVE_BUILD_REL = "output/foul-study/prospective/stage2"
+PROSPECTIVE_METADATA_REL = "output/foul-study/prospective/stage1/metadata/games.csv"
+
+
+def write_prospective(work: pathlib.Path) -> types.SimpleNamespace:
+    """A complete synthetic registry under ``work`` (foul_prospective.declare/record_stage1) and a synthetic
+    prospective Stage 2 build of 2026-27 (features, lineups, targets and an event store written through foul_lock,
+    receipts chained to the registry) that ``foul_prospective.verify_stage2`` accepts. Needs foul_lock.REPO_ROOT =
+    ``work``."""
     import hashlib
-    (directory / foul_runner.PROSPECTIVE_RECEIPT).write_text(json.dumps(
-        {"registry_sha256": hashlib.sha256(data).hexdigest()}))
-    assert foul_runner.prospective_registry(tmp_path)["registry"]["season"] == "2026-27"
+
+    from whistle_research import foul_prospective as fp, foul_sequences
+
+    def sha(data):
+        return hashlib.sha256(data).hexdigest()
+    metadata = work / PROSPECTIVE_METADATA_REL
+    metadata.parent.mkdir(parents=True)
+    metadata.write_text("game_id,season,crew\n0022600001,2026-27,7|8|9\n0022600002,2026-27,\n")
+    officials = metadata.parent / "pbp_officials.csv"
+    officials.write_text("game_id\n")
+    archives = [{"file": name, "commit": "1" * 40, "bytes": 1000 + i, "sha256": f"{i + 10:x}" * 64}
+                for i, name in enumerate(sorted(fp.EXPECTED_ARCHIVES))]
+    fp.declare(work, archives, cup_final={"date": "2026-12-15", "teams": [1610612737, 1610612738]},
+               cup_final_source="synthetic registry (runner tests)")
+    stage1 = {"parser_version": "canonical_candidate_v8", **{k: "0" * 64 for k in fp.STAGE1_HASH_KEYS},
+              "metadata_sha256": sha(metadata.read_bytes()), "pbp_officials_sha256": sha(officials.read_bytes()),
+              "builder_sha256": {m: "1" * 64 for m in fp.BUILDER_MODULES}}
+    fp.record_stage1(work, stage1)
+    info = fp.read_registry(work, require_stage1=True)
+    features, lineups, targets = synthetic()
+    keep = features["season"] == "2024-25"
+    relabel = {"season": "2026-27", "date": lambda f: f["date"].str.replace("2024-", "2026-", regex=False),
+               "game_id": lambda f: f["game_id"].str.replace("0022400", "0022600").str.replace("0042400", "0042600")}
+    features, lineups, targets = (f[keep.to_numpy()].assign(**{k: v for k, v in relabel.items() if k in f.columns})
+                                  for f in (features, lineups, targets))
+    out = work / PROSPECTIVE_BUILD_REL
+    state, sequences, feature_dir = (out / name for name in fp.STAGE2_DIRS)
+    pad = {"pad_per_row": 4096}
+    foul_lock.write_locked_frame(features, state, "state", **pad)
+    foul_lock.write_targets(targets, state, **pad)
+    foul_lock.write_locked_arrays(sequences, foul_sequences.EVENTS_TABLE,
+                                  {"synthetic_2026": (fp.SEASON, b"\0" * 64, 1)}, **pad)
+    foul_lock.write_locked_frame(features, feature_dir, foul_freeze.FEATURE_TABLE, **pad)
+    foul_lock.write_locked_frame(lineups, feature_dir, foul_freeze.LINEUP_TABLE, **pad)
+    foul_lock.write_targets(targets, feature_dir, **pad)
+    here = pathlib.Path(fp.__file__).parent
+    modules = lambda *names: {n: sha((here / f"{n}.py").read_bytes()) for n in names}  # noqa: E731
+    file_sha = lambda path: sha(path.read_bytes())  # noqa: E731
+    s1 = info["stage1"]
+    common = {"ledger_file_sha256": s1["ledger_sha256"], "rows_selected_file_sha256": s1["selected_rows_file_sha256"],
+              "metadata_sha256": s1["metadata_sha256"], "cohort_receipt_sha256": s1["cohort_receipt_sha256"],
+              "archives": {n: {"sha256": r["sha256"], "bytes": r["bytes"]} for n, r in info["archives"].items()}}
+    (state / "receipt.json").write_text(json.dumps({
+        "ok": True, "module_sha256": modules("foul_state", "foul_lock"),
+        "inputs": {**common, "team_foul_states_file_sha256": s1["team_foul_states_file_sha256"]},
+        "outputs": {rel: file_sha(state / rel) for rel in ("locked/state/manifest.json", "targets/manifest.json")}}))
+    (sequences / "receipt.json").write_text(json.dumps({
+        "ok": True, "module_sha256": modules("foul_sequences"), "inputs": common,
+        "events_manifest_sha256": foul_lock.locked_manifest_sha256(sequences, foul_sequences.EVENTS_TABLE)}))
+    (feature_dir / "receipt.json").write_text(json.dumps({
+        "ok": True, "module_sha256": modules("foul_features"),
+        "inputs": {"state_dir_files_sha256": {"receipt.json": file_sha(state / "receipt.json")},
+                   "metadata_sha256": s1["metadata_sha256"], "pbp_officials_sha256": s1["pbp_officials_sha256"]},
+        "features_manifest_sha256": foul_lock.locked_manifest_sha256(feature_dir, foul_freeze.FEATURE_TABLE),
+        "lineups_manifest_sha256": foul_lock.locked_manifest_sha256(feature_dir, foul_freeze.LINEUP_TABLE),
+        "targets_manifest_sha256": file_sha(feature_dir / "targets" / "manifest.json")}))
+    fp._write_build_record(info, out, {k: s1[k] for k in fp.STAGE1_PROVENANCE_KEYS}, [fp.SEASON])
+    fp.verify_stage2(work, out)
+    return types.SimpleNamespace(build=out, metadata=metadata, rows=len(features))
 
 
-def test_prospective_scoring_fails_closed_without_registry_or_lock_phase_3(monkeypatch, tmp_path):
-    monkeypatch.setattr(foul_runner, "prospective_registry", lambda root=None: None)
+def _phase3_test_double(monkeypatch):
+    """foul_lock.lock_state with phase 3 lifted (the dry-run requirement's test double); phases 1 and 2 as derived."""
+    real = foul_lock.lock_state
+
+    def lifted():
+        state = real()
+        state["phase3"] = {**state["phase3"], "lifted": True, "reason": "test double: phase 3 lifted"}
+        state["locked_seasons"] = [s for s in state["locked_seasons"] if s != foul_runner.PROSPECTIVE_SEASON]
+        if foul_runner.PROSPECTIVE_SEASON not in state["readable_seasons"]:
+            state["readable_seasons"] = [*state["readable_seasons"], foul_runner.PROSPECTIVE_SEASON]
+        return state
+    monkeypatch.setattr(foul_lock, "lock_state", lifted)
+
+
+def test_prospective_path_finds_2026_27_only_through_the_v1_1_interface():
+    """No Stage 4 module reads foul_lock.SEASONS (which never lists 2026-27), and the runner has no registry reader
+    of its own (spec prospective_protocol()['runner'])."""
+    for name in ("foul_runner", "foul_model", "foul_analysis", "foul_eval", "foul_seqmodel", "foul_freeze",
+                 "foul_crowd"):
+        tree = ast.parse((PACKAGE / f"{name}.py").read_text())
+        used = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Attribute) and node.attr == "SEASONS"
+                and isinstance(node.value, ast.Name) and node.value.id == "foul_lock"]
+        assert not used, f"{name} reads foul_lock.SEASONS at lines {used}"
+    text = (PACKAGE / "foul_runner.py").read_text()
+    assert "def prospective_registry" not in text and "registry.json" not in text
+    for call in ("foul_prospective.read_registry(root, require_stage1=True)", "foul_prospective.verify_stage2(",
+                 "foul_lock.study_seasons()", '["phase3"]', "foul_lock.phase3_record(",
+                 "foul_lock.prospective_output_problems(output)"):
+        assert call in text.replace("lock.get(\"phase3\")", "lock[\"phase3\"]"), call
+
+
+def test_prospective_scoring_fails_closed_without_a_verified_registry(monkeypatch, tmp_path):
+    from whistle_research import foul_prospective
+
+    monkeypatch.setattr(foul_lock, "REPO_ROOT", tmp_path)
     with pytest.raises(foul_runner.RunnerRefusal, match="no prospective registry"):
-        foul_runner.score_prospective(tmp_path / "manifest.json", tmp_path / "out")
-    monkeypatch.setattr(foul_runner, "prospective_registry", lambda root=None: {"registry": {}, "dir": "x",
-                                                                               "registry_sha256": "0" * 64})
-    assert "2026-27" not in foul_lock.SEASONS
-    with pytest.raises(foul_runner.RunnerRefusal, match="phase 3"):
-        foul_runner.score_prospective(tmp_path / "manifest.json", tmp_path / "out")
+        foul_runner.score_prospective(tmp_path / "manifest.json", tmp_path / "out", tmp_path / "b", tmp_path / "m")
+
+    def broken(root, require_stage1=False):
+        raise foul_prospective.ProspectiveError("the registry is a draft")
+    monkeypatch.setattr(foul_prospective, "read_registry", broken)
+    with pytest.raises(foul_runner.RunnerRefusal, match="does not verify: the registry is a draft"):
+        foul_runner.score_prospective(tmp_path / "manifest.json", tmp_path / "out", tmp_path / "b", tmp_path / "m")
+    monkeypatch.setattr(foul_prospective, "read_registry", lambda root, require_stage1=False: {"stage1": {}})
+    monkeypatch.setattr(foul_lock, "study_seasons", lambda: tuple(foul_lock.SEASONS))
+    with pytest.raises(foul_runner.RunnerRefusal, match="not a study season"):
+        foul_runner.score_prospective(tmp_path / "manifest.json", tmp_path / "out", tmp_path / "b", tmp_path / "m")
+    assert not (tmp_path / "out").exists()
     assert foul_runner.prospective_state({"season": "2026-27", "bar": {
         "skill": 0.01, "delta_interval_95": [-0.01, -0.001], "statistical": True, "practical": False}})["state"] == \
         "statistical_only"
+
+
+def test_prospective_scoring_once_from_the_verified_build(study, monkeypatch):
+    """Spec freeze_protocol()['pre_freeze_requirements'][2] in miniature: a synthetic verified registry and build;
+    refused while phase 3 is in force and before any record is written; completed with every output when a test
+    double lifts phase 3, without moving HEAD off the tag; a second scoring is refused."""
+    study.freeze()
+    tag_commit = git(study.work, "rev-parse", "HEAD").strip()
+    world = write_prospective(study.work)
+    args = (study.manifest, study.out("2026-27"), world.build, world.metadata)
+    # The build and metadata must verify: another metadata file is refused.
+    other = world.metadata.with_name("other.csv")
+    other.write_text("game_id,crew\n")
+    with pytest.raises(foul_runner.RunnerRefusal, match="metadata"):
+        foul_runner.score_prospective(study.manifest, study.out("x"), world.build, other)
+    # Phase 3 in force (the registry is not on origin/main): refused before any record.
+    with pytest.raises(foul_runner.RunnerRefusal, match="phase 3 holds 2026-27"):
+        foul_runner.score_prospective(*args)
+    # Output inside the checkout but outside output/: refused before the marker.
+    with pytest.raises(foul_runner.RunnerRefusal, match="prospective output directory is not allowed"):
+        foul_runner.score_prospective(study.manifest, study.work / "results-2026-27", world.build, world.metadata)
+    assert not foul_runner._attempt_marker("2026-27").exists() and not foul_runner.ledger_path().exists()
+    assert not study.out("2026-27").exists()
+
+    _phase3_test_double(monkeypatch)
+    analysis = sys.modules["whistle_research.foul_analysis"]
+    stand_in = analysis.primary
+    monkeypatch.setattr(analysis, "primary", lambda ctx: {**stand_in(ctx), "bar": {
+        "skill": 0.01, "delta_interval_95": [-0.01, -0.002], "statistical": True, "practical": False}})
+    before = len(foul_lock.access_log())
+    receipt = foul_runner.score_prospective(*args)
+    assert receipt["status"] == "completed", (receipt["failed_steps"], receipt["integrity_problems"])
+    assert receipt["mode"] == "prospective" and receipt["season"] == "2026-27"
+    assert receipt["prospective_state"]["state"] == "statistical_only"
+    assert receipt["lock"]["phase3"]["lifted"] is True and receipt["ledger_ref"] == foul_runner.PROSPECTIVE_RECORD_REF
+    assert receipt["registry"]["registry_sha256"] and receipt["prospective_build"]["seasons"] == ["2026-27"]
+    written = json.loads((study.out("2026-27") / "receipt.json").read_text())
+    assert written["registry"] == receipt["registry"] and written["prospective_build"] == receipt["prospective_build"]
+    assert written["lock"]["phase3"]["lifted"] is True
+    assert receipt["predictions"]["rows"] == world.rows
+    reads = foul_lock.access_log()[before:]
+    build = str(world.build / "features")
+    scored = [r for r in reads if "2026-27" in r["seasons"]]
+    assert scored and all(r["seasons"] == ["2026-27"] for r in scored)
+    assert all(str(r.get("target_dir") or r.get("dir")).startswith(build) for r in scored)
+    assert all(r.get("prospective_build_sha256") == receipt["prospective_build"]["build_sha256"] for r in scored)
+    training = [r for r in reads if "2026-27" not in r["seasons"]]
+    assert training and all(r["seasons"] == sorted(foul_archives.TRAINING) for r in training)
+    assert not any(str(r.get("target_dir") or r.get("dir")).startswith(build) for r in training)
+    # HEAD is still the tag commit (phase 3); the records are committed on the runner's ref.
+    assert git(study.work, "rev-parse", "HEAD").strip() == tag_commit
+    assert git(study.work, "log", "--format=%s", foul_runner.PROSPECTIVE_RECORD_REF, "-2").splitlines() == [
+        f"foul-runner: scoring_completed 2026-27 completed ({receipt['attempt_id']})",
+        f"foul-runner: scoring_started 2026-27 ({receipt['attempt_id']})"]
+    assert [e["event"] for e in foul_runner.ledger_entries()] == ["scoring_started", "scoring_completed"]
+    assert git(study.work, "show", f"{foul_runner.PROSPECTIVE_RECORD_REF}:{foul_runner.LEDGER_RELPATH}") == \
+        foul_runner.ledger_path().read_text()
+    assert git(study.work, "diff", "--cached", "--name-only") == ""
+    # A second scoring is refused (marker, ledger and the committed record).
+    with pytest.raises(foul_runner.RunnerRefusal, match="2026-27"):
+        foul_runner.score_prospective(study.manifest, study.out("again"), world.build, world.metadata)
+    foul_runner._attempt_marker("2026-27").unlink()
+    git(study.work, "rm", "--quiet", "--cached", "--ignore-unmatch", foul_runner.LEDGER_RELPATH)
+    foul_runner.ledger_path().unlink()
+    with pytest.raises(foul_runner.RunnerRefusal, match=r"already has a scoring receipt.*commit"):
+        foul_runner.score_prospective(study.manifest, study.out("again"), world.build, world.metadata)
+    assert not study.out("again").exists()
 
 
 def test_build_manifest_refuses_a_spec_with_another_analysis_list(study):
@@ -1229,6 +1390,26 @@ def test_run_lock_scope_serves_summaries_without_git(monkeypatch):
     with pytest.raises(foul_analysis.AnalysisError):
         with foul_analysis.lock_scope({"phase_in_force": None}):
             pass
+
+
+def test_run_lock_scope_knows_2026_27_only_through_study_seasons(monkeypatch):
+    """v1.1: the run scope's known seasons are foul_lock.study_seasons() (read once), never foul_lock.SEASONS."""
+    foul_analysis = pytest.importorskip("whistle_research.foul_analysis")
+    monkeypatch.setattr(foul_lock, "lock_state", lambda: pytest.fail("lock re-derived from git inside the scope"))
+    state = {"phase_in_force": None, "locked_seasons": [], "readable_seasons": [*foul_lock.SEASONS, "2026-27"]}
+    with foul_analysis.lock_scope(state):
+        with pytest.raises(foul_lock.OutcomeLocked, match="unknown"):
+            foul_analysis.guard("2026-27")  # no verified registry in this checkout: not a study season
+    calls = []
+    monkeypatch.setattr(foul_lock, "study_seasons", lambda: calls.append(1) or (*foul_lock.SEASONS, "2026-27"))
+    with foul_analysis.lock_scope(state):
+        assert foul_analysis.guard("2026-27") == ("2026-27",)
+        assert foul_analysis.guard(["2026-27", "2023-24"]) == ("2023-24", "2026-27")
+    assert calls == [1]
+    with foul_analysis.lock_scope({**state, "readable_seasons": list(foul_lock.SEASONS),
+                                   "locked_seasons": ["2026-27"]}):
+        with pytest.raises(foul_lock.OutcomeLocked, match="locked"):
+            foul_analysis.guard("2026-27")
 
 
 def test_freeze_binding_checks_split_training_seasons_and_metadata(tmp_path):

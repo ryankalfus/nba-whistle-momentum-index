@@ -66,13 +66,25 @@ primary results (each checked against the ledger hashes and scored under the
 currently verified freeze) through the decision hook and records the decision once. Every 2025-26 result carries the
 playoff coverage statement (``PLAYOFF_GAP_2025_26``).
 
-``score_prospective(freeze_manifest, output)`` (CLI ``--prospective``) scores
-2026-27 once (k = 3) from the data-only registry in
-``research/foul_prospective_2026_27/`` (``prospective_registry``; absent = no
-prospective season), from a clean checkout of the freeze tag, and records
-``foul_spec.prospective_state``; it never changes the bar decision. It fails
-closed until ``foul_lock`` implements outcome-lock phase 3 (the pre-freeze
-amendment ``foul-predictor-v1.1``, spec section 12).
+``score_prospective(freeze_manifest, output, build_dir, metadata)`` (CLI
+``--prospective``) scores 2026-27 once (k = 3) and records
+``foul_spec.prospective_state``; it never changes the bar decision. It finds
+2026-27, its tables and the lock only through
+``foul_spec.prospective_protocol()["runner"]`` (amendment
+``foul-predictor-v1.1``): ``foul_prospective.read_registry(REPO_ROOT,
+require_stage1=True)`` and ``foul_prospective.verify_stage2`` (the scored
+season's features, lineups, targets and event store come from that verified
+prospective Stage 2 build; the training seasons' from the frozen
+``features_v5``), ``foul_lock.study_seasons()`` and
+``foul_lock.lock_state()["phase3"]["lifted"]``, ``foul_lock.phase3_record`` for
+the ledger and attempt marker it writes, and
+``foul_lock.prospective_output_problems(output)``, empty before the marker;
+never ``foul_lock.SEASONS`` or a registry reader of its own. Phase 3 requires
+``HEAD`` to stay the tag commit, so the prospective single-scoring records are
+committed on the local ref ``PROSPECTIVE_RECORD_REF`` (plumbing only: ``HEAD``,
+the index and the working tree are untouched), never on ``HEAD``; the crews of
+2026-27 (analysis J) come from the prospective Stage 1 metadata file whose
+sha256 the verified registry records.
 
 ``run_dev(model_dir, features_dir, output)`` (CLI ``--dev``) runs the same
 pipeline on the development split (train 2020-21, score 2021-22) with
@@ -143,7 +155,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from whistle_research import foul_freeze, foul_guard, foul_lock, foul_spec
+from whistle_research import foul_freeze, foul_guard, foul_lock, foul_prospective, foul_spec
 
 RUNNER_VERSION = "foul-runner-v1"
 LEDGER_VERSION = "foul-scoring-ledger-v1"
@@ -305,7 +317,7 @@ class ScoringContext:
         allowed = set(self.split.train_seasons) | {self.season}
         if not requested or set(requested) - allowed:
             raise ScoringError(f"hooks may load targets only for {sorted(allowed)}; asked for {requested}")
-        return foul_lock.load_targets(self.inputs["features"], requested, purpose=f"{RUNNER_VERSION}: {purpose}")
+        return load_target_rows(self, requested, purpose)
 
 
 # --- small helpers -----------------------------------------------------------------
@@ -498,13 +510,48 @@ def load_season_inputs(features_dir: Path, season: str, files: Mapping) -> tuple
     return load_feature_tables(features_dir, [season], files, f"the scored season {season}")
 
 
-def load_run_inputs(mode: str, features_dir: Path, season: str, train_seasons, files: Mapping) -> dict:
-    """The scored season's and the training seasons' feature and lineup rows, read together (two locked reads):
-    {"season": (features, lineups), "training": (features, lineups)}."""
+def load_run_inputs(mode: str, features_dir: Path, season: str, train_seasons, files: Mapping,
+                    scored: Mapping | None = None) -> dict:
+    """The scored season's and the training seasons' feature and lineup rows: {"season": (features, lineups),
+    "training": (features, lineups)}. Read together (two locked reads), except for the prospective season, whose rows
+    come from the verified prospective Stage 2 build (``scored``: {"features": dir, "files": manifest hashes}) while
+    the training rows come from the frozen feature run (four locked reads)."""
+    if scored is not None:
+        training = locked_read(mode, "training features and lineups", lambda: load_feature_tables(
+            features_dir, train_seasons, files, "the training seasons"))
+        season_tables = locked_read(mode, "scored features and lineups", lambda: load_feature_tables(
+            Path(scored["features"]), [season], scored["files"],
+            f"the scored season {season} (verified prospective build)"))
+        return {"season": season_tables, "training": training}
     features, lineups = locked_read(mode, "features and lineups", lambda: load_feature_tables(
         features_dir, [season, *train_seasons], files, f"the scored season {season} and the training seasons"))
     return {"season": season_rows(features, lineups, season),
             "training": season_rows(features, lineups, train_seasons)}
+
+
+def _targets_dir(ctx: ScoringContext, season: str) -> Path:
+    """Where ``season``'s targets are read: the verified prospective build for the prospective season, the frozen
+    feature run otherwise."""
+    if ctx.mode == "prospective" and season == ctx.season:
+        return Path(ctx.inputs["prospective_features"])
+    return Path(ctx.inputs["features"])
+
+
+def load_target_rows(ctx: ScoringContext, seasons, purpose: str):
+    """Targets of ``seasons`` through ``foul_lock.load_targets``: one read per target store (one in final and
+    development runs; the prospective season's store and the frozen training store in a prospective run)."""
+    import pandas as pd
+
+    groups = {}
+    for season in seasons:
+        groups.setdefault(_targets_dir(ctx, season), []).append(season)
+    frames = [foul_lock.load_targets(directory, group, purpose=f"{RUNNER_VERSION}: {purpose}")
+              for directory, group in groups.items()]
+    if len(frames) == 1:
+        return frames[0]
+    combined = pd.concat(frames, ignore_index=True)
+    combined.attrs["foul_lock"] = {"reads": [dict(f.attrs.get("foul_lock", {})) for f in frames]}
+    return combined
 
 
 def _check_predictions(frame, keys, step: str) -> list[str]:
@@ -574,11 +621,9 @@ def load_outcomes(ctx: ScoringContext) -> tuple:
 
     One ``foul_lock.load_targets`` read for the scored season and the training seasons; the training targets are kept
     in ``ctx.cache["training_targets"]`` for the secondary analyses."""
-    features_dir = ctx.inputs["features"]
     seasons = [ctx.season, *ctx.split.train_seasons]
-    everything = locked_read(ctx, "targets", lambda: foul_lock.load_targets(
-        features_dir, seasons, purpose=f"{RUNNER_VERSION} {ctx.mode}: score {ctx.season} (with the pooled training "
-                                       "base rate)"))
+    everything = locked_read(ctx, "targets", lambda: load_target_rows(
+        ctx, seasons, f"{ctx.mode}: score {ctx.season} (with the pooled training base rate)"))
     if "season" not in everything.columns:
         raise ScoringError("the target store lacks the season column")
     record = dict(everything.attrs.get("foul_lock", {}))
@@ -1281,9 +1326,20 @@ def _metadata(ctx: ScoringContext):
 
 
 def _crews(ctx: ScoringContext) -> dict:
-    """{game_id: crew} from the Stage 1 metadata (outcome-free): the owner's crew rule, whatever its source."""
+    """{game_id: crew} from the Stage 1 metadata (outcome-free): the owner's crew rule, whatever its source. In a
+    prospective run the games absent from the bound metadata (2026-27) take their crews from the prospective Stage 1
+    metadata file, whose sha256 the verified registry records (checked before the attempt marker)."""
+    import pandas as pd
+
     meta = _metadata(ctx)
-    return dict(zip(meta["game_id"], meta["crew"]))
+    crews = dict(zip(meta["game_id"], meta["crew"]))
+    if ctx.mode == "prospective":
+        path = Path(ctx.inputs.get("prospective_metadata") or "")
+        if not path.is_file():
+            raise ScoringError("the prospective Stage 1 metadata (2026-27 crews) is required for the referee analysis")
+        extra = pd.read_csv(path, dtype=str, keep_default_na=False, usecols=["game_id", "crew"])
+        crews.update({g: c for g, c in zip(extra["game_id"], extra["crew"]) if g not in crews})
+    return crews
 
 
 def step_referees(ctx: ScoringContext) -> dict:
@@ -1313,7 +1369,9 @@ def _crowd(ctx: ScoringContext, seasons) -> object:
     directory = ctx.inputs.get("crowd")
     if directory is None:
         raise ScoringError("the 'crowd' input (Stage 2 crowd directory) is required")
-    every = sorted({*ctx.split.train_seasons, ctx.season})
+    # The prospective build has no crowd table (foul_prospective builds state, sequences and features only), so a
+    # prospective run reads the training seasons' crowd rows alone; K reports the scored season's L2M part as missing.
+    every = sorted({*ctx.split.train_seasons, *(() if ctx.mode == "prospective" else (ctx.season,))})
     table = _cached(ctx, "crowd", lambda: locked_read(ctx, "crowd", lambda: load_crowd(Path(directory), every)))
     wanted = [seasons] if isinstance(seasons, str) else list(seasons)
     return table[table["season"].astype(str).isin(wanted)].reset_index(drop=True)
@@ -1517,14 +1575,15 @@ def freeze_pin_problems(entries, freeze: Mapping) -> list[str]:
     return problems
 
 
-def check_ledger(season: str, *, remote: bool, freeze: Mapping | None = None) -> dict:
+def check_ledger(season: str, *, remote: bool, freeze: Mapping | None = None, prospective: bool = False) -> dict:
     """Refuse if ``season`` was ever scored (working tree, HEAD, any committed version reachable from a local ref or
     reflog, origin/main) or the ledger is uncommitted; with ``freeze``, also refuse if any entry was made under
-    another freeze."""
+    another freeze. ``prospective``: the run is a clean checkout of the tag (HEAD = the tag commit, phase 3), so the
+    working-tree ledger may instead equal origin/main's committed ledger (checked when ``remote``)."""
     path = ledger_path()
     local = path.read_bytes() if path.is_file() else None
     head = _committed("HEAD")
-    if local != head:
+    if local != head and not prospective:
         raise RunnerRefusal("the scoring ledger has uncommitted changes; commit it before scoring")
     sources = {"working_tree": _parse_ledger(local, "the working tree"), "HEAD": _parse_ledger(head, "HEAD")}
     for commit, entries in _ledger_history().items():
@@ -1537,6 +1596,9 @@ def check_ledger(season: str, *, remote: bool, freeze: Mapping | None = None) ->
                                 f"{exc}") from None
         where = f"{foul_freeze.REMOTE}/{LEDGER_REMOTE_BRANCH}"
         sources[where] = _parse_ledger(data if found else None, where)
+        if prospective and local not in (head, data if found else None):
+            raise RunnerRefusal(f"the scoring ledger differs from HEAD and from {where}; the prospective run starts "
+                                "from one of them")
     for where, entries in sources.items():
         if any(e.get("season") == season and e.get("event") != "decision_recorded" for e in entries):
             raise RunnerRefusal(f"{season} already has a scoring receipt in the ledger ({where}); "
@@ -1574,6 +1636,73 @@ def commit_paths(paths, message: str) -> str:
     if head is None:
         raise RunnerRefusal("git cannot resolve the new commit")
     return head.strip()
+
+
+def _tree_with(base: str | None, parts: list[str], blob: str) -> str:
+    """Object id of tree ``base`` (None: empty) with the path ``parts`` set to the regular-file blob ``blob`` (git
+    plumbing only: no index, HEAD or working-tree change)."""
+    entries = {}
+    if base is not None:
+        listing = foul_freeze._git("ls-tree", "-z", base)
+        if listing is None:
+            raise RunnerRefusal(f"git cannot list tree {base}")
+        for record in filter(None, listing.split("\0")):
+            head, _, name = record.partition("\t")
+            entries[name] = head
+    name, rest = parts[0], parts[1:]
+    if rest:
+        current = entries.get(name, "").split()
+        sub = current[2] if len(current) == 3 and current[1] == "tree" else None
+        entries[name] = f"040000 tree {_tree_with(sub, rest, blob)}"
+    else:
+        entries[name] = f"100644 blob {blob}"
+    out = foul_freeze._git("mktree", "-z", stdin="".join(f"{head}\t{n}\0" for n, head in entries.items()).encode())
+    if out is None or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", out.decode().strip()):
+        raise RunnerRefusal("git mktree failed")
+    return out.decode().strip()
+
+
+def record_paths(paths, message: str, ref: str) -> str:
+    """Commit exactly ``paths`` (repository-relative, their working-tree bytes) on the local ``ref`` (parent: the
+    ref's tip, else HEAD) with git plumbing; HEAD, the index and the working tree are untouched. Used for the
+    prospective season, whose lock phase 3 requires HEAD to stay the tag commit; ``_ledger_history`` (every local
+    ref and reflog) then sees the ledger versions committed here. Returns the new commit id."""
+    tip = foul_freeze._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    parent = (tip or foul_freeze._git("rev-parse", "--verify", "--quiet", "HEAD^{commit}") or "").strip()
+    tree = foul_freeze._git("rev-parse", "--verify", "--quiet", f"{parent}^{{tree}}") if parent else None
+    if not parent or tree is None:
+        raise RunnerRefusal(f"git cannot resolve the parent of {ref}")
+    tree = tree.strip()
+    for rel in [str(p) for p in paths]:
+        data = (foul_freeze._repo_root() / rel).read_bytes()
+        blob = foul_freeze._git("hash-object", "-w", "--stdin", stdin=data)
+        if blob is None:
+            raise RunnerRefusal(f"git hash-object failed for {rel}")
+        tree = _tree_with(tree, rel.split("/"), blob.decode().strip())
+    commit = foul_freeze._git(*_git_identity(), "commit-tree", tree, "-p", parent, "-m", message)
+    if commit is None:
+        raise RunnerRefusal(f"git commit-tree failed for {paths}")
+    commit = commit.strip()
+    if foul_freeze._git("update-ref", "-m", message, ref, commit, *((tip.strip(),) if tip else ("",))) is None:
+        raise RunnerRefusal(f"git update-ref {ref} failed")
+    return commit
+
+
+def _record(season: str, paths, message: str) -> str:
+    """The runner's commit of its single-scoring records: on HEAD (test seasons), on ``PROSPECTIVE_RECORD_REF``
+    without moving HEAD (the prospective season, lock phase 3)."""
+    if season == PROSPECTIVE_SEASON:
+        return record_paths(paths, message, PROSPECTIVE_RECORD_REF)
+    return commit_paths(paths, message)
+
+
+def _committed_base(season: str) -> bytes | None:
+    """The committed ledger an append for ``season`` must start from: HEAD's, or for the prospective season the
+    tip of ``PROSPECTIVE_RECORD_REF`` when it exists."""
+    if season == PROSPECTIVE_SEASON and foul_freeze._git("rev-parse", "--verify", "--quiet",
+                                                         f"{PROSPECTIVE_RECORD_REF}^{{commit}}") is not None:
+        return _committed(PROSPECTIVE_RECORD_REF)
+    return _committed("HEAD")
 
 
 def _marker_rel(season: str) -> str:
@@ -1791,29 +1920,45 @@ def freeze_binding_problems(model_dir, features_dir, inputs: Mapping) -> list[st
 REQUIRED_INPUTS = ("sequences", "crowd", "metadata")
 
 
-def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
+def _score_season(season: str, freeze_manifest, output, *, mode: str, prospective: Mapping | None = None) -> dict:
     """Score one season exactly once: refusals and the completeness preflight, then the attempt marker and the
     ``scoring_started`` ledger entry (committed) BEFORE any feature, lineup or target of the season is read, then the
-    run under the lock state evaluated before the marker."""
+    run under the lock state evaluated before the marker. ``prospective`` (mode ``prospective``) is
+    ``prospective_inputs``: the verified prospective build and metadata of 2026-27."""
     from whistle_research import foul_analysis
 
     foul_guard.install()
+    if (mode == "prospective") != (prospective is not None) or (mode == "prospective") != (
+            season == PROSPECTIVE_SEASON):
+        raise RunnerRefusal("only the prospective mode scores the prospective season, with its verified inputs")
     violations_before, access_before = len(foul_guard.violations()), len(foul_lock.access_log())
     retries_before = len(_RETRIES)
     started_at, clock = _now(), time.perf_counter()
     output, output_rel = _repo_output(output)
+    records = [LEDGER_RELPATH, _marker_rel(season)]
+    if mode == "prospective":
+        # spec prospective_protocol()['runner']: the output may not make phase 3 lock again, and every file the run
+        # writes into the checkout must be one of its single-scoring records.
+        problems = foul_lock.prospective_output_problems(output)
+        if problems:
+            raise RunnerRefusal(f"the prospective output directory is not allowed: {problems}")
+        if not all(foul_lock.phase3_record(rel) for rel in records):
+            raise RunnerRefusal(f"the runner's records {records} are not phase-3 single-scoring records")
     canonical = _refuse_unless_canonical(freeze_manifest)
-    check_ledger(season, remote=False)
+    check_ledger(season, remote=False, prospective=mode == "prospective")
     manifest, report, manifest_bytes = _verified_manifest(canonical)
     freeze = {"manifest_sha256": report["manifest_sha256"], "tag_commit": report["tag_commit"],
               "spec_sha256": manifest["spec"]["spec_sha256"]}
-    ledger_state = check_ledger(season, remote=True, freeze=freeze)
+    ledger_state = check_ledger(season, remote=True, freeze=freeze, prospective=mode == "prospective")
     resolved = preflight(PREDICTOR_HOOKS, ANALYSIS_HOOKS, final=True)
     stale = foul_freeze.loaded_module_problems(manifest)
     if stale:
         raise RunnerRefusal(f"imported modules differ from the frozen bytes: {stale}")
     lock = foul_lock.lock_state()
-    if lock["phase_in_force"] is not None or season in lock["locked_seasons"] or season not in foul_lock.SEASONS:
+    if mode == "prospective":
+        if (lock.get("phase3") or {}).get("lifted") is not True:
+            raise RunnerRefusal(f"outcome-lock phase 3 holds {season}: {(lock.get('phase3') or {}).get('reason')}")
+    if lock["phase_in_force"] is not None or season in lock["locked_seasons"] or season not in foul_lock.study_seasons():
         raise RunnerRefusal(f"the outcome lock still holds {season} ({lock['locked_seasons']})")
     model_dir = foul_freeze.repo_path(manifest["models"]["dir"])
     features_dir = foul_freeze.repo_path(manifest["features"]["dir"])
@@ -1827,6 +1972,12 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
                                                                        else ())))
     if unclean:
         raise RunnerRefusal(f"scoring runs from a clean checkout of the freeze tag: {unclean}")
+    scored = None
+    if prospective is not None:  # the scored season's tables: the verified prospective build, never features_v5
+        inputs = {**inputs, "sequences": Path(prospective["sequences"]),
+                  "prospective_features": Path(prospective["features"]),
+                  "prospective_metadata": Path(prospective["metadata"])}
+        scored = {"features": prospective["features"], "files": prospective["files"]}
     split = final_split(season)
     attempt = uuid.uuid4().hex
     common = {"season": season, "attempt_id": attempt, "runner_version": RUNNER_VERSION, "mode": mode, **freeze,
@@ -1842,11 +1993,12 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
     ctx, scope, commits = None, None, {}
     try:
         # Committed before any row is read: a reset of the working tree cannot hide the start (review finding L-8).
-        commits["scoring_started"] = commit_paths([LEDGER_RELPATH, _marker_rel(season)],
-                                                  f"foul-runner: scoring_started {season} ({attempt})")
+        # The prospective season commits on PROSPECTIVE_RECORD_REF: phase 3 needs HEAD to stay the tag commit.
+        commits["scoring_started"] = _record(season, records, f"foul-runner: scoring_started {season} ({attempt})")
         with foul_analysis.lock_scope(lock) as scope:
             load_start = time.perf_counter()
-            tables = load_run_inputs(mode, features_dir, season, split.train_seasons, manifest["features"]["files"])
+            tables = load_run_inputs(mode, features_dir, season, split.train_seasons, manifest["features"]["files"],
+                                     scored=scored)
             features, lineups = tables["season"]
             ctx = ScoringContext(mode=mode, season=season, split=split, model_dir=model_dir, inputs=inputs,
                                  features=features, lineups=lineups, freeze=manifest, lock_state=lock,
@@ -1859,7 +2011,7 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
                        "error": f"{type(exc).__name__}: {exc}", "output_files": _output_hashes(output),
                        "failed_steps": [], "integrity_problems": []})
         try:
-            commit_paths([LEDGER_RELPATH], f"foul-runner: scoring_completed {season} aborted ({attempt})")
+            _record(season, [LEDGER_RELPATH], f"foul-runner: scoring_completed {season} aborted ({attempt})")
         except RunnerRefusal:
             pass  # the entry is in the working tree; check_ledger refuses until it is committed
         raise
@@ -1887,6 +2039,9 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
                    "spec_sha256": freeze["spec_sha256"],
                    "verify_checks": {k: v["ok"] for k, v in report["checks"].items()}},
         "lock": {**{k: lock[k] for k in ("lock_version", "phase_in_force", "locked_seasons", "repo_head")},
+                 **({"phase3": {k: (lock.get("phase3") or {}).get(k) for k in (
+                     "lifted", "reason", "registry_sha256", "receipt_sha256", "origin_main", "tag_commit")}}
+                    if mode == "prospective" else {}),
                  "evaluated_before_marker": lock.get("checked_at_utc"),
                  "locked_reads": len(access),
                  "lock_evaluations_after_marker": sum(1 for r in access if r.get("lock_evaluated")),
@@ -1906,9 +2061,17 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
         primary = run["steps"].get(PRIMARY_STEP, {})
         result = (json.loads((output / PRIMARY_STEP / "result.json").read_text(encoding="utf-8"))
                   if primary.get("status") in ("ok", "withheld") else {})
-        receipt["prospective_state"] = (prospective_state(result) if primary.get("status") == "ok"
-                                        and not result.get("withheld") else
-                                        {"state": "withheld", "reason": result.get("reason") or "primary step failed"})
+        if primary.get("status") == "ok" and not result.get("withheld"):
+            try:
+                receipt["prospective_state"] = prospective_state(result)
+            except (KeyError, TypeError, ValueError) as exc:  # reported, never a crash before the ledger entry
+                receipt["prospective_state"] = {"state": "withheld", "reason": f"the primary result has no bar "
+                                                                               f"conditions: {exc!r}"}
+        else:
+            receipt["prospective_state"] = {"state": "withheld",
+                                            "reason": result.get("reason") or "primary step failed"}
+        receipt["registry"] = prospective["registry"]  # in receipt.json, whose sha256 the ledger records
+        receipt["prospective_build"] = prospective["build"]
         receipt["output_files"] = _output_hashes(output)
     receipt_sha = _write_json(output / "receipt.json", receipt)
     append_ledger({"event": "scoring_completed", **common, "at_utc": _now(), "status": status,
@@ -1916,10 +2079,12 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
                    "integrity_problems": problems,
                    **({"prospective_state": receipt["prospective_state"]} if mode == "prospective" else {})})
     try:
-        receipt["ledger_commit"] = commit_paths([LEDGER_RELPATH],
-                                                f"foul-runner: scoring_completed {season} {status} ({attempt})")
+        receipt["ledger_commit"] = _record(season, [LEDGER_RELPATH],
+                                           f"foul-runner: scoring_completed {season} {status} ({attempt})")
     except RunnerRefusal as exc:  # nothing is lost: the entry is in the working tree; commit it by hand
         receipt["ledger_commit"] = f"not committed: {exc}"
+    if mode == "prospective":
+        receipt["ledger_ref"] = PROSPECTIVE_RECORD_REF
     return receipt
 
 
@@ -1946,62 +2111,69 @@ def score(season: str, freeze_manifest, output) -> dict:
 
 PROSPECTIVE_SEASON = foul_spec.PROSPECTIVE_SEASON
 PROSPECTIVE_RELDIR = foul_spec.PROSPECTIVE_DIR
-PROSPECTIVE_REGISTRY = "registry.json"
-PROSPECTIVE_RECEIPT = "receipt.json"
-PROSPECTIVE_SCHEMA = "foul-prospective-registry-v1"
+# Local ref holding the prospective run's ledger and attempt-marker commits (lock phase 3 requires HEAD to stay the
+# freeze tag's commit, so the runner never commits on HEAD for 2026-27). Push it, or the ledger it holds, to main.
+PROSPECTIVE_RECORD_REF = "refs/foul-runner/prospective"
+PROSPECTIVE_FEATURE_DIR = "features"
+PROSPECTIVE_SEQUENCE_DIR = "sequences"
+assert PROSPECTIVE_SEASON == foul_prospective.SEASON and PROSPECTIVE_RELDIR == foul_prospective.REGISTRY_DIR
 
 
-def prospective_registry(root=None) -> dict | None:
-    """The data-only prospective registry, verified against its receipt; None when absent (no prospective season).
+def prospective_inputs(build_dir, metadata) -> dict:
+    """The prospective season and its tables, found only through ``foul_spec.prospective_protocol()['runner']``.
 
-    ``research/foul_prospective_2026_27/registry.json`` (schema ``PROSPECTIVE_SCHEMA``: season, archives with
-    sha256, the Stage 1 ledger/metadata/selected-row hashes and the Stage 2 feature directory of 2026-27) and
-    ``receipt.json`` holding ``registry_sha256``. Any inconsistency refuses (fail closed).
+    ``foul_prospective.read_registry(REPO_ROOT, require_stage1=True)`` (absent = no prospective season; anything
+    unverified refuses), ``foul_lock.study_seasons()`` must list 2026-27, and ``foul_prospective.verify_stage2``
+    must accept ``build_dir`` and record 2026-27. The scored season's features, lineups, targets and event store are
+    read from that build (its manifests' sha256 as ``verify_stage2`` returns them); ``metadata`` (the prospective
+    Stage 1 ``games.csv``, crews of 2026-27 for analysis J) must have the sha256 the registry records. Never
+    ``foul_lock.SEASONS`` (which never lists 2026-27) and no registry reader of the runner's own.
     """
-    directory = Path(root or foul_freeze._repo_root()) / PROSPECTIVE_RELDIR
-    registry_path, receipt_path = directory / PROSPECTIVE_REGISTRY, directory / PROSPECTIVE_RECEIPT
-    if not registry_path.exists() and not receipt_path.exists():
-        return None
+    root = foul_lock.REPO_ROOT
     try:
-        data = registry_path.read_bytes()
-        registry = json.loads(data.decode("utf-8"))
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise RunnerRefusal(f"the prospective registry is unreadable: {exc}") from None
-    if receipt.get("registry_sha256") != hashlib.sha256(data).hexdigest():
-        raise RunnerRefusal("the prospective registry does not match its receipt")
-    if registry.get("schema") != PROSPECTIVE_SCHEMA or registry.get("season") != PROSPECTIVE_SEASON:
-        raise RunnerRefusal("the prospective registry is not a 2026-27 foul-prospective-registry-v1")
-    archives = registry.get("archives")
-    if not isinstance(archives, list) or not archives or not all(
-            isinstance(a, Mapping) and re.fullmatch(r"[0-9a-f]{64}", str(a.get("sha256"))) for a in archives):
-        raise RunnerRefusal("the prospective registry lists no verified archives")
-    for key in ("ledger_sha256", "metadata_sha256", "selected_rows_sha256"):
-        if not re.fullmatch(r"[0-9a-f]{64}", str((registry.get("stage1") or {}).get(key))):
-            raise RunnerRefusal(f"the prospective registry lacks stage1.{key}")
-    return {"registry": registry, "registry_sha256": receipt["registry_sha256"], "dir": PROSPECTIVE_RELDIR}
-
-
-def score_prospective(freeze_manifest, output) -> dict:
-    """Score 2026-27 once with the frozen models (k = 3); never part of the bar decision.
-
-    Refuses unless the verified registry exists, the run is from a clean checkout of the freeze tag with only the
-    registry (and the results ledger and output) added, and ``foul_lock`` knows 2026-27 and has lifted phase 3
-    (today it refuses 2026-27 as an unknown season, so this fails closed until the Stage 2 owner adds phase 3).
-    """
-    registry = prospective_registry()
+        registry = foul_prospective.read_registry(root, require_stage1=True)
+    except foul_prospective.ProspectiveError as exc:
+        raise RunnerRefusal(f"the prospective registry does not verify: {exc}") from None
     if registry is None:
         raise RunnerRefusal("no prospective registry: there is no prospective season to score")
-    if PROSPECTIVE_SEASON not in foul_lock.SEASONS:
-        raise RunnerRefusal("foul_lock does not know 2026-27 (outcome-lock phase 3 is not implemented); refusing")
-    problems = foul_freeze.clean_tag_checkout_problems(extra_allowed=(PROSPECTIVE_RELDIR, LEDGER_RELPATH,
-                                                                      ATTEMPTS_RELDIR, foul_freeze.repo_relative(
-                                                                          _new_output(output))))
-    if problems:
-        raise RunnerRefusal(f"the prospective run needs a clean checkout of the freeze tag: {problems}")
-    receipt = _score_season(PROSPECTIVE_SEASON, freeze_manifest, output, mode="prospective")
-    receipt["registry"] = {"dir": registry["dir"], "sha256": registry["registry_sha256"]}
-    return receipt
+    if PROSPECTIVE_SEASON not in foul_lock.study_seasons():
+        raise RunnerRefusal(f"{PROSPECTIVE_SEASON} is not a study season of this checkout (foul_lock.study_seasons)")
+    if build_dir is None or metadata is None:
+        raise RunnerRefusal("the prospective run needs the verified prospective Stage 2 build and its Stage 1 metadata")
+    try:
+        checked = foul_prospective.verify_stage2(root, build_dir)
+    except foul_prospective.ProspectiveError as exc:
+        raise RunnerRefusal(f"the prospective Stage 2 build does not verify: {exc}") from None
+    if PROSPECTIVE_SEASON not in (checked["record"].get("seasons") or []):
+        raise RunnerRefusal(f"the verified prospective build holds no {PROSPECTIVE_SEASON} tables")
+    prefix = PROSPECTIVE_FEATURE_DIR + "/"
+    files = {rel[len(prefix):]: {"sha256": sha} for rel, sha in checked["manifests"].items() if rel.startswith(prefix)}
+    lacking = [rel for rel in (foul_freeze.FEATURES_MANIFEST, foul_freeze.LINEUPS_MANIFEST) if rel not in files]
+    if lacking:
+        raise RunnerRefusal(f"the verified prospective build lacks the feature manifests {lacking}")
+    metadata = Path(metadata)
+    if not metadata.is_file() or foul_freeze.sha256_file(metadata) != registry["stage1"]["metadata_sha256"]:
+        raise RunnerRefusal("the prospective metadata is not the Stage 1 metadata the verified registry records")
+    build = Path(checked["build_dir"])
+    return {"registry": {"dir": registry["dir"], "registry_sha256": registry["registry_sha256"],
+                         "receipt_sha256": registry["receipt_sha256"]},
+            "build": {"dir": _display(build), "build_sha256": checked["build_sha256"],
+                      "seasons": list(checked["record"]["seasons"])},
+            "features": build / PROSPECTIVE_FEATURE_DIR, "sequences": build / PROSPECTIVE_SEQUENCE_DIR,
+            "files": files, "metadata": metadata}
+
+
+def score_prospective(freeze_manifest, output, build_dir=None, metadata=None) -> dict:
+    """Score 2026-27 once with the frozen models (k = 3); never part of the bar decision.
+
+    Refuses before anything is written unless ``prospective_inputs`` finds the verified registry, the season and the
+    verified prospective build, and then (``_score_season``) unless the output may hold a prospective run's output
+    (``foul_lock.prospective_output_problems``), the ledger and attempt marker are phase-3 records
+    (``foul_lock.phase3_record``), the freeze verifies, and ``foul_lock.lock_state()['phase3']['lifted']`` (which
+    already requires the clean checkout of the verified tag with only the registry directory added).
+    """
+    prospective = prospective_inputs(build_dir, metadata)
+    return _score_season(PROSPECTIVE_SEASON, freeze_manifest, output, mode="prospective", prospective=prospective)
 
 
 # --- decision ------------------------------------------------------------------------
@@ -2109,7 +2281,7 @@ def abandon(season: str) -> dict:
     foul_guard.install()
     if season not in TEST_SEASONS and season != PROSPECTIVE_SEASON:
         raise RunnerRefusal(f"{season} is not a scored season")
-    if _committed("HEAD") != (ledger_path().read_bytes() if ledger_path().is_file() else None):
+    if _committed_base(season) != (ledger_path().read_bytes() if ledger_path().is_file() else None):
         raise RunnerRefusal("the scoring ledger has uncommitted changes; commit it first")
     entries = ledger_entries()
     started = [e for e in entries if e.get("season") == season and e["event"] == "scoring_started"]
@@ -2133,7 +2305,7 @@ def abandon(season: str) -> dict:
              "output_files": _output_hashes(output) if output is not None and output.is_dir() else {},
              "failed_steps": [], "integrity_problems": []}
     sha = append_ledger(entry)
-    commit = commit_paths([LEDGER_RELPATH], f"foul-runner: scoring_completed {season} aborted (abandoned)")
+    commit = _record(season, [LEDGER_RELPATH], f"foul-runner: scoring_completed {season} aborted (abandoned)")
     return {"season": season, "status": "aborted", "ledger_sha256": sha, "commit": commit}
 
 
@@ -2255,6 +2427,10 @@ def main(argv=None) -> int:
     parser.add_argument("--features", type=Path, help="--dev: Stage 2 feature directory")
     parser.add_argument("--input", action="append", default=[], metavar="NAME=PATH",
                         help="--dev: further input file or directory (sequences=, crowd=, metadata=)")
+    parser.add_argument("--prospective-build", type=Path,
+                        help="--prospective: the prospective Stage 2 build directory (foul_prospective.verify_stage2)")
+    parser.add_argument("--prospective-metadata", type=Path,
+                        help="--prospective: the prospective Stage 1 metadata games.csv (sha256 in the registry)")
     args = parser.parse_args(argv)
     if args.status:
         report = foul_freeze.verify_report()
@@ -2278,7 +2454,7 @@ def main(argv=None) -> int:
         elif args.prospective:
             if args.manifest is None:
                 parser.error("--prospective needs --manifest")
-            receipt = score_prospective(args.manifest, args.output)
+            receipt = score_prospective(args.manifest, args.output, args.prospective_build, args.prospective_metadata)
         elif args.decide:
             if args.manifest is None:
                 parser.error("--decide needs --manifest")
@@ -2295,7 +2471,8 @@ def main(argv=None) -> int:
     print(json.dumps({"status": receipt["status"], "season": receipt["season"], "mode": receipt["mode"],
                       "failed_steps": receipt["failed_steps"], "integrity_problems": receipt["integrity_problems"],
                       "timing_seconds": receipt["timing_seconds"], "output": _display(args.output),
-                      **({"ledger_commit": receipt["ledger_commit"]} if "ledger_commit" in receipt else {})},
+                      **({"ledger_commit": receipt["ledger_commit"]} if "ledger_commit" in receipt else {}),
+                      **({"ledger_ref": receipt["ledger_ref"]} if "ledger_ref" in receipt else {})},
                      indent=2))
     return 0 if receipt["status"] == "completed" else 4
 

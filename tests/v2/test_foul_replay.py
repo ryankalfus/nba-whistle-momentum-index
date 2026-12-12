@@ -64,23 +64,71 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
-def _closure(start: Path) -> dict[str, set[str]]:
+def _closure(start: Path, *, leaves=(), imports=_imports) -> dict[str, set[str]]:
+    """{module: whistle_research imports} reached from ``start``; the imports of a module in ``leaves`` are listed
+    but not followed (spec 10P: what foul_lock imports for its own lock evaluation is not the replay's import)."""
     graph, todo = {}, [("replay.py", start)]
     while todo:
         name, path = todo.pop()
         if name in graph:
             continue
-        graph[name] = _imports(path)
+        graph[name] = imports(path)
+        if name in leaves:
+            continue
         for dep in graph[name]:
             if not dep.startswith("<") and (SRC / f"{dep}.py").is_file():
                 todo.append((dep, SRC / f"{dep}.py"))
     return graph
 
 
-# foul_lock functions that evaluate the outcome lock from git and import foul_spec / foul_freeze on the way; the
-# replay may only run them in its child interpreter (LOCK_CHILD), never in its own process.
+def _module_level_imports(path: Path) -> set[str]:
+    """whistle_research modules a file imports when it is imported (module-level statements, including top-level
+    ``if``/``try`` blocks; never function or class bodies)."""
+    found = set()
+    todo = list(ast.parse(path.read_text(encoding="utf-8")).body)
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            found |= _imports_of(node)
+        elif isinstance(node, (ast.If, ast.Try, ast.With)):
+            todo.extend([*node.body, *getattr(node, "orelse", []), *getattr(node, "finalbody", []),
+                         *(s for h in getattr(node, "handlers", []) for s in h.body)])
+    return found
+
+
+def _imports_of(node) -> set[str]:
+    if isinstance(node, ast.Import):
+        return {a.name.split(".")[1] for a in node.names if a.name.startswith("whistle_research.")}
+    if node.module == "whistle_research":
+        return {alias.name for alias in node.names}
+    if (node.module or "").startswith("whistle_research."):
+        return {node.module.split(".")[1]}
+    return set()
+
+
+# foul_lock functions that evaluate the outcome lock (from git, importing foul_spec / foul_freeze on the way) or, from
+# amendment foul-predictor-v1.1, call into foul_prospective (the registry, phase 3 and the prospective build, whose
+# verification imports the Stage 2 builders); the replay may only run them in its child interpreter (LOCK_CHILD),
+# never in its own process.
 LOCK_EVALUATING = {"summarize_guard", "load_targets", "lock_state", "locked_seasons", "_check", "_phase1", "_phase2",
-                   "_local_spec_sha256", "_import_optional"}
+                   "_local_spec_sha256", "_import_optional", "_bound_paths", "_freeze_tag", "_published",
+                   "study_seasons", "_local_registry", "_phase3", "_season_labels", "_prospective_source",
+                   "_tag_checkout_problems", "_ignored_code_problems", "_ls_files", "load_locked_arrays"}
+
+
+def _foul_lock_functions_calling(names: set[str]) -> set[str]:
+    """Top-level foul_lock functions whose bodies reference ``foul_prospective`` or call a function in ``names``."""
+    tree = ast.parse((SRC / "foul_lock.py").read_text(encoding="utf-8"))
+    out = set()
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            for sub in ast.walk(node):
+                if (isinstance(sub, ast.Attribute) and ast.unparse(sub.value) == "foul_prospective") or (
+                        isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id in names):
+                    out.add(node.name)
+    return out
 
 
 def _foul_lock_attributes(path: Path) -> set[str]:
@@ -89,7 +137,13 @@ def _foul_lock_attributes(path: Path) -> set[str]:
 
 
 def test_replay_import_graph_excludes_forbidden_modules():
-    graph = _closure(SCRIPT)
+    """Spec 10P: "modules that foul_lock imports for its own lock evaluation are not the replay's imports". The
+    replay's static closure is followed with foul_lock as a leaf (its subtree, from v1.1 foul_prospective and the
+    Stage 2 builders its build verification imports, is reached only through foul_lock); what the replay process
+    loads when it imports foul_lock (module-level imports, transitively) must still hold no forbidden module; and the
+    replay never calls a lock-evaluating foul_lock function in its own process. The runtime check
+    (``assert_independent``) is tested separately."""
+    graph = _closure(SCRIPT, leaves=("foul_lock",))
     reached = set(graph) | {d for deps in graph.values() for d in deps}
     forbidden = set(replay.FORBIDDEN_MODULES)
     assert {"foul_state", "foul_features", "foul_sequences", "foul_model", "foul_seqmodel", "foul_eval",
@@ -100,10 +154,20 @@ def test_replay_import_graph_excludes_forbidden_modules():
     assert {"foul_archives", "foul_guard", "foul_lock", "foul_parser"} <= graph["replay.py"]
     assert graph["replay.py"] <= set(replay.ALLOWED_DIRECT) == {"foul_archives", "foul_guard", "foul_lock",
                                                                  "foul_parser", "possessions", "reconcile"}
+    # Import time: everything foul_lock loads in the replay process (module-level imports only) is allowed.
+    loaded = _closure(SRC / "foul_lock.py", imports=_module_level_imports)
+    at_import = set(loaded) - {"replay.py"} | {d for deps in loaded.values() for d in deps}
+    assert "foul_prospective" in at_import and not at_import & forbidden, sorted(at_import & forbidden)
     # Unresolved dynamic imports fail the closure wherever they occur, except foul_lock's, which sit only in the
     # lock-evaluating functions; the replay runs those in its child interpreter only (checked below).
     dynamic = {name: sorted(d for d in deps if d.startswith("<dynamic")) for name, deps in graph.items()}
     assert {name for name, deps in dynamic.items() if deps} <= {"foul_lock"}, dynamic
+    # Every foul_lock function that calls into foul_prospective or imports dynamically is lock-evaluating (the
+    # direct ones; load_locked_frame, which the replay calls in-process for development seasons only, evaluates
+    # nothing there: _check skips the lock and _prospective_source returns before foul_prospective for them).
+    direct = _foul_lock_functions_calling({"_import_optional"})
+    assert direct <= LOCK_EVALUATING, sorted(direct - LOCK_EVALUATING)
+    assert {"study_seasons", "_local_registry", "_phase3", "_season_labels"} <= LOCK_EVALUATING
     used = _foul_lock_attributes(SCRIPT)
     assert not used & LOCK_EVALUATING, sorted(used & LOCK_EVALUATING)
     assert "foul_lock.summarize_guard" in replay.LOCK_CHILD and "foul_lock.load_targets" in replay.LOCK_CHILD

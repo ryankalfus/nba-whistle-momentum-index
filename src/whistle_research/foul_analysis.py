@@ -198,14 +198,17 @@ def lock_scope(state: Mapping):
 
     Inside the block, ``guard`` checks non-development seasons against ``state`` (a ``foul_lock.lock_state()`` the
     runner evaluated once, before its attempt marker) instead of re-deriving the lock from git at every summary: the
-    seasons must be known, readable in ``state`` and not locked, and while a phase is in force
-    ``foul_guard.assert_no_protected_summary`` still applies. Development seasons still go through
-    ``foul_lock.summarize_guard`` (no git). Yields a counter dict (``checks``: summaries served by the scope).
+    seasons must be known (``foul_lock.study_seasons()``, read once when the scope opens: 2026-27 only with a
+    verified prospective registry, never from ``foul_lock.SEASONS``), readable in ``state`` and not locked, and
+    while a phase is in force ``foul_guard.assert_no_protected_summary`` still applies. Development seasons still
+    go through ``foul_lock.summarize_guard`` (no git). Yields a counter dict (``checks``: summaries served by the
+    scope).
     """
     if not isinstance(state, Mapping) or not {"phase_in_force", "locked_seasons", "readable_seasons"} <= set(state):
         raise AnalysisError("lock_scope needs a foul_lock.lock_state() mapping")
     scope = {"phase_in_force": state["phase_in_force"], "locked_seasons": tuple(state["locked_seasons"]),
-             "readable_seasons": tuple(state["readable_seasons"]), "checks": 0}
+             "readable_seasons": tuple(state["readable_seasons"]),
+             "study_seasons": tuple(foul_lock.study_seasons()), "checks": 0}
     token = _RUN_LOCK.set(scope)
     try:
         yield scope
@@ -217,9 +220,9 @@ def _scoped_labels(requested: list, scope: dict) -> tuple[str, ...]:
     labels = sorted({str(s) for s in requested})
     if not labels:
         raise foul_lock.OutcomeLocked("no seasons declared; refusing")
-    unknown = [s for s in labels if s not in foul_lock.SEASONS]
+    unknown = [s for s in labels if s not in scope["study_seasons"]]
     if unknown:
-        raise foul_lock.OutcomeLocked(f"unknown seasons {unknown}; the study has {list(foul_lock.SEASONS)}")
+        raise foul_lock.OutcomeLocked(f"unknown seasons {unknown}; the study has {list(scope['study_seasons'])}")
     locked = sorted(set(labels) & set(scope["locked_seasons"]) | (set(labels) - set(scope["readable_seasons"])))
     if locked:
         raise foul_lock.OutcomeLocked(f"outcome lock phase {scope['phase_in_force']}: {locked} are locked (run scope)")

@@ -213,7 +213,7 @@ class Split:
             seasons = getattr(self, part)
             if not seasons or len(set(seasons)) != len(seasons) or list(seasons) != sorted(seasons):
                 raise ModelError(f"split {self.name}: {part} must be sorted distinct seasons")
-            unknown = sorted(set(seasons) - set(foul_lock.SEASONS))
+            unknown = sorted(set(seasons) - set(foul_lock.study_seasons()))
             if unknown:
                 raise ModelError(f"split {self.name}: unknown seasons {unknown}")
         if max(self.tune_train) >= min(self.tune_eval):
@@ -748,7 +748,10 @@ def load_frame(features_dir, seasons, game_types=None) -> pd.DataFrame:
     a requested season without rows, or duplicate keys.
     """
     part = _as_part(seasons, game_types)
-    unknown = sorted(set(part.seasons) - set(foul_lock.SEASONS)) + sorted(set(part.game_types) - set(GAME_TYPES))
+    # Known seasons are foul_lock.study_seasons() (2026-27 only with a verified prospective registry), never
+    # foul_lock.SEASONS, which never lists 2026-27 (amendment foul-predictor-v1.1); the lock still decides the read.
+    unknown = (sorted(set(part.seasons) - set(foul_lock.study_seasons()))
+               + sorted(set(part.game_types) - set(GAME_TYPES)))
     if unknown or not part.seasons or not part.game_types:
         raise ModelError(f"unknown or empty seasons/game types: {unknown}")
     info = verify_features_dir(features_dir)
