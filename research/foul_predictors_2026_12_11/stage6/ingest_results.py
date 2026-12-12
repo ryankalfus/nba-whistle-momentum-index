@@ -30,9 +30,18 @@ command line, never guessed. **Fail closed.** The ingest refuses (exit 2, nothin
   sha256 the freeze manifest lists, under the same freeze; every runner result it compared with hashes to a value the
   ledger records; the 2025-26 receipt's prior receipt is the 2024-25 receipt; its own agreement verdict equals the
   declared criterion recomputed here (same decision, |delta McFadden| <= 0.002, interval endpoints within 0.0005, float
-  slack 1e-12). A replay that could not run is declared with ``--replay-missing SEASON=REASON`` and shown as withheld;
+  slack 1e-12). A replay that could not run is declared with ``--replay-missing SEASON=REASON`` and shown as not run
+  with its reason; the agreement is then *incomplete* (or *not run*), never *not reproduced*, which is reserved for a
+  compared season or a computed decision that disagrees;
 - ``--metadata`` (Stage 1 ``game_metadata.csv``, outcome-free: date and teams for the explorer's game list) hashes to
-  the freeze manifest's ``inputs.metadata`` entry.
+  the freeze manifest's ``inputs.metadata`` entry;
+- (study bundles, not ``--synthetic``) the git anchor (``freeze_anchor.py``) in ``--repo`` (default: this checkout):
+  the freeze tag is at the ledger's tag commit locally and on origin, the manifest given is byte for byte the manifest
+  committed at the tag, and the ledger given is byte for byte the ledger committed at ``--ledger-ref`` (default
+  ``refs/remotes/origin/main``), a commit reachable from ``refs/remotes/origin/main``. ``render-paper``, the results
+  artifact and the explorer re-run these checks from the bundle's ``anchor`` record before using a study bundle.
+
+The declared training and tuning seasons are ``foul_spec``'s constants, never the manifest's own values.
 
 The bundle is a new directory holding ``results.json`` (schema ``foul-predictor-results-v1``, the results artifact's
 schema, plus a ``bundle`` block with every verified input and its hash) and ``SHA256SUMS``. ``--synthetic`` is for dry
@@ -41,12 +50,19 @@ results are marked as a sample, no metadata is read, and ``render-paper`` refuse
 
 ``render-paper`` fills the blocks between ``<!-- BEGIN GENERATED: <name> -->`` and ``<!-- END GENERATED: <name> -->``
 in the paper. Without ``--bundle`` it writes placeholders (no number), which is what the paper holds until the real
-Stage 5 run exists; ``--check`` exits 1 when the paper's blocks differ from what the renderer produces.
+Stage 5 run exists. With ``--bundle`` the bundle must lie inside this repository (it is committed with the paper), and
+every block names the bundle's path and ``results.json`` sha256. ``--check`` exits 1 when the paper's blocks differ from
+what the renderer produces from the bundle the paper names (or from placeholders when it names none).
+
+A failed or withheld runner step is never dropped silently: its reason is recorded per section and season
+(``meta.withheld_seasons``, or ``meta.withheld_sections`` when the section has nothing else to show, and
+``bundle.withheld`` for the paper), and every generated block prints the reasons under its tables.
 """
 
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import math
@@ -60,7 +76,21 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 if str(REPO / "src") not in sys.path:
     sys.path.insert(0, str(REPO / "src"))
-from whistle_research import foul_guard  # noqa: E402
+from whistle_research import foul_guard, foul_spec  # noqa: E402
+
+
+def _stage6_module(name: str):
+    """A sibling module of this directory (shared by the ingest, the artifact and the explorer), loaded once."""
+    key = f"foul_stage6_{name}"
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, HERE / f"{name}.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[key] = module
+        spec.loader.exec_module(module)
+    return sys.modules[key]
+
+
+ANCHOR = _stage6_module("freeze_anchor")
 CONTRACT = json.loads((HERE / "bar_contract.json").read_text(encoding="utf-8"))
 SPEC_DOC = REPO / "docs" / "FOUL_PREDICTOR_SPEC.md"
 PAPER = REPO / "docs" / "paper" / "FOUL_PAPER.md"
@@ -147,11 +177,11 @@ class Declared:
         return self.test[-1]
 
 
-def default_declared(manifest: dict | None = None) -> Declared:
-    seasons = (manifest or {}).get("seasons") or {}
-    return Declared(test=tuple(CONTRACT["test_seasons"]),
-                    training=tuple(seasons.get("training") or ("2020-21", "2021-22", "2022-23", "2023-24")),
-                    tuning=str(seasons.get("tuning") or "2023-24"), coverage=dict(CONTRACT["coverage_notes"]))
+def default_declared() -> Declared:
+    """The declared seasons: test seasons and coverage notes from bar_contract.json (mirrors foul_spec), training and
+    tuning seasons from foul_spec. Never read from the manifest under test, which is checked against them."""
+    return Declared(test=tuple(CONTRACT["test_seasons"]), training=tuple(foul_spec.TRAINING_SEASONS),
+                    tuning=str(foul_spec.TUNING_EVAL_SEASON), coverage=dict(CONTRACT["coverage_notes"]))
 
 
 # ----------------------------------------------------------------------------- bytes, hashes, JSON
@@ -273,6 +303,7 @@ class Verified:
     replay_sha256: dict
     metadata: list | None
     checks: list
+    anchor: dict | None = None   # the git anchor (freeze_anchor.resolve); None only for --synthetic
 
 
 def _need(obj, key, where):
@@ -481,11 +512,11 @@ def read_metadata(inputs: Inputs, path: Path, manifest: dict, declared: Declared
 
 def verify_inputs(*, ledger: Path, manifest: Path, seasons: dict, decision: Path, replays: dict,
                   replay_missing: dict | None = None, metadata: Path | None = None, declared: Declared | None = None,
-                  synthetic: bool = False, spec_doc: Path = SPEC_DOC) -> tuple[Verified, Inputs]:
+                  synthetic: bool = False, spec_doc: Path = SPEC_DOC, repo: Path | None = REPO,
+                  ledger_ref: str = ANCHOR.MAIN_REF) -> tuple[Verified, Inputs]:
     inputs = Inputs()
     replay_missing = dict(replay_missing or {})
-    raw_manifest = strict_json(Path(manifest).read_bytes(), "freeze manifest") if Path(manifest).is_file() else None
-    declared = declared or default_declared(raw_manifest)
+    declared = declared or default_declared()
     if set(seasons) != set(declared.test):
         raise IngestError(f"runner directories are required for exactly {list(declared.test)}, got {sorted(seasons)}")
     if set(replays) & set(replay_missing) or set(replays) | set(replay_missing) != set(declared.test):
@@ -537,10 +568,21 @@ def verify_inputs(*, ledger: Path, manifest: Path, seasons: dict, decision: Path
     meta = read_metadata(inputs, metadata, man, declared) if metadata is not None else None
     if meta is not None:
         checks.append("game_metadata.csv hashes to the freeze manifest's inputs.metadata entry")
+    anchor = None
+    if not synthetic:  # last, so a content problem is reported as such; nothing is written either way
+        try:
+            anchor = ANCHOR.resolve(repo, manifest_sha256=manifest_sha, ledger_sha256=ledger_sha,
+                                    expected_tag_commit=tag_commit, ledger_ref=ledger_ref)
+        except ANCHOR.AnchorError as exc:
+            raise IngestError(f"git anchor: {exc}") from exc
+        checks.append(f"the freeze tag {FREEZE_TAG} is at the ledger's tag commit locally and on origin; the freeze "
+                      "manifest is byte for byte the one committed at the tag; the results ledger is byte for byte "
+                      f"the one committed at {ledger_ref} ({anchor['ledger_commit'][:12]}), reachable from "
+                      f"{ANCHOR.MAIN_REF}")
     return Verified(manifest=man, manifest_sha256=manifest_sha, freeze=freeze, ledger_sha256=ledger_sha,
                     scoring=scoring, decision_entry=decided, runs=runs, decision=decision_record,
                     decision_sha256=decision_sha, replays=replay_receipts, replay_sha256=replay_shas, metadata=meta,
-                    checks=checks), inputs
+                    checks=checks, anchor=anchor), inputs
 
 
 # ----------------------------------------------------------------------------- mapping helpers
@@ -582,13 +624,43 @@ def _withheld(obj) -> str | None:
     return str(obj.get("reason") or (flag if isinstance(flag, str) else "withheld"))
 
 
+STEP_LABELS = {"primary": "the primary step", "secondary_metrics": "the secondary-metrics step",
+               **{f"analysis_{a}": f"analysis {a}" for a in "ABCDEFGHIJKLMNO"}}
+# Sections whose per-season reasons reach the artifact through their own ``withheld`` maps (shap, interactions, pdp).
+SEASON_MAP_SECTIONS = ("attribution",)
+
+
+def _usable(result):
+    """A runner result that is present and not a withheld record, else None."""
+    return result if isinstance(result, dict) and result and not _withheld(result) else None
+
+
+def _sample_rows(block: dict):
+    """The rows a sampled analysis actually used: min(declared sample, the season's rows)."""
+    sample, rows = _int(block.get("sample")), _int(block.get("rows"))
+    return min(sample, rows) if sample is not None and rows is not None else sample
+
+
+def _common(sizes: dict):
+    """One sample size when every season used the same, else None (the per-season sizes are reported)."""
+    values = set(sizes.values())
+    return next(iter(values)) if len(values) == 1 else None
+
+
 class Builder:
-    """Maps verified runner results onto the results schema (``foul-predictor-results-v1``)."""
+    """Maps verified runner results onto the results schema (``foul-predictor-results-v1``).
+
+    A step that failed, was withheld, or belongs to an aborted scoring is never dropped silently: ``note`` records its
+    reason per artifact section and season, and ``withheld_meta`` turns those records into ``meta.withheld_sections``
+    (the section has nothing else to show), ``meta.withheld_seasons`` (per season, shown with the other season's
+    values) and ``bundle.withheld`` (every reason, for the paper)."""
 
     def __init__(self, v: Verified, declared: Declared, feature_groups: dict | None = None):
         self.v, self.d = v, declared
         self.groups = feature_groups or {}
-        self.withheld_sections: dict = {}
+        self.withheld_sections: dict = {}     # section -> reason for the whole section
+        self.notes: dict = {}                 # section -> season -> [reasons]
+        self.got: set = set()                 # sections with at least one usable step result
         self.unavailable: list = []
 
     # --- access
@@ -598,16 +670,52 @@ class Builder:
             return None
         return run["results"].get(step)
 
+    def note(self, section: str, season: str, reason: str):
+        reasons = self.notes.setdefault(section, {}).setdefault(season, [])
+        if reason not in reasons:
+            reasons.append(reason)
+
+    def reason(self, section: str, season: str) -> str | None:
+        return "; ".join(self.notes.get(section, {}).get(season, [])) or None
+
     def step_or_note(self, section: str, season: str, step: str):
-        result = self.step(season, step)
+        """The step's usable result, or None with its reason recorded (failed, withheld, aborted)."""
+        run = self.v.runs[season]
+        label = STEP_LABELS[step]
+        if run.get("aborted"):
+            self.note(section, season, f"the {season} scoring was aborted ({run['aborted']})")
+            return None
+        status = run["status"].get(step)
+        if status == "not_applicable":
+            return None
+        result = run["results"].get(step)
         if result is None:
-            run = self.v.runs[season]
-            why = run.get("aborted") or (f"{step} {run['status'].get(step)}: " + str(run["errors"].get(step) or ""))
-            self.withhold(section, f"{step} produced no result for {season} ({why.strip()})")
+            error = str(run["errors"].get(step) or "").strip() or "no error recorded"
+            self.note(section, season, f"{label} {status or 'produced no result'}: {error}")
+            return None
+        why = _withheld(result)
+        if why is not None:
+            self.note(section, season, f"{label} withheld: {why}")
+            return None
+        self.got.add(section)
         return result
 
     def withhold(self, section: str, reason: str):
         self.withheld_sections.setdefault(section, reason)
+
+    def withheld_meta(self) -> tuple[dict, dict, dict]:
+        """(meta.withheld_sections, meta.withheld_seasons, bundle.withheld)."""
+        whole, seasons, every = {}, {}, {}
+        for section in sorted(set(self.withheld_sections) | set(self.notes)):
+            per = {s: "; ".join(r) for s, r in self.notes.get(section, {}).items()}
+            explicit = self.withheld_sections.get(section)
+            if per:
+                every[section] = per
+            if section != "bar" and (explicit or section not in self.got):
+                whole[section] = "; ".join(([explicit] if explicit else []) + [f"{s}: {t}" for s, t in per.items()])
+            elif per and section not in SEASON_MAP_SECTIONS:
+                seasons[section] = per
+        return whole, seasons, {"sections": whole, "seasons": every}
 
     def group_of(self, feature: str) -> str | None:
         for group, columns in self.groups.items():
@@ -628,9 +736,9 @@ class Builder:
                 continue
             b = primary["bar"]
             base = _f(b.get("base_rate")) if base is None else base
-            sec = self.step(season, "secondary_metrics") or {}
-            model, ref = sec.get("model") or {}, sec.get("reference") or {}
-            pa, dl = sec.get("paired_auc") or {}, sec.get("delong_sensitivity") or {}
+            sec = self.step_or_note("bar", season, "secondary_metrics") or {}
+            model, ref = sec.get("model") or {}, _usable(sec.get("reference")) or {}
+            pa, dl = _usable(sec.get("paired_auc")) or {}, _usable(sec.get("delong_sensitivity")) or {}
             rows.append({"season": season, "games": _int(b.get("games")), "possessions": _int(b.get("rows")),
                          "mcfadden": _f(b.get("skill")), "mcfadden_reference": _f(b.get("reference_skill")),
                          "delta_logloss": _f(b.get("delta_mean_log_loss")),
@@ -664,18 +772,19 @@ class Builder:
         paired = {key: [] for key in PAIRED}
         for season in self.d.test:
             F = self.step_or_note("models", season, "analysis_F")
-            primary = self.step(season, "primary") or {}
-            sec = self.step(season, "secondary_metrics") or {}
-            if _withheld(primary) or not primary:
-                rows["reference"].append({"season": season, "withheld": _withheld(primary) or "no primary result"})
+            primary = _usable(self.step(season, "primary")) or {}
+            sec = _usable(self.step(season, "secondary_metrics")) or {}
+            if F is None:  # the season's reason is in withheld_seasons["models"]; no row stands in for it
+                continue
+            if not primary:
+                rows["reference"].append({"season": season, "withheld": _withheld(self.step(season, "primary"))
+                                          or "no primary result"})
             else:
                 rows["reference"].append({"season": season, "mcfadden": _f(primary["bar"].get("reference_skill")),
-                                          "auc": _f((sec.get("reference") or {}).get("roc_auc"))})
-            if F is None:
-                continue
+                                          "auc": _f((_usable(sec.get("reference")) or {}).get("roc_auc"))})
             for mid, name in FAMILY_IDS.items():
                 m, vs = (F.get("models") or {}).get(name), (F.get("vs_reference") or {}).get(name)
-                why = _withheld(m) if isinstance(m, dict) else "no result"
+                why = _withheld(m) if isinstance(m, dict) else f"analysis F reported no result for {name}"
                 if why:
                     rows[mid].append({"season": season, "withheld": why})
                     continue
@@ -686,7 +795,8 @@ class Builder:
             for key, name in PAIRED.items():
                 p = (F.get("pairs") or {}).get(name)
                 if not isinstance(p, dict) or _withheld(p):
-                    paired[key].append({"season": season, "withheld": _withheld(p) or "no result"})
+                    paired[key].append({"season": season,
+                                        "withheld": _withheld(p) or f"analysis F reported no result for {name}"})
                 else:
                     paired[key].append({"season": season, "delta_logloss": _f(p.get("estimate")),
                                         "ci95": _ci(p.get("interval_95"))})
@@ -732,7 +842,7 @@ class Builder:
             mine = [r for r in rows if r["subset"] in subsets]
             if mine:
                 groups.append({"title": title, "rows": mine})
-        if not groups:
+        if not groups and first is not None:
             self.withhold("where", "analysis G produced no subset rows")
         return {"groups": groups}
 
@@ -772,17 +882,19 @@ class Builder:
         return {"repeats": repeats, "rows": [{"group": g, "per_season": per} for g, per in out.items()]}
 
     def shap(self) -> tuple[dict, dict]:
-        values, withheld, sample, isample = {}, {}, None, None
-        pair_values, int_withheld, order = {}, {}, []
+        values, withheld, sizes = {}, {}, {}
+        pair_values, int_withheld, isizes, order = {}, {}, {}, []
         for season in self.d.test:
             D = self.step_or_note("attribution", season, "analysis_D")
-            if D is None:
+            if D is None:   # a failed or withheld step: both D outputs are withheld for the season, with its reason
+                why = self.reason("attribution", season) or f"analysis D produced no result for {season}"
+                withheld[season] = int_withheld[season] = why
                 continue
             imp = D.get("importance") or {}
             if _withheld(imp):
                 withheld[season] = _withheld(imp)
             else:
-                sample = sample or _int(imp.get("sample"))
+                sizes[season] = _sample_rows(imp)
                 table = sorted(imp.get("table") or [], key=lambda r: (-(_f(r.get("mean_abs_shap")) or 0), r["feature"]))
                 values[season] = {r["feature"]: _f(r.get("mean_abs_shap")) for r in table}
                 for r in table[:SHAP_FEATURES_PER_SEASON]:
@@ -792,7 +904,7 @@ class Builder:
             if _withheld(inter):
                 int_withheld[season] = _withheld(inter)
                 continue
-            isample = isample or _int(inter.get("sample"))
+            isizes[season] = _sample_rows(inter)
             for r in [*(x for x in inter.get("named") or [] if x.get("available", True)), *(inter.get("top_pairs") or [])]:
                 pair = (r["feature_a"], r["feature_b"])
                 key = next((k for k in pair_values if frozenset(k) == frozenset(pair)), pair)  # one row per pair
@@ -804,8 +916,10 @@ class Builder:
         pairs = [{"pair": list(p), "declared": frozenset(p) in declared,
                   "per_season": [{"season": s, "mean_abs": v} for s, v in per.items()]}
                  for p, per in pair_values.items()]
-        shap = {"sample_size": sample, "features": features, **({WITHHELD: withheld} if withheld else {})}
-        interactions = {"sample_size": isample, "pairs": pairs, **({WITHHELD: int_withheld} if int_withheld else {})}
+        shap = {"sample_size": _common(sizes), "sample_rows": sizes, "features": features,
+                **({WITHHELD: withheld} if withheld else {})}
+        interactions = {"sample_size": _common(isizes), "sample_rows": isizes, "pairs": pairs,
+                        **({WITHHELD: int_withheld} if int_withheld else {})}
         return shap, interactions
 
     @staticmethod
@@ -822,15 +936,17 @@ class Builder:
         return curve
 
     def pdp(self, shap_withheld: dict) -> dict:
-        features, withheld, sample = {}, dict(shap_withheld), None
+        features, withheld, sizes = {}, dict(shap_withheld), {}
         for season in self.d.test:
             E = self.step_or_note("attribution", season, "analysis_E")
-            if E is None or season in withheld:
+            if season in withheld:
+                if E is None:   # E's own reason joins the SHAP reason
+                    withheld[season] = self.reason("attribution", season) or withheld[season]
                 continue
-            if _withheld(E):
-                withheld[season] = _withheld(E)
+            if E is None:
+                withheld[season] = self.reason("attribution", season) or f"analysis E produced no result for {season}"
                 continue
-            sample = sample or _int(E.get("sample"))
+            sizes[season] = _sample_rows(E)
             for f in E.get("features") or []:
                 if not f.get("available") or not f.get("grid"):
                     self.unavailable.append(f"E: {f.get('feature')} of {season} not available")
@@ -843,7 +959,8 @@ class Builder:
                     if [str(g["value"]) for g in f["grid"]] != cats:
                         raise IngestError(f"E: {f['feature']} has different categories across seasons")
                 entry["curves"].append(self._curve(f, season, cats))
-        return {"sample_size": sample, "features": list(features.values()), **({WITHHELD: withheld} if withheld else {})}
+        return {"sample_size": _common(sizes), "sample_rows": sizes, "features": list(features.values()),
+                **({WITHHELD: withheld} if withheld else {})}
 
     def foul_types(self) -> dict:
         out = {t: [] for t in ("y_shooting", "y_nonshooting")}
@@ -862,7 +979,8 @@ class Builder:
                 out[r["target"]].append(entry)
         return {"rows": [{"target": t, "label": TYPE_LABELS[t], "per_season": per} for t, per in out.items()]}
 
-    def players(self) -> dict:
+    def players(self, shap_withheld: dict) -> dict:
+        """I. A SHAP read's mean |SHAP| uses D's sample, so a season whose D values are withheld reports none."""
         first = None
         groups = {"def": {"role": "defense", "label": "Defenders", "top": [], "bottom": [], "replication": []},
                   "off": {"role": "offense", "label": "Offensive players", "top": [], "bottom": [], "replication": []}}
@@ -892,7 +1010,8 @@ class Builder:
                     else:
                         cats = [str(g["value"]) for g in feat["grid"]] if feat.get("categorical") else None
                         entry.update({k: v for k, v in self._curve(feat, season, cats).items() if k != "season"})
-                    if shap_read and isinstance(shap, dict) and not _withheld(shap) and f in shap_rows:
+                    if shap_read and isinstance(shap, dict) and not _withheld(shap) and f in shap_rows \
+                            and season not in shap_withheld:
                         entry["mean_abs_shap"] = _f(shap_rows[f].get("mean_abs_shap"))
                     reads[(name, f)]["per_season"].append(entry)
         if first is None:
@@ -911,13 +1030,19 @@ class Builder:
 
     @staticmethod
     def _variance_row(fit: dict, sample: str, source: str) -> dict:
+        """One J(i) fit; the runner's boundary flags and share are carried (a share is not identified when either
+        variance component sits at its lower bound: with s_g there it is near 1 by construction)."""
         comp = fit.get("components") or {}
         official, game = comp.get("official") or {}, comp.get("game") or {}
         interval = _ci_open(official.get("sd_interval_95"))
         return {"sample": sample, "source": source, "s_official": _f(official.get("sd")), "s_official_ci95": interval,
                 "s_game": _f(game.get("sd")), "games": _int(fit.get("games")), "officials": _int(fit.get("officials")),
                 "games_unknown_crew": _int(fit.get("excluded_games_unknown_crew")),
-                "s_official_vb": _f((fit.get("vb_cross_check") or {}).get("official_sd"))}
+                "s_official_vb": _f((fit.get("vb_cross_check") or {}).get("official_sd")),
+                "official_at_lower_bound": bool(official.get("at_lower_bound")),
+                "game_at_lower_bound": bool(game.get("at_lower_bound")),
+                "share": _f(fit.get("official_share_of_between_game_variance")),
+                "share_note": str(fit["share_note"]) if fit.get("share_note") else None}
 
     def referees(self) -> dict:
         variance, pbp, first = [], [], None
@@ -930,9 +1055,14 @@ class Builder:
                 train = J.get("training_out_of_fold") or {}
                 if train.get("available"):
                     variance.append(self._variance_row(train, "Training seasons", "out-of-fold offsets"))
+                else:
+                    self.note("referees", season, "J(i) on the training seasons not available: "
+                                                  f"{train.get('reason') or 'no fit reported'}")
             test = J.get("test") or {}
             if test.get("available"):
                 variance.append(self._variance_row(test, season, "test season"))
+            else:
+                self.note("referees", season, f"J(i) on {season} not available: {test.get('reason') or 'no fit reported'}")
             s = J.get("pbp_crew_sensitivity") or {}
             pbp.append({"season": season, "withheld": _withheld(s)} if _withheld(s) else
                        {"season": season, "delta_logloss": _f(s.get("estimate")), "ci95": _ci(s.get("interval_95"))})
@@ -957,22 +1087,25 @@ class Builder:
         return out
 
     def crowd(self) -> dict:
-        fits, home, contrast, first = [], [], None, None
+        got = {s: self.step_or_note("crowd", s, "analysis_K") for s in self.d.test}
+        first_season = next((s for s in self.d.test if got[s] is not None), None)
+        first = got.get(first_season) if first_season else None
+        fits = [self._l2m(first.get("l2m_training") or {}, None) if first is not None else
+                {"season": None, "missing": "analysis K produced no result in any test season"}]
+        home, contrast = [], None
         for season in self.d.test:
-            K = self.step_or_note("crowd", season, "analysis_K")
-            if K is None:
+            K = got[season]
+            if K is None:  # the fit set stays in its declared place, reported as missing with the step's reason
+                fits.append({"season": season, "missing": self.reason("crowd", season)
+                             or f"analysis K produced no result for {season}"})
                 continue
-            is_first = first is None
-            if is_first:
-                first = K
-                fits.append(self._l2m(K.get("l2m_training") or {}, None))
             fits.append(self._l2m(K.get("l2m_scored") or {}, season))
             by = K.get("home_effect_by_season") or {}
             empty = by.get("empty_arena_season")
             for r in by.get("per_season") or []:
                 if r.get("season") in [h["season"] for h in home]:
                     continue
-                if not is_first and r.get("season") != season:
+                if season != first_season and r.get("season") != season:
                     continue
                 dh = r.get("defense_home") or {}
                 home.append({"season": r.get("season"),
@@ -1001,7 +1134,7 @@ class Builder:
 
     def history(self) -> dict:
         models = {m: [] for m in HISTORY_MODELS}
-        added, first = [], None
+        added, first, resamples = [], None, None
         names = {"stage5_comparable": ("foul_differential", "recent_foul"),
                  "lags": ("foul_differential", *(f"lag_{j}" for j in range(1, 11)))}
         for season in self.d.test:
@@ -1015,6 +1148,7 @@ class Builder:
             for label, block in fits:
                 for m in HISTORY_MODELS:
                     fit = (block.get("models") or {}).get(m) or {}
+                    resamples = resamples or _int((fit.get("bootstrap") or {}).get("resamples"))
                     dropped = [{"term": d["term"], "reason": str(d.get("reason"))} for d in fit.get("dropped_terms") or []
                                if d.get("term") in names[m]]
                     models[m].append({"season": label, "rows": _int(block.get("rows")),
@@ -1025,10 +1159,11 @@ class Builder:
             h = L.get("history_added") or {}
             added.append({"season": season, "withheld": _withheld(h)} if _withheld(h) else
                          {"season": season, "delta_logloss": _f(h.get("estimate")), "ci95": _ci(h.get("interval_95"))})
-        return {"models": [{"model": m, "fits": fits} for m, fits in models.items()], "group_added": added}
+        return {"models": [{"model": m, "fits": fits} for m, fits in models.items()], "group_added": added,
+                "bootstrap_refits": resamples}
 
     def learning_curve(self) -> dict:
-        points, fits, extrapolation, fractions = [], [], [], set()
+        points, fits, extrapolation, fractions, seeds = [], [], [], set(), set()
         for season in self.d.test:
             M = self.step_or_note("learning", season, "analysis_M")
             if M is None:
@@ -1038,6 +1173,7 @@ class Builder:
                 by_fraction.setdefault(_f(p.get("fraction")), []).append(p)
             for fraction, ps in sorted(by_fraction.items()):
                 fractions.add(fraction)
+                seeds.add(len(ps))
                 skills = [_f(p.get("skill")) for p in ps]
                 points.append({"eval_set": season, "n_possessions": sum(_f(p["n"]) for p in ps) / len(ps),
                                "n_games": round(sum(_int(p["games"]) for p in ps) / len(ps)),
@@ -1053,7 +1189,10 @@ class Builder:
                                           "skill": _f((fit.get("extrapolation") or {}).get(key)),
                                           "ci95": _ci((boot.get("intervals_95") or {}).get(f"extrapolation_{key}")),
                                           "failed_fits": _int(boot.get("failed"))})
-        return {"fractions": sorted(fractions), "seeds": 3, "points": points, "fit": fits,
+        if len(seeds) > 1:   # reported, never averaged into one count
+            self.unavailable.append(f"M: the number of seeds per fraction varies ({sorted(seeds)})")
+        return {"fractions": sorted(fractions), "seeds": next(iter(seeds)) if len(seeds) == 1 else None,
+                "points": points, "fit": fits,
                 "extrapolation": extrapolation,
                 "extrapolation_note": "Extrapolated skill at 2× and 5× the full training size is descriptive: it "
                                       "extends the fitted curve beyond the data, and its interval reflects "
@@ -1099,16 +1238,20 @@ class Builder:
                 "ci95": _ci(bar.get("delta_interval_95"))}
 
     def replay(self, bar: dict) -> tuple[dict, dict]:
-        """The replay section plus the recomputed agreement (fail closed when the receipt's own verdict differs)."""
+        """The replay section plus the recomputed agreement (fail closed when the receipt's own verdict differs).
+
+        Agreement (spec 10P): *reproduced* when every season was replayed within the criterion and the replay's
+        decision equals the runner's; *not reproduced* only when a compared season or a computed decision disagrees;
+        *not run* when no season was replayed; *incomplete* when nothing compared disagrees but a season was not
+        replayed or no decision was computed (the decision needs both seasons' replays)."""
         main = {r["season"]: r for r in bar["seasons"]}
-        seasons, detail, agree_all = [], {}, True
+        seasons, detail = [], {}
         replay_decision = None
         for season in self.d.test:
             receipt = self.v.replays[season]
             if "missing" in receipt:
                 seasons.append({"season": season, "withheld": f"replay not run: {receipt['missing']}"})
                 detail[season] = {"status": "not run", "reason": receipt["missing"]}
-                agree_all = False
                 continue
             summary = (receipt.get("summary") or {}).get(season) or {}
             skill, interval = _f(summary.get("mcfadden")), _ci(summary.get("ci95"))
@@ -1129,27 +1272,32 @@ class Builder:
                                   f"declared criterion recomputed from the verified numbers ({ok})")
             detail[season] = {"status": "reproduced" if ok else "not reproduced", "differences": diffs,
                               "receipt_agree": (receipt.get("comparison") or {}).get("agree")}
-            agree_all &= ok
             if receipt.get("decision") is not None:
                 replay_decision = receipt["decision"]
-        if replay_decision is None:
-            replay_decision = WITHHELD
-        same = replay_decision == bar["decision"]
-        agree_all &= same
+        computed = replay_decision is not None
+        same = (replay_decision == bar["decision"]) if computed else None
         for season in self.d.test:
             own = ((self.v.replays[season].get("comparison") or {}).get("decision") or {})
-            if own.get("compared") and bool(own.get("same")) != same:
+            if own.get("compared") and (not computed or bool(own.get("same")) != same):
                 raise IngestError(f"replay:{season}: the receipt's decision comparison ({own.get('same')}) differs from "
                                   f"the verified runner decision ({bar['decision']}) against the replay's "
                                   f"({replay_decision})")
         not_run = [s for s, d in detail.items() if d["status"] == "not run"]
         failed = [s for s, d in detail.items() if d["status"] == "not reproduced"]
-        verdict = ("reproduced" if agree_all else
-                   "not run" if not_run and not failed and len(not_run) == len(detail) else "not reproduced")
+        if failed or same is False:
+            verdict = "not reproduced"
+        elif len(not_run) == len(detail) and not computed:
+            verdict = "not run"
+        elif not_run or not computed:
+            verdict = "incomplete"
+        else:
+            verdict = "reproduced"
         return ({"script": REPLAY_SCRIPT, "script_sha256": self.v.manifest["files"][REPLAY_SCRIPT]["sha256"],
-                 "decision_replay": replay_decision, "seasons": seasons},
-                {"seasons": detail, "decision": {"replay": replay_decision, "runner": bar["decision"], "same": same},
-                 "agreement": verdict,
+                 "decision_replay": replay_decision if computed else WITHHELD, "decision_computed": computed,
+                 "seasons": seasons},
+                {"seasons": detail,
+                 "decision": {"replay": replay_decision, "runner": bar["decision"], "computed": computed, "same": same},
+                 "agreement": verdict, "not_run": not_run,
                  "criterion": {"mcfadden": REPLAY_SKILL_TOL, "interval_endpoint": REPLAY_ENDPOINT_TOL,
                                "float_slack": REPLAY_FLOAT_SLACK}})
 
@@ -1165,41 +1313,54 @@ class Builder:
                              "scored_at_utc": (run.get("receipt") or {}).get("completed_at_utc")
                              or self.v.scoring[season]["completed"].get("at_utc")})
         cohort = (((man.get("inputs") or {}).get("metadata") or {}).get("files") or {}).get("game_metadata.csv") or {}
-        return {"spec_id": SPEC_ID, "spec_sha256": self.v.freeze["spec_sha256"], "freeze_tag": FREEZE_TAG,
+        return {"spec_id": SPEC_ID, "spec_version": foul_spec.SPEC_VERSION,
+                "spec_sha256": self.v.freeze["spec_sha256"], "freeze_tag": FREEZE_TAG,
                 "freeze_commit": self.v.freeze["tag_commit"], "manifest_sha256": self.v.manifest_sha256,
                 "feature_table_digest": (man.get("features") or {}).get("features_content_sha256"),
                 "cohort_ledger_sha256": cohort.get("sha256"), "modules": modules,
                 "environment": dict(man.get("libraries") or {}), "receipts": receipts}
 
+    @staticmethod
+    def _secondary(block: dict) -> dict:
+        model, ref = block.get("model") or {}, _usable(block.get("reference")) or {}
+        pa = _usable(block.get("paired_auc")) or {}
+        return {"auc": _f(model.get("roc_auc")), "auc_reference": _f(ref.get("roc_auc")),
+                "delta_auc": _f(pa.get("estimate")), "delta_auc_ci95": _ci(pa.get("interval_95")),
+                "pr_auc": _f(model.get("pr_auc")), "pr_auc_reference": _f(ref.get("pr_auc")),
+                "prevalence": _f(model.get("prevalence")), "brier_skill": _f(model.get("brier_skill")),
+                "calibration_slope": _f((model.get("calibration") or {}).get("slope")),
+                "calibration_intercept": _f((model.get("calibration") or {}).get("intercept"))}
+
     def paper_details(self) -> dict:
-        """Numbers only the paper uses (log losses, conditions, subset bar values), from the same verified results."""
+        """Numbers only the paper uses (log losses, conditions, prevalence, subset values), from the verified results."""
         out = {}
         for season in self.d.test:
-            primary = self.step(season, "primary") or {}
-            sec = self.step(season, "secondary_metrics") or {}
-            if _withheld(primary) or not primary:
-                out[season] = {"withheld": _withheld(primary) or "no primary result"}
+            primary = _usable(self.step(season, "primary"))
+            sec = _usable(self.step(season, "secondary_metrics")) or {}
+            if not primary:
+                out[season] = {"withheld": _withheld(self.step(season, "primary")) or "no primary result"}
                 continue
             b = primary["bar"]
             subsets = {}
             for name in ("endgame", "other"):
                 block = sec.get(name) or {}
                 if not block.get("available"):
+                    if sec:
+                        self.unavailable.append(f"secondary metrics: {name} subset of {season} not available "
+                                                f"({_int(block.get('rows'))} rows)")
                     continue
-                bv, model = block.get("bar_rule_values") or {}, block.get("model") or {}
-                subsets[name] = {"possessions": _int(bv.get("rows")), "mcfadden": _f(bv.get("skill")),
-                                 "mcfadden_reference": _f(bv.get("reference_skill")),
+                bv = _usable(block.get("bar_rule_values")) or {}
+                subsets[name] = {"possessions": _int((block.get("model") or {}).get("rows")),
+                                 "mcfadden": _f(bv.get("skill")), "mcfadden_reference": _f(bv.get("reference_skill")),
                                  "delta_logloss": _f(bv.get("delta_mean_log_loss")),
-                                 "delta_logloss_ci95": _ci(bv.get("delta_interval_95")),
-                                 "auc": _f(model.get("roc_auc")), "pr_auc": _f(model.get("pr_auc")),
-                                 "brier_skill": _f(model.get("brier_skill"))}
+                                 "delta_logloss_ci95": _ci(bv.get("delta_interval_95")), **self._secondary(block)}
             out[season] = {"ll_model": _f(b.get("ll_model")), "ll_reference": _f(b.get("ll_reference")),
                            "ll_base": _f(b.get("ll_base")), "base_rate": _f(b.get("base_rate")),
                            "delta_interval_99_5": _ci(b.get("delta_interval_99_5")), "p_value": _f(b.get("p_value")),
                            "statistical": bool(b.get("statistical")), "practical": bool(b.get("practical")),
                            "prevalence": _f((sec.get("model") or {}).get("prevalence")),
-                           "reference_pr_auc": _f((sec.get("reference") or {}).get("pr_auc")),
-                           "reference_brier_skill": _f((sec.get("reference") or {}).get("brier_skill")),
+                           "reference_pr_auc": _f((_usable(sec.get("reference")) or {}).get("pr_auc")),
+                           "reference_brier_skill": _f((_usable(sec.get("reference")) or {}).get("brier_skill")),
                            "subsets": subsets}
         return out
 
@@ -1224,38 +1385,48 @@ def build_results(v: Verified, inputs: Inputs, declared: Declared, *, synthetic:
                     "coverage_notes": {s: n for s, n in declared.coverage.items() if s in declared.test}},
         "bar": bar, "model": b.model(), "models": b.models(), "where": b.where(), "ablation": b.ablation(),
         "add_one": b.add_one(), "permutation": b.permutation(), "shap": shap, "interactions": interactions,
-        "pdp": b.pdp(shap.get(WITHHELD, {})), "foul_types": b.foul_types(), "players": b.players(),
+        "pdp": b.pdp(shap.get(WITHHELD, {})), "foul_types": b.foul_types(), "players": b.players(shap.get(WITHHELD, {})),
         "referees": b.referees(), "crowd": b.crowd(), "history": b.history(), "learning_curve": b.learning_curve(),
         "calibration": b.calibration(), "playoffs_descriptive": b.playoffs(), "replay": replay,
         "provenance": b.provenance(),
     }
     if not results["playoffs_descriptive"]:
         del results["playoffs_descriptive"]
-    if b.withheld_sections:
-        results["meta"]["withheld_sections"] = dict(b.withheld_sections)
+    primary_details = b.paper_details()
+    whole, by_season, every = b.withheld_meta()
+    if whole:
+        results["meta"]["withheld_sections"] = whole
+    if by_season:
+        results["meta"]["withheld_seasons"] = by_season
     predictions = {}
     for season in declared.test:
         run = v.runs[season]
         info = (run.get("results") or {}).get("_predictions")
         if info:
+            has_reference = "p_reference" in (info.get("columns") or {})
+            row = next(r for r in bar["seasons"] if r["season"] == season)
             predictions[season] = {"file": PREDICTIONS, "sha256": info.get("sha256"),
                                    "content_sha256": info.get("content_sha256"), "rows": _int(info.get("rows")),
                                    "games": _int(info.get("games")), "model_column": "p_main",
-                                   "reference_column": "p_reference"}
+                                   "reference_column": "p_reference" if has_reference else None,
+                                   **({} if has_reference else {"reference_withheld": row.get("withheld") or
+                                       "the runner wrote no p_reference column (the frozen reference fit was withheld)"})}
     results["bundle"] = {
         "version": BUNDLE_VERSION, "ingest": INGEST_VERSION, "kind": "synthetic-dry-run" if synthetic else "study",
         "ingest_script_sha256": sha256_bytes(Path(__file__).read_bytes()),
         "declared": {"test": list(declared.test), "training": list(declared.training), "tuning": declared.tuning},
         "freeze": dict(v.freeze), "ledger_sha256": v.ledger_sha256, "decision_sha256": v.decision_sha256,
+        **({"anchor": dict(v.anchor)} if v.anchor is not None else {}),
         "decision": {"category": bar["decision"], "label": (v.decision.get("decision") or {}).get("label"),
                      "recomputed": bar["decision"], "decided_at_utc": v.decision.get("decided_at_utc")},
         "scoring": {s: {"attempt_id": v.scoring[s]["completed"].get("attempt_id"),
                         "status": v.scoring[s]["completed"].get("status"),
                         "failed_steps": v.scoring[s]["completed"].get("failed_steps") or [],
                         "steps": v.runs[s].get("status") or {},
+                        "errors": v.runs[s].get("errors") or {},
                         "started_at_utc": v.scoring[s]["started"].get("at_utc"),
                         "completed_at_utc": v.scoring[s]["completed"].get("at_utc")} for s in declared.test},
-        "primary": b.paper_details(), "replay": replay_detail, "predictions": predictions,
+        "primary": primary_details, "replay": replay_detail, "predictions": predictions, "withheld": every,
         "games": ([{k: g[k] for k in ("game_id", "season", "date", "home", "away", "game_type")} for g in v.metadata]
                   if v.metadata is not None else None),
         "unavailable": b.unavailable, "checks": list(v.checks), "inputs": inputs.records,
@@ -1396,35 +1567,99 @@ CATEGORY_TEXT = {"useful": "useful", "real_but_below_bar": "real but below the b
                  "inconclusive": "inconclusive", WITHHELD: "withheld"}
 
 
-def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict:
-    """Markdown for every generated block; placeholders (no number) when ``results`` is None."""
+def fedge(x, d, edge, *, below) -> str:
+    """A bar quantity printed with enough decimals that it reads on the same side of its threshold as its value:
+    ``below`` is the statistical condition (upper interval end < edge), otherwise the practical one (skill >= edge)."""
+    if x is None:
+        return "—"
+    side = x < edge if below else x >= edge
+    for digits in range(d, 13):
+        s = fx(x, digits)
+        shown = float(s.replace(MINUS, "-"))
+        if (shown < edge if below else shown >= edge) == side:
+            return s
+    return repr(x).replace("-", MINUS)
+
+
+def fci_bar(c, d=5) -> str:
+    """The bar's 95% interval; its upper end is printed on the right side of 0."""
+    return "—" if not c else f"[{fx(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
+
+
+# Paper block -> the section key of meta.withheld_* / bundle.withheld (the results artifact's section ids).
+BLOCK_SECTIONS = {"secondary_metrics": "bar", "calibration": "calibration", "groups": "groups", "shap": "attribution",
+                  "families": "models", "where": "where", "foul_types": "types", "players": "players",
+                  "referees": "referees", "crowd": "crowd", "history": "history", "learning_curve": "learning",
+                  "playoffs": "playoffs"}
+# Blocks that carry the full coverage note; the others carry its first sentence and a pointer.
+FULL_COVERAGE_BLOCKS = ("primary_result", "playoffs")
+SOURCE = re.compile(r"from results bundle `([^`]+)` \(`results\.json` sha256 `([0-9a-f]{64})`")
+
+
+def coverage_first_sentence(note: str) -> str:
+    return note.split(". ", 1)[0].rstrip(".") + "."
+
+
+def paper_blocks(results: dict | None, declared: Declared | None = None, source: dict | None = None) -> dict:
+    """Markdown for every generated block; placeholders (no number) when ``results`` is None. ``source`` names the
+    bundle ({"path", "sha256"}) the blocks were rendered from; ``render-paper --check`` re-renders from it."""
     declared = declared or default_declared()
     test = list(results["seasons"]["test"]) if results else list(declared.test)
     P = PLACEHOLDER
+    R = results or {}
+    B = R.get("bundle") or {}
+    held = B.get("withheld") or {}
+    held_sections, held_seasons = held.get("sections") or {}, held.get("seasons") or {}
+    coverage = (dict(R["seasons"].get("coverage_notes") or {}) if results else
+                {s: n for s, n in declared.coverage.items() if s in declared.test})
     if results is None:
         note = (f"{P} Generated from the verified Stage 5 results bundle by "
                 "`research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result "
                 "exists yet: the freeze and the one-time Stage 5 scoring have not happened.")
     else:
-        note = (f"Generated by `ingest_results.py render-paper` from results bundle `{RESULTS_FILE}` (bundle "
-                f"{results['bundle']['version']}, {len(results['bundle']['inputs'])} hash-verified inputs).")
-    R = results or {}
+        where_from = (f"from results bundle `{source['path']}` (`results.json` sha256 `{source['sha256']}`; "
+                      if source else "from a results bundle (")
+        note = (f"Generated by `ingest_results.py render-paper` {where_from}bundle {B['version']}, "
+                f"{len(B['inputs'])} hash-verified inputs).")
     blocks = {}
 
     def per(rows, season):
         return next((r for r in rows if r.get("season") == season), {})
 
+    def missing(section, season):
+        reason = (held_seasons.get(section) or {}).get(season)
+        return f"withheld: {reason}" if reason else "withheld" if section in held_sections else "—"
+
+    def held_notes(section):
+        """Every recorded reason for the block's section, so nothing is dropped silently."""
+        if not results:
+            return []
+        if section in held_sections:
+            return [f"**Withheld.** {held_sections[section]}"]
+        return [f"**Withheld or failed, {s}.** {r[:1].upper()}{r[1:]}" for s, r in (held_seasons.get(section) or {}).items()]
+
+    def coverage_notes(block):
+        full = block in FULL_COVERAGE_BLOCKS
+        return [f"**{s} coverage.** {n if full else coverage_first_sentence(n) + ' Full note: Table 12 and Section 3.1.'}"
+                for s, n in coverage.items() if s in test]
+
+    def assemble(block, parts, section=None):
+        blocks[block] = "\n\n".join([note, *parts, *coverage_notes(block), *(held_notes(section) if section else [])])
+
     # Primary result (6.3)
+    head12 = ["Season", "Games", "Possessions", "McFadden (main)", "McFadden (reference)", "Δ log loss [95%]",
+              "Log loss (main)", "Statistical", "Practical"]
     if results:
         rows = []
         for r in R["bar"]["seasons"]:
-            d = R["bundle"]["primary"].get(r["season"], {})
+            d = B["primary"].get(r["season"], {})
             if r.get("withheld"):
                 rows.append([r["season"], *["—"] * 7, f"withheld: {r['withheld']}"])
                 continue
             c = conditions(r["mcfadden"], r["delta_logloss_ci95"])
-            rows.append([r["season"], fint(r["games"]), fint(r["possessions"]), fx(r["mcfadden"]),
-                         fx(r["mcfadden_reference"]), f"{fx(r['delta_logloss'], 5)} {fci(r['delta_logloss_ci95'])}",
+            rows.append([r["season"], fint(r["games"]), fint(r["possessions"]),
+                         fedge(r["mcfadden"], 4, BAR_SKILL, below=False), fx(r["mcfadden_reference"]),
+                         f"{fx(r['delta_logloss'], 5)} {fci_bar(r['delta_logloss_ci95'])}",
                          fx(d.get("ll_model"), 5), yesno(c["statistical"]), yesno(c["practical"])])
         decision = (f"**Decision category (approved bar, both test seasons): "
                     f"{CATEGORY_TEXT[R['bar']['decision']]}.** Training base rate "
@@ -1432,108 +1667,149 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
     else:
         rows = [[s, P, P, P, P, P, P, P, P] for s in test]
         decision = f"**Decision category (approved bar, both test seasons): {P}.**"
-    blocks["primary_result"] = "\n\n".join([note, "**Table 12. Primary result by test season.** McFadden skill "
-                                            "against the pooled training base rate; Δ = mean[log loss(main) − log "
-                                            "loss(reference)] with its 95% whole-game bootstrap interval.",
-                                            md_table(["Season", "Games", "Possessions", "McFadden (main)",
-                                                      "McFadden (reference)", "Δ log loss [95%]", "Log loss (main)",
-                                                      "Statistical", "Practical"], rows) if results else
-                                            md_table(["Season", "Games", "Possessions", "McFadden (main)",
-                                                      "McFadden (reference)", "Δ log loss [95%]", "Log loss (main)",
-                                                      "Statistical", "Practical"], rows), decision])
+    assemble("primary_result", ["**Table 12. Primary result by test season.** McFadden skill against the pooled "
+                                "training base rate; Δ = mean[log loss(main) − log loss(reference)] with its 95% "
+                                "whole-game bootstrap interval. A value next to a bar threshold is printed with enough "
+                                "decimals to show its side.", md_table(head12, rows), decision])
 
     # Secondary metrics (6.4)
-    head = ["Season", "ROC AUC (main / ref.)", "ΔAUC [95%]", "DeLong p", "PR AUC", "Brier skill", "Calibration slope",
-            "Calibration intercept"]
+    head = ["Season", "ROC AUC (main / ref.)", "ΔAUC [95%]", "DeLong p", "PR AUC (main / ref.)",
+            "PR AUC baseline (prevalence)", "Brier skill", "Calibration slope", "Calibration intercept"]
+    sub_head = ["Season", "Subset", "Possessions", "McFadden (main)", "McFadden (reference)", "Δ log loss [95%]"]
+    sub_head2 = ["Season", "Subset", "ROC AUC (main / ref.)", "ΔAUC [95%]", "PR AUC (main)",
+                 "PR AUC baseline (prevalence)", "Brier skill", "Calibration slope", "Calibration intercept"]
     if results:
-        rows = []
+        rows, sub_rows, sub_rows2 = [], [], []
         for r in R["bar"]["seasons"]:
+            s = r["season"]
+            d = B["primary"].get(s, {})
             if r.get("withheld"):
-                rows.append([r["season"], *["withheld"] * 7])
+                rows.append([s, f"withheld: {r['withheld']}", *["—"] * 7])
+                sub_rows.append([s, "—", f"withheld: {r['withheld']}", *["—"] * 3])
+                sub_rows2.append([s, "—", f"withheld: {r['withheld']}", *["—"] * 6])
                 continue
-            rows.append([r["season"], f"{fx(r['auc'], 3)} / {fx(r['auc_reference'], 3)}",
-                         f"{fx(r['delta_auc'], 4)} {fci(r['delta_auc_ci95'], 4)}", fp(r["delong_p"]),
-                         fx(r["pr_auc"], 3), fx(r["brier_skill"], 4), fx(r["calibration_slope"], 3),
-                         fx(r["calibration_intercept"], 3)])
-        sub_rows = []
-        for s in test:
-            for name, sub in (R["bundle"]["primary"].get(s, {}).get("subsets") or {}).items():
+            if (held_seasons.get("bar") or {}).get(s):
+                rows.append([s, missing("bar", s), *["—"] * 7])
+            else:
+                rows.append([s, f"{fx(r['auc'], 3)} / {fx(r['auc_reference'], 3)}",
+                             f"{fx(r['delta_auc'], 4)} {fci(r['delta_auc_ci95'], 4)}", fp(r["delong_p"]),
+                             f"{fx(r['pr_auc'], 3)} / {fx(d.get('reference_pr_auc'), 3)}", fx(d.get("prevalence"), 3),
+                             fx(r["brier_skill"], 4), fx(r["calibration_slope"], 3), fx(r["calibration_intercept"], 3)])
+            subsets = d.get("subsets") or {}
+            for name in ("endgame", "other"):
+                sub = subsets.get(name)
+                if sub is None:
+                    gone = missing("bar", s) if (held_seasons.get("bar") or {}).get(s) else "not available"
+                    sub_rows.append([s, name, gone, *["—"] * 3])
+                    sub_rows2.append([s, name, gone, *["—"] * 6])
+                    continue
                 sub_rows.append([s, name, fint(sub["possessions"]), fx(sub["mcfadden"]), fx(sub["mcfadden_reference"]),
-                                 f"{fx(sub['delta_logloss'], 5)} {fci(sub['delta_logloss_ci95'])}", fx(sub["auc"], 3)])
+                                 f"{fx(sub['delta_logloss'], 5)} {fci(sub['delta_logloss_ci95'])}"])
+                sub_rows2.append([s, name, f"{fx(sub.get('auc'), 3)} / {fx(sub.get('auc_reference'), 3)}",
+                                  f"{fx(sub.get('delta_auc'), 4)} {fci(sub.get('delta_auc_ci95'), 4)}",
+                                  fx(sub.get("pr_auc"), 3), fx(sub.get("prevalence"), 3), fx(sub.get("brier_skill"), 4),
+                                  fx(sub.get("calibration_slope"), 3), fx(sub.get("calibration_intercept"), 3)])
     else:
-        rows = [[s, *[P] * 7] for s in test]
-        sub_rows = [[s, name, *[P] * 5] for s in test for name in ("endgame", "other")]
-    blocks["secondary_metrics"] = "\n\n".join([
-        note, "**Table 13. Secondary metrics (reported, not pass/fail).** ΔAUC uses the primary draw matrix; DeLong is "
-              "a sensitivity check only.", md_table(head, rows),
-        "**Table 13b. End game (last 3 minutes of the fourth quarter and of every overtime) and the rest of the game.** "
-        "Skill against the pooled training base rate; subset intervals use their own streams.",
-        md_table(["Season", "Subset", "Possessions", "McFadden (main)", "McFadden (reference)", "Δ log loss [95%]",
-                  "ROC AUC"], sub_rows)])
+        rows = [[s, *[P] * 8] for s in test]
+        sub_rows = [[s, name, *[P] * 4] for s in test for name in ("endgame", "other")]
+        sub_rows2 = [[s, name, *[P] * 7] for s in test for name in ("endgame", "other")]
+    assemble("secondary_metrics", [
+        "**Table 13. Secondary metrics (reported, not pass/fail).** ΔAUC uses the primary draw matrix; DeLong is "
+        "a sensitivity check only. PR AUC is read against its baseline, the season's prevalence (the share of "
+        "possessions with a recorded defensive foul).", md_table(head, rows),
+        "**Table 13b. End game (last 3 minutes of the fourth quarter and of every overtime) and the rest of the game: "
+        "bar-rule values.** Skill against the pooled training base rate; subset intervals use their own streams.",
+        md_table(sub_head, sub_rows),
+        "**Table 13c. End game and the rest of the game: secondary metrics.** As Table 13, within each subset "
+        "(the DeLong sensitivity check is computed for whole seasons only).", md_table(sub_head2, sub_rows2)], "bar")
 
     # Calibration and classification (N)
-    if results and "calibration" in R:
+    if results:
         cal = R["calibration"]
         rows = [[r["season"], r["subset"], fx(r["precision"], 3), fx(r["recall"], 3), fx(r["f1"], 3),
                  f"{fint(r['tn'])} / {fint(r['fp'])} / {fint(r['fn'])} / {fint(r['tp'])}"]
                 for r in cal["classification"]["rows"]]
+        rows += [[s, "—", missing("calibration", s), "—", "—", "—"] for s in test
+                 if not any(r["season"] == s for r in cal["classification"]["rows"])]
         thr = f"Threshold t = {fx(cal['classification']['threshold'], 4)} ({cal['classification']['threshold_source']})."
     else:
         rows = [[s, sub, P, P, P, P] for s in test for sub in ("overall", "endgame", "other")]
         thr = f"Threshold t = {P} (maximizing out-of-fold F1 on the training seasons)."
-    blocks["calibration"] = "\n\n".join([note, "**Table 14. Classification report at the training-only threshold "
-                                         "(analysis N).**", thr,
-                                         md_table(["Season", "Subset", "Precision", "Recall", "F1",
-                                                   "TN / FP / FN / TP"], rows)])
+    assemble("calibration", ["**Table 14. Classification report at the training-only threshold (analysis N).**", thr,
+                             md_table(["Season", "Subset", "Precision", "Recall", "F1", "TN / FP / FN / TP"], rows)],
+             "calibration")
 
-    # A and B
-    if results and "ablation" in R:
+    # A, B and C
+    if results:
         rows = []
         for r in R["ablation"]["rows"]:
             cells = [f"`{r['group']}`"]
             for s in test:
                 p = per(r["per_season"], s)
                 cells.append(f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))} "
-                             f"{fci(p.get('ci995'))} p_Holm {fp(p.get('p_holm'))}" if p else "—")
+                             f"{fci(p.get('ci995'))} p_Holm {fp(p.get('p_holm'))}" if p else missing("groups", s))
             rows.append(cells)
-        rows_b = []
-        for r in R["add_one"]["rows"]:
-            rows_b.append([f"`{r['group']}`", *[(f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"
-                                                 if (p := per(r["per_season"], s)) else "—") for s in test]])
-        rows_c = []
-        for r in R["permutation"]["rows"]:
-            rows_c.append([f"`{r['group']}`", *[(f"{fx(p.get('mean'), 5)} (SD {fx(p.get('sd'), 5)})"
-                                                 if (p := per(r["per_season"], s)) else "—") for s in test]])
+        rows_b = [[f"`{r['group']}`", *[(f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"
+                                         if (p := per(r["per_season"], s)) else missing("groups", s)) for s in test]]
+                  for r in R["add_one"]["rows"]]
+        rows_c = [[f"`{r['group']}`", *[(f"{fx(p.get('mean'), 5)} (SD {fx(p.get('sd'), 5)})"
+                                         if (p := per(r["per_season"], s)) else missing("groups", s)) for s in test]]
+                  for r in R["permutation"]["rows"]]
+        repeats = R["permutation"].get("repeats")
     else:
         rows = [[f"`{g}`", *[P] * len(test)] for g in MAIN_GROUPS]
         rows_b = [[f"`{g}`", *[P] * len(test)] for g in ADDED_GROUPS]
         rows_c = [[f"`{g}`", *[P] * len(test)] for g in MAIN_GROUPS]
-    blocks["groups"] = "\n\n".join([
-        note,
+        repeats = foul_spec.PERMUTATION_REPEATS
+    assemble("groups", [
         "**Table 15. Drop-group refit ablation (A).** mean[log loss(without group) − log loss(full)] (positive: the "
         "group adds held-out information), 95% and 99.5% intervals, Holm-adjusted p within each season.",
         md_table(["Group", *test], rows),
         "**Table 16. Context plus one group (B).** mean[log loss(context + group) − log loss(context)] (negative: the "
         "group adds information on its own), 95% intervals.", md_table(["Group", *test], rows_b),
-        "**Table 16b. Grouped permutation importance (C, descriptive).** Mean log-loss increase over 5 repeats.",
-        md_table(["Group", *test], rows_c)])
+        "**Table 16b. Grouped permutation importance (C, descriptive).** Mean log-loss increase over "
+        + (f"{fint(repeats)} repeats." if repeats is not None else "the declared repeats (no C result)."),
+        md_table(["Group", *test], rows_c)], "groups")
 
     # D (SHAP) and interactions
-    if results and "shap" in R:
+    def sample_text(block, declared_rows):
+        if not results:
+            return f"a sample of min({declared_rows:,}, season rows) possessions"
+        sizes = (block or {}).get("sample_rows") or {}
+        common = (block or {}).get("sample_size")
+        if common is not None:
+            return f"a sample of {fint(common)} possessions per season"
+        return "per-season samples: " + ", ".join(f"{s} {fint(n)}" for s, n in sizes.items()) if sizes else \
+            "no sample (withheld)"
+    shap_out = (R.get("shap") or {}).get(WITHHELD) or {}
+    int_out = (R.get("interactions") or {}).get(WITHHELD) or {}
+    pdp_out = (R.get("pdp") or {}).get(WITHHELD) or {}
+    if results:
         rows = [[f"`{f['feature']}`", f"`{f.get('group') or '—'}`",
-                 *[fx(per(f["per_season"], s).get("mean_abs"), 4) for s in test]] for f in R["shap"]["features"]]
-        withheld = R["shap"].get(WITHHELD) or {}
-        rows += [[f"withheld ({s})", why, *["—"] * len(test)] for s, why in withheld.items()]
+                 *[("withheld" if s in shap_out else fx(per(f["per_season"], s).get("mean_abs"), 4)) for s in test]]
+                for f in R["shap"]["features"]]
         prow = [[" × ".join(f"`{x}`" for x in p["pair"]), "declared" if p["declared"] else "top 5",
-                 *[fx(per(p["per_season"], s).get("mean_abs"), 5) for s in test]] for p in R["interactions"]["pairs"]]
+                 *[("withheld" if s in int_out else fx(per(p["per_season"], s).get("mean_abs"), 5)) for s in test]]
+                for p in R["interactions"]["pairs"]]
+        rows = rows or [["—", "—", *[("withheld" if s in shap_out else "—") for s in test]]]
+        prow = prow or [["—", "—", *[("withheld" if s in int_out else "—") for s in test]]]
+        # Step-level reasons of D and E reach the shap, interactions and pdp maps (Builder.shap and Builder.pdp).
+        attribution_notes = ([] if "attribution" in held_sections else
+                             [f"**SHAP values withheld, {s}.** {r}" for s, r in shap_out.items()]
+                             + [f"**SHAP interaction values withheld, {s}.** {r}" for s, r in int_out.items()]
+                             + [f"**Partial dependence (E) withheld, {s}.** {r}" for s, r in pdp_out.items()])
     else:
         rows = [[P, P, *[P] * len(test)]]
         prow = [[" × ".join(f"`{x}`" for x in pr), "declared", *[P] * len(test)] for pr in DECLARED_PAIRS]
-    blocks["shap"] = "\n\n".join([
-        note, "**Table 17a. Mean |SHAP| on the raw log-odds (D)**, the top features of each test season (50,000-row "
-              "sample).", md_table(["Feature", "Group", *test], rows),
-        "**Table 17b. SHAP interactions (D)**: mean |Φ_jk + Φ_kj| on the 5,000-row sample, the five named pairs and "
-        "the top 5 other pairs per season.", md_table(["Pair", "Kind", *test], prow)])
+        attribution_notes = []
+    shap_sample = sample_text(R.get("shap"), foul_spec.SHAP_SAMPLE_ROWS)
+    int_sample = sample_text(R.get("interactions"), foul_spec.SHAP_INTERACTION_ROWS)
+    assemble("shap", [
+        f"**Table 17a. Mean |SHAP| on the raw log-odds (D)**, the top features of each test season ({shap_sample}).",
+        md_table(["Feature", "Group", *test], rows),
+        f"**Table 17b. SHAP interactions (D)**: mean |Φ_jk + Φ_kj| on {int_sample}, the five named pairs and the top 5 "
+        "other pairs per season.", md_table(["Pair", "Kind", *test], prow), *attribution_notes],
+        "attribution" if "attribution" in held_sections else None)
 
     # F
     names = {"reference": "Reference (context logistic)", "main": "Main model (raw)",
@@ -1541,33 +1817,40 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
              "seq_only_gru": "GRU, sequence only", "seq_only_transformer": "Transformer, sequence only",
              "nn_features": "Network, features only", "nn_fused_gru": "Fused GRU", "nn_fused_transformer":
              "Fused Transformer"}
-    if results and "models" in R:
+    if results:
         rows = []
         for r in R["models"]["rows"]:
             cells = [names.get(r["id"], r["id"])]
             for s in test:
                 p = per(r["per_season"], s)
                 if not p or p.get("withheld"):
-                    cells.append(f"withheld: {p.get('withheld')}" if p else "—")
+                    cells.append(f"withheld: {p['withheld']}" if p else missing("models", s))
                     continue
                 dl = (f"; Δ {fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('delta_logloss_ci95'))}"
                       if p.get("delta_logloss") is not None else "")
                 cells.append(f"{fx(p.get('mcfadden'))} (AUC {fx(p.get('auc'), 3)}){dl}")
             rows.append(cells)
-        prows = [[f"{names[p['model']]} − {names[p['versus']]}",
-                  *[(f"{fx(q.get('delta_logloss'), 5, sign=True)} {fci(q.get('ci95'))}" if (q := per(p["per_season"], s))
-                     and not q.get("withheld") else "—") for s in test]] for p in R["models"]["paired"]]
+        prows = []
+        for p in R["models"]["paired"]:
+            cells = [f"{names[p['model']]} − {names[p['versus']]}"]
+            for s in test:
+                q = per(p["per_season"], s)
+                cells.append(missing("models", s) if not q else f"withheld: {q['withheld']}" if q.get("withheld")
+                             else f"{fx(q.get('delta_logloss'), 5, sign=True)} {fci(q.get('ci95'))}")
+            prows.append(cells)
     else:
         rows = [[n, *[P] * len(test)] for n in names.values()]
         prows = [[f"{names[a]} − {names[b]}", *[P] * len(test)] for a, b in PAIRED]
-    blocks["families"] = "\n\n".join([
-        note, "**Table 18. Model families on identical rows (F).** McFadden skill (ROC AUC) and Δ log loss against the "
-              "reference with 95% intervals; raw probabilities. Descriptive: the decision comes only from the main "
-              "model.", md_table(["Model", *test], rows),
-        "**Table 18b. Declared paired comparisons (F).**", md_table(["Comparison", *test], prows)])
+    assemble("families", [
+        "**Table 18. Model families on identical rows (F).** McFadden skill (ROC AUC) and Δ = mean[log loss(model) − "
+        "log loss(reference)] (negative: the model predicts better) with 95% intervals; raw probabilities. "
+        "Descriptive: the decision comes only from the main model.",
+        md_table(["Model", *test], rows),
+        "**Table 18b. Declared paired comparisons (F).** mean[log loss(first) − log loss(second)] (negative: the "
+        "first-named model predicts better), 95% intervals.", md_table(["Comparison", *test], prows)], "models")
 
     # G
-    if results and "where" in R:
+    if results:
         rows = []
         for g in R["where"]["groups"]:
             for r in g["rows"]:
@@ -1575,33 +1858,38 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
                              fx(r.get("mcfadden_subset_base")), fx(r.get("mcfadden_reference")), fx(r.get("auc"), 3),
                              f"{fx(r.get('delta_logloss'), 5, sign=True)} {fci(r.get('delta_logloss_ci95'))}",
                              fint(r.get("possessions"))])
+        seen = {r["season"] for g in R["where"]["groups"] for r in g["rows"]}
+        rows += [["—", "—", s, "test season", missing("where", s), *["—"] * 5] for s in test if s not in seen]
     else:
         rows = [[P, P, s, "test season", *[P] * 6] for s in test]
-    blocks["where"] = "\n\n".join([
-        note, "**Table 19. Where predictability lives (G).** Main-model skill against the training base rate and the "
-              "subset's own base rate, the reference's skill, AUC and Δ against the reference. Training rows are "
-              "out-of-fold.", md_table(["Group", "Subset", "Season", "Source", "McFadden (training base)",
-                                        "McFadden (subset base)", "Reference", "AUC", "Δ vs reference [95%]",
-                                        "Possessions"], rows)])
+    assemble("where", [
+        "**Table 19. Where predictability lives (G).** Main-model skill against the pooled training base rate and "
+        "against the training base rate of the same subset, the reference's skill, AUC and Δ = mean[log loss(main) − "
+        "log loss(reference)] (negative: the main model predicts better). Training rows are out-of-fold.",
+        md_table(["Group", "Subset", "Season", "Source", "McFadden (training base)", "McFadden (training subset base)",
+                  "Reference", "AUC", "Δ vs reference [95%]", "Possessions"], rows)], "where")
 
     # H
-    if results and "foul_types" in R:
+    if results:
         rows = []
         for r in R["foul_types"]["rows"]:
             for s in test:
                 p = per(r["per_season"], s)
+                if not p:
+                    rows.append([r["label"], s, missing("types", s), "—", "—", "—"])
+                    continue
                 top = (", ".join(f"`{t}`" for t in p.get("top_features") or []) if "top_features" in p
                        else f"withheld: {p.get('top_features_withheld')}")
                 rows.append([r["label"], s, fx(p.get("mcfadden")), fx(p.get("auc"), 3), fx(p.get("base_rate"), 4), top])
     else:
         rows = [[TYPE_LABELS[t], s, P, P, P, P] for t in ("y_shooting", "y_nonshooting") for s in test]
-    blocks["foul_types"] = "\n\n".join([note, "**Table 20. Foul types (H).** Skill against each target's pooled "
-                                              "training base rate; top 10 features by mean |SHAP|.",
-                                        md_table(["Target", "Season", "McFadden", "ROC AUC", "Training base rate",
-                                                  "Top features"], rows)])
+    assemble("foul_types", ["**Table 20. Foul types (H).** Skill against each target's pooled training base rate; top 10 "
+                            "features by mean |SHAP|.",
+                            md_table(["Target", "Season", "McFadden", "ROC AUC", "Training base rate", "Top features"],
+                                     rows)], "types")
 
     # I
-    if results and "players" in R:
+    if results:
         pl = R["players"]
         rows = []
         for g in pl["groups"]:
@@ -1611,6 +1899,8 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
                                  fint(r["possessions"])])
         rep = [[g["label"], r["season"], fx(r["pearson"], 3), fx(r["spearman"], 3), fint(r["n_players"])]
                for g in pl["groups"] for r in g["replication"]]
+        rep += [[g["label"], s, missing("players", s), "—", "—"] for g in pl["groups"] for s in test
+                if not any(r["season"] == s for r in g["replication"])]
         lam = f"Training λ = {fx(pl.get('lambda'), 0)}; players with ≥ {fint(pl.get('min_possessions'))} training " \
               f"on-court possessions; {fint(pl.get('bootstrap_refits'))} game-bootstrap refits. Top and bottom 5 of " \
               "the 20 per side reported in the results artifact."
@@ -1618,40 +1908,55 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
         rows = [[side, which, P, P, P, P] for side in ("Defenders", "Offensive players") for which in ("top", "bottom")]
         rep = [[side, s, P, P, P] for side in ("Defenders", "Offensive players") for s in test]
         lam = f"Training λ = {P}."
-    blocks["players"] = "\n\n".join([note, "**Table 21. Player on-court effects (I(i)), training seasons out of "
-                                           "fold.** Logit-scale effects with 95% bootstrap intervals.", lam,
-                                     md_table(["Side", "Rank", "Player", "Effect", "95% interval", "Possessions"], rows),
-                                     "**Table 21b. Test-season replication (I(i)).**",
-                                     md_table(["Side", "Season", "Pearson", "Spearman", "Players"], rep)])
+    assemble("players", ["**Table 21. Player on-court effects (I(i)), training seasons out of fold.** Logit-scale "
+                         "effects with 95% bootstrap intervals.", lam,
+                         md_table(["Side", "Rank", "Player", "Effect", "95% interval", "Possessions"], rows),
+                         "**Table 21b. Test-season replication (I(i)).**",
+                         md_table(["Side", "Season", "Pearson", "Spearman", "Players"], rep)], "players")
 
     # J
-    if results and "referees" in R:
+    share_notes = []
+    if results:
         J = R["referees"]
         rows = []
         for r in J["variance"]:
             so, sg = r.get("s_official"), r.get("s_game")
-            share = (3 * so ** 2 / (3 * so ** 2 + sg ** 2)) if so is not None and sg is not None and (so or sg) else None
+            share = r.get("share")
+            if share is None and so is not None and sg is not None and (so or sg):
+                share = 3 * so ** 2 / (3 * so ** 2 + sg ** 2)
+            bound = [name for name, flag in (("s_o", r.get("official_at_lower_bound")),
+                                             ("s_g", r.get("game_at_lower_bound"))) if flag]
+            share_txt = f"not identified ({' and '.join(bound)} at the lower bound)" if bound else fx(share, 3)
+            if r.get("share_note") and r["share_note"] not in share_notes:
+                share_notes.append(r["share_note"])
             hi = r["s_official_ci95"][1] if r.get("s_official_ci95") else None
             ci_txt = "—" if not r.get("s_official_ci95") else \
                 f"[{fx(r['s_official_ci95'][0], 4)}, {fx(hi, 4) if hi is not None else 'unbounded'}]"
-            rows.append([r["sample"], r["source"], fx(so, 4), ci_txt, fx(sg, 4), fx(share, 3), fint(r.get("games")),
-                         fint(r.get("officials")), fint(r.get("games_unknown_crew"))])
+            rows.append([r["sample"], r["source"], fx(so, 4) + (" (bound)" if r.get("official_at_lower_bound") else ""),
+                         ci_txt, fx(sg, 4) + (" (bound)" if r.get("game_at_lower_bound") else ""), share_txt,
+                         fint(r.get("games")), fint(r.get("officials")), fint(r.get("games_unknown_crew"))])
+        rows += [[s, "test season", missing("referees", s), *["—"] * 6] for s in test
+                 if not any(r["sample"] == s for r in J["variance"])]
         pbp = [[p["season"], f"withheld: {p['withheld']}" if p.get("withheld") else
                 f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"] for p in J["pbp_sensitivity"]]
+        pbp += [[s, missing("referees", s)] for s in test if not any(p["season"] == s for p in J["pbp_sensitivity"])]
     else:
         rows = [["Training seasons", "out-of-fold offsets", *[P] * 7], *[[s, "test season", *[P] * 7] for s in test]]
         pbp = [[s, P] for s in test]
-    blocks["referees"] = "\n\n".join([
-        note, "**Table 22. Officials' variance component (J(i)).** Laplace maximum likelihood; s_o with its 95% "
-              "profile-likelihood interval, s_g, and the officials' share of between-game variance 3s_o²/(3s_o² + "
-              "s_g²) (point estimate).",
+    assemble("referees", [
+        "**Table 22. Officials' variance component (J(i)).** Laplace maximum likelihood; s_o with its 95% "
+        "profile-likelihood interval, s_g, and the officials' share of between-game variance 3s_o²/(3s_o² + s_g²) "
+        "(point estimate). \"(bound)\" marks a standard deviation at its lower bound (1e-4); the share is then not "
+        "identified and is not printed.",
         md_table(["Fit set", "Offsets", "s_o", "s_o 95%", "s_g", "Officials' share", "Games", "Officials",
                   "Unknown-crew games"], rows),
-        "**Table 22b. Play-by-play crews everywhere (J(iv)),** paired against the main model.",
-        md_table(["Season", "Δ log loss [95%]"], pbp)])
+        *[f"Runner's note on the share: \"{n}\"." for n in share_notes],
+        "**Table 22b. Play-by-play crews everywhere (J(iv)).** mean[log loss(main refit with play-by-play crews) − "
+        "log loss(main)] (negative: the play-by-play crews predict better), 95% interval, primary draw matrix.",
+        md_table(["Season", "Δ log loss [95%]"], pbp)], "referees")
 
     # K
-    if results and "crowd" in R:
+    if results:
         K = R["crowd"]
         rows = []
         for f in K["l2m_fits"]:
@@ -1663,6 +1968,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
                 rows.append([label, fint(f.get("games")), f"`{t['term']}`", f"{fx(t['estimate'], 4)} {fci(t['ci95'], 4)}"])
         home = [[h["season"], h.get("note") or "", f"{fx(h['estimate'], 4)} {fci(h['ci95'], 4)}"]
                 for h in K["home_by_season"]]
+        home += [[s, missing("crowd", s), "—"] for s in test if not any(h["season"] == s for h in K["home_by_season"])]
         sc = K.get("season_contrast") or {}
         contrast = f"Contrast `defense_home` × 1{{first training season}}: {fx(sc.get('estimate'), 4)} {fci(sc.get('ci95'), 4)}."
     else:
@@ -1670,49 +1976,61 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
                [[test[0], P, f"`{t}`", P] for t in L2M_TERMS] + [[test[-1], "—", "—", "missing: no L2M attendance"]]
         home = [[P, "", P]]
         contrast = f"Contrast `defense_home` × 1{{2020-21}}: {P}."
-    blocks["crowd"] = "\n\n".join([note, "**Table 23. Crowd, L2M attendance subset (K).** Logit coefficients, "
-                                         "cluster-robust 95% intervals; a selected subset of close finishes.",
-                                   md_table(["Fit set", "Games", "Term", "Estimate [95%]"], rows),
-                                   "**Table 23b. Home (defense) effect by season, all games (K).**",
-                                   md_table(["Season", "Note", "defense_home [95%]"], home), contrast])
+    assemble("crowd", ["**Table 23. Crowd, L2M attendance subset (K).** Logit coefficients, cluster-robust 95% "
+                       "intervals; a selected subset of close finishes.",
+                       md_table(["Fit set", "Games", "Term", "Estimate [95%]"], rows),
+                       "**Table 23b. Home (defense) effect by season, all games (K).**",
+                       md_table(["Season", "Note", "defense_home [95%]"], home), contrast], "crowd")
 
     # L
-    if results and "history" in R:
+    if results:
         rows = []
         for m in R["history"]["models"]:
             for f in m["fits"]:
                 for t in f["terms"]:
                     rows.append([m["model"], f["season"], fint(f.get("rows")), f"`{t['term']}`",
                                  f"{fx(t['estimate'], 4)} {fci(t['ci95'], 4)}", fx(t.get("se_cluster"), 4)])
+            rows += [[m["model"], s, missing("history", s), "—", "—", "—"] for s in test
+                     if not any(f["season"] == s for f in m["fits"])]
         added = [[a["season"], f"withheld: {a['withheld']}" if a.get("withheld") else
                   f"{fx(a.get('delta_logloss'), 5, sign=True)} {fci(a.get('ci95'))}"] for a in R["history"]["group_added"]]
+        added += [[s, missing("history", s)] for s in test if not any(a["season"] == s for a in R["history"]["group_added"])]
+        refits = R["history"].get("bootstrap_refits")
     else:
         rows = [[m, s, P, P, P, P] for m in HISTORY_MODELS for s in ("Training seasons", *test)]
         added = [[s, P] for s in test]
-    blocks["history"] = "\n\n".join([note, "**Table 24. Evening out and history (L).** Offset logistic regressions; "
-                                           "95% intervals from 200 game-cluster bootstrap refits and game-clustered "
-                                           "SEs.", md_table(["Model", "Fit set", "Rows", "Term", "Estimate [95%]",
-                                                             "Clustered SE"], rows),
-                                     "**Table 24b. `history_lags` added to the main model (L),** paired against the "
-                                     "main model.", md_table(["Season", "Δ log loss [95%]"], added)])
+        refits = foul_spec.HISTORY_BOOTSTRAP
+    refits_text = f"{fint(refits)} game-cluster bootstrap refits" if refits is not None else \
+        "game-cluster bootstrap refits"
+    assemble("history", [f"**Table 24. Evening out and history (L).** Offset logistic regressions; 95% intervals from "
+                         f"{refits_text} and game-clustered SEs.",
+                         md_table(["Model", "Fit set", "Rows", "Term", "Estimate [95%]", "Clustered SE"], rows),
+                         "**Table 24b. `history_lags` added to the main model (L).** mean[log loss(main + "
+                         "`history_lags`) − log loss(main)] (negative: the history group predicts better), 95% "
+                         "interval, primary draw matrix.", md_table(["Season", "Δ log loss [95%]"], added)], "history")
 
     # M
-    if results and "learning_curve" in R:
+    if results:
         lc = R["learning_curve"]
         rows = [[p["eval_set"], fint(round(p["n_possessions"])), fx(p["skill_mean"]),
                  f"[{fx(p['skill_min'])}, {fx(p['skill_max'])}]"] for p in lc["points"]]
+        rows += [[s, missing("learning", s), "—", "—"] for s in test if not any(p["eval_set"] == s for p in lc["points"])]
         ext = [[e["eval_set"], f"{e['multiple']:g}×", fx(e["skill"]), fci(e["ci95"], 4), fint(e.get("failed_fits"))]
                for e in lc["extrapolation"]]
+        ext += [[s, "—", missing("learning", s), "—", "—"] for s in test
+                if not any(e["eval_set"] == s for e in lc["extrapolation"])]
+        seeds = lc.get("seeds")
     else:
         rows = [[s, P, P, P] for s in test]
         ext = [[s, f"{m}×", P, P, P] for s in test for m in (2, 5)]
-    blocks["learning_curve"] = "\n\n".join([note, "**Table 25. Learning curve (M, descriptive).** Mean skill over 3 "
-                                                  "seeds per fraction of training games (range over seeds).",
-                                            md_table(["Evaluated on", "Training possessions", "Mean skill",
-                                                      "Seed range"], rows),
-                                            "**Table 25b. Extrapolated skill (descriptive).**",
-                                            md_table(["Evaluated on", "Size", "Skill", "95% (seed resampling)",
-                                                      "Failed fits"], ext)])
+        seeds = foul_spec.LC_SEEDS
+    seeds_text = f"{fint(seeds)} seeds" if seeds is not None else "the fitted seeds (their number varies)"
+    assemble("learning_curve", [f"**Table 25. Learning curve (M, descriptive).** Mean skill over {seeds_text} per "
+                                "fraction of training games (range over seeds).",
+                                md_table(["Evaluated on", "Training possessions", "Mean skill", "Seed range"], rows),
+                                "**Table 25b. Extrapolated skill (descriptive).**",
+                                md_table(["Evaluated on", "Size", "Skill", "95% (seed resampling)", "Failed fits"], ext)],
+             "learning")
 
     # O
     if results and R.get("playoffs_descriptive"):
@@ -1721,48 +2039,65 @@ def paper_blocks(results: dict | None, declared: Declared | None = None) -> dict
                  fx(po["mcfadden_reference"]), f"{fx(po['delta_logloss'], 5, sign=True)} {fci(po['ci95'])}",
                  fx(po["auc"], 3), fx(po["pr_auc"], 3)]]
     else:
-        rows = [[f"{test[-1]} playoffs alone", P, P, P, P, P, P, P]]
-    blocks["playoffs"] = "\n\n".join([note, "**Table 26. The 2025-26 playoffs alone (O, descriptive; not a bar test).**",
-                                      md_table(["Set", "Games", "Possessions", "McFadden (main)", "McFadden (reference)",
-                                                "Δ log loss [95%]", "ROC AUC", "PR AUC"], rows)])
+        rows = [[f"{test[-1]} playoffs alone", *([P] * 7 if not results else
+                                                   [missing("playoffs", test[-1]), *["—"] * 6])]]
+    assemble("playoffs", [f"**Table 26. The {test[-1]} playoffs alone (O, descriptive; not a bar test).**",
+                          md_table(["Set", "Games", "Possessions", "McFadden (main)", "McFadden (reference)",
+                                    "Δ log loss [95%]", "ROC AUC", "PR AUC"], rows)], "playoffs")
 
     # P
+    replay_notes = []
     if results:
         rp = R["replay"]
-        detail = R["bundle"]["replay"]
+        detail = B["replay"]
         rows = []
         for r in rp["seasons"]:
             main = per(R["bar"]["seasons"], r["season"])
             st = detail["seasons"][r["season"]]["status"]
             if r.get("withheld"):
-                rows.append([r["season"], fx(main.get("mcfadden")), "withheld", "—", "—", st])
+                rows.append([r["season"], fx(main.get("mcfadden")), r["withheld"], "—", "—", st])
                 continue
             rows.append([r["season"], fx(main.get("mcfadden")), fx(r["mcfadden_replay"]),
                          fci(main.get("delta_logloss_ci95")), fci(r["ci_replay"]), st])
-        verdict = (f"Decision: runner {CATEGORY_TEXT[R['bar']['decision']]}, replay "
-                   f"{CATEGORY_TEXT.get(rp['decision_replay'], rp['decision_replay'])}. **Agreement: "
+        computed = detail["decision"].get("computed", True)
+        replayed = (CATEGORY_TEXT.get(rp["decision_replay"], rp["decision_replay"]) if computed else
+                    "not computed (the replay's decision needs both seasons' replays)")
+        verdict = (f"Decision: runner {CATEGORY_TEXT[R['bar']['decision']]}, replay {replayed}. **Agreement: "
                    f"{detail['agreement']}.**")
+        not_run = detail.get("not_run") or [s for s, d in detail["seasons"].items() if d["status"] == "not run"]
+        if not_run:
+            replay_notes.append("**Replay not run** for " + ", ".join(
+                f"{s} ({detail['seasons'][s]['reason']})" for s in not_run) + ": the declared one replay per test "
+                "season (spec §10P) is not met for "
+                + ("that season" if len(not_run) == 1 else "those seasons")
+                + ". A season that was not replayed is neither agreement nor disagreement.")
     else:
         rows = [[s, P, P, P, P, P] for s in test]
         verdict = f"Decision: runner {P}, replay {P}. **Agreement: {P}.**"
-    blocks["replay"] = "\n\n".join([note, "**Table 27. Independent replay (P).** Declared criterion: same decision, "
-                                          "|Δ McFadden| ≤ 0.002 per season, interval endpoints within 0.0005.",
-                                    md_table(["Season", "McFadden (runner)", "McFadden (replay)", "Interval (runner)",
-                                              "Interval (replay)", "Status"], rows), verdict])
+    assemble("replay", ["**Table 27. Independent replay (P).** Declared criterion: same decision, |Δ McFadden| ≤ "
+                        "0.002 per season, interval endpoints within 0.0005. Agreement is *reproduced* (every season "
+                        "within the criterion and the same decision), *not reproduced* (a compared season or the "
+                        "decision differs), *incomplete* (nothing compared differs, but a season was not replayed or "
+                        "no replay decision was computed) or *not run*.",
+                        md_table(["Season", "McFadden (runner)", "McFadden (replay)", "Interval (runner)",
+                                  "Interval (replay)", "Status"], rows), verdict, *replay_notes])
 
     # Provenance
     if results:
         pv = R["provenance"]
-        rows = [["Specification", f"`{pv['spec_id']}`, spec_sha256 `{pv['spec_sha256']}`"],
+        anchor = B.get("anchor") or {}
+        rows = [["Specification", f"study `{pv['spec_id']}`, version `{pv.get('spec_version') or '—'}`, spec_sha256 "
+                                  f"`{pv['spec_sha256']}`"],
                 ["Freeze", f"tag `{pv['freeze_tag']}` at `{pv['freeze_commit']}`; manifest sha256 `{pv['manifest_sha256']}`"],
                 ["Feature-table digest", f"`{pv['feature_table_digest']}`"],
                 *[[f"Receipt {r['season']}", (f"`{r['receipt_sha256']}` ({r['scored_at_utc']})" if r["receipt_sha256"]
                                               else f"none: scoring {r.get('status')} ({r['scored_at_utc']})")]
                   for r in pv["receipts"]],
-                ["Results ledger", f"sha256 `{R['bundle']['ledger_sha256']}`"],
-                ["Decision record", f"sha256 `{R['bundle']['decision_sha256']}`"]]
+                ["Results ledger", f"sha256 `{B['ledger_sha256']}`"
+                 + (f", committed at `{anchor['ledger_commit']}`" if anchor.get("ledger_commit") else "")],
+                ["Decision record", f"sha256 `{B['decision_sha256']}`"]]
     else:
-        rows = [["Specification", f"`foul-predictor-v1`, spec_sha256 {P}"], ["Freeze", f"tag `{FREEZE_TAG}` {P}"],
+        rows = [["Specification", f"study `{SPEC_ID}`, version {P}, spec_sha256 {P}"], ["Freeze", f"tag `{FREEZE_TAG}` {P}"],
                 ["Feature-table digest", P], *[[f"Receipt {s}", P] for s in test], ["Results ledger", P],
                 ["Decision record", P]]
     blocks["provenance"] = "\n\n".join([note, "**Table 28. Provenance of the results.**",
@@ -1779,6 +2114,49 @@ def render_paper(text: str, blocks: dict) -> str:
         raise IngestError(f"the paper's generated blocks {sorted(names)} differ from the renderer's {sorted(blocks)}")
     return BLOCK.sub(lambda m: (f"<!-- BEGIN GENERATED: {m.group(1)} (ingest_results.py render-paper) -->\n"
                                 f"{blocks[m.group(1)]}<!-- END GENERATED: {m.group(1)} -->"), text)
+
+
+def paper_source(text: str) -> dict | None:
+    """The bundle the paper's generated blocks name ({"path", "sha256"}), or None when they hold placeholders."""
+    found = {m for _, body in BLOCK.findall(text) for m in SOURCE.findall(body)}
+    if len(found) > 1:
+        raise IngestError("the paper's generated blocks name more than one results bundle")
+    if not found:
+        return None
+    path, sha = found.pop()
+    return {"path": path, "sha256": sha}
+
+
+def expected_paper(text: str, root: Path = REPO) -> str:
+    """The paper as ``render-paper`` would write it from its own committed state: placeholders when no block names a
+    bundle, otherwise every block rendered from the bundle the paper names (which must exist under ``root``, verify,
+    and have the named ``results.json`` sha256). The git anchor is checked when the bundle is rendered in."""
+    source = paper_source(text)
+    if source is None:
+        return render_paper(text, paper_blocks(None))
+    directory = (Path(root) / source["path"]).resolve()
+    if Path(source["path"]).is_absolute() or not directory.is_relative_to(Path(root).resolve()):
+        raise IngestError(f"the paper names a bundle outside the repository: {source['path']}")
+    data, results = verify_bundle(directory)
+    if sha256_bytes(data) != source["sha256"]:
+        raise IngestError(f"the bundle {source['path']} has another results.json sha256 than the paper names")
+    if results["meta"]["sample"]:
+        raise IngestError("the paper names a sample (synthetic) bundle")
+    return render_paper(text, paper_blocks(results, source=source))
+
+
+def bundle_source(directory: Path, data: bytes, *, in_repo: bool) -> dict:
+    """How the paper names a bundle: its repository-relative path (required for --in-place, so the bundle is committed
+    with the paper) and its results.json sha256."""
+    directory = Path(directory).resolve()
+    try:
+        rel = directory.relative_to(REPO.resolve()).as_posix()
+    except ValueError:
+        if in_repo:
+            raise IngestError("render-paper --in-place needs the bundle inside this repository (it is committed with "
+                              "the paper, which names its path)") from None
+        rel = directory.name
+    return {"path": rel, "sha256": sha256_bytes(data)}
 
 
 # ----------------------------------------------------------------------------- CLI
@@ -1809,11 +2187,16 @@ def main(argv=None) -> int:
     p.add_argument("--metadata", type=Path, help="Stage 1 game_metadata.csv (explorer game list)")
     p.add_argument("--synthetic", action="store_true", help="synthetic dry-run layout: relabel seasons, mark sample")
     p.add_argument("--output", required=True, type=Path, help="new bundle directory")
+    p.add_argument("--repo", type=Path, default=REPO, help="git checkout holding the freeze tag and origin/main")
+    p.add_argument("--ledger-ref", default=ANCHOR.MAIN_REF,
+                   help="commit whose committed results ledger must equal --ledger (default: origin/main)")
     v = sub.add_parser("verify", help="check a bundle's SHA256SUMS and schema")
     v.add_argument("bundle", type=Path)
     r = sub.add_parser("render-paper", help="fill the paper's generated blocks")
-    r.add_argument("--bundle", type=Path, help="results bundle (omit for placeholders)")
+    r.add_argument("--bundle", type=Path, help="results bundle (omit for placeholders, or with --check for the bundle "
+                                               "the paper names)")
     r.add_argument("--paper", type=Path, default=PAPER)
+    r.add_argument("--repo", type=Path, default=REPO, help="git checkout for the study bundle's git anchor")
     mode = r.add_mutually_exclusive_group(required=True)
     mode.add_argument("--in-place", action="store_true")
     mode.add_argument("--output", type=Path)
@@ -1826,8 +2209,8 @@ def main(argv=None) -> int:
                                                                      _pairs(args.season, "--season").items()},
                 decision=args.decision, replays={k: Path(x) for k, x in _pairs(args.replay, "--replay").items()},
                 replay_missing=_pairs(args.replay_missing, "--replay-missing"), metadata=args.metadata,
-                synthetic=args.synthetic)
-            declared = default_declared(verified.manifest)
+                synthetic=args.synthetic, repo=args.repo, ledger_ref=args.ledger_ref)
+            declared = default_declared()
             results = build_results(verified, inputs, declared, synthetic=args.synthetic)
             out = write_bundle(results, args.output)
             print(f"wrote {out}: decision {results['bar']['decision']}, {len(inputs.records)} verified inputs, "
@@ -1838,15 +2221,23 @@ def main(argv=None) -> int:
             print(f"ok: {RESULTS_FILE} matches {SUMS_FILE}; decision {results['bar']['decision']}; "
                   f"{'sample' if results['meta']['sample'] else 'study'} bundle")
             return 0
-        results = None
-        if args.bundle is not None:
-            _, results = verify_bundle(args.bundle)
-            if results["meta"]["sample"] and (args.in_place or args.check or (args.output and Path(args.output).resolve()
-                                                                              == PAPER.resolve())):
-                raise IngestError("a sample (synthetic) bundle is never written into the paper; use --output with a "
-                                  "scratch path")
         text = args.paper.read_text(encoding="utf-8")
-        rendered = render_paper(text, paper_blocks(results))
+        if args.check and args.bundle is None:   # the paper's own state: placeholders, or the bundle it names
+            rendered = expected_paper(text)
+        else:
+            results, source = None, None
+            if args.bundle is not None:
+                data, results = verify_bundle(args.bundle)
+                if results["meta"]["sample"] and (args.in_place or args.check or (
+                        args.output and Path(args.output).resolve() == PAPER.resolve())):
+                    raise IngestError("a sample (synthetic) bundle is never written into the paper; use --output with "
+                                      "a scratch path")
+                try:
+                    ANCHOR.check_study_bundle(results, args.repo)
+                except ANCHOR.AnchorError as exc:
+                    raise IngestError(f"git anchor: {exc}") from exc
+                source = bundle_source(args.bundle, data, in_repo=args.in_place or args.check)
+            rendered = render_paper(text, paper_blocks(results, source=source))
         if args.check:
             if rendered != text:
                 print(f"{args.paper} generated blocks are not current; run render-paper", file=sys.stderr)

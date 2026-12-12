@@ -1,8 +1,9 @@
 # Foul-probability explorer (`predictor/`)
 
 A self-contained third page for the foul-predictor study (`docs/FOUL_PREDICTOR_PLAN.html`). It shows the pass bar,
-model metrics, drop-group importance, calibration, and a per-game chart of foul probability through the game with the
-recorded fouls marked. It is built like `v2/`: plain HTML/CSS/JavaScript, every external string rendered with
+model metrics, drop-group importance, calibration, and a per-game chart of foul probability through the game. Recorded
+fouls are marked only when the input carries them; the results-bundle path (the real test seasons) carries none, so
+its charts mark no fouls. It is built like `v2/`: plain HTML/CSS/JavaScript, every external string rendered with
 `textContent`, and a `validate()` that throws on an unknown schema, an unknown key or an impossible value instead of
 showing a fallback.
 
@@ -99,7 +100,7 @@ arrow keys (with the chart focused) show one possession's values; the "Every pos
 # the verified Stage 5 results bundle and each test season's runner predictions (the documented path)
 .venv/bin/python scripts/export_predictor_site.py --results-bundle BUNDLE_DIR \
     --predictions 2024-25=RUN_2024_25/predictions.pkl --predictions 2025-26=RUN_2025_26/predictions.pkl \
-    --output NEW_DIR --allow-season 2024-25 --allow-season 2025-26 [--game GAME_ID ...] [--bundle]
+    --output NEW_DIR --allow-season 2024-25 --allow-season 2025-26 [--game GAME_ID ...] [--repo CHECKOUT] [--bundle]
 
 # study outputs
 .venv/bin/python scripts/export_predictor_site.py --summary SUMMARY.json --possessions POSSESSIONS.csv \
@@ -113,10 +114,17 @@ may hold nothing else. The bar, the main model and reference metrics, analysis A
 reliability bins and the game list (date and teams from the hash-checked Stage 1 metadata) come from `results.json`.
 The per-possession probabilities come from each season's runner `predictions.pkl` (`p_main`, `p_reference`), whose
 sha256 must equal the one the bundle records before the file is unpickled. Those predictions carry no period, clock or
-recorded outcome, so the timelines show them as "Not available" and the chart marks no fouls. A sample bundle (a
-synthetic dry run, `meta.sample: true`) is exported as a synthetic sample: its first test-season slot only, labelled
-`Sample`, with no bar and no date; its `generator` names the results bundle as its `source` instead of a seed. The lock
-check is the same as for study outputs.
+recorded outcome, so the timelines show them as "Not available" and the chart marks no fouls. A season whose scoring
+left no predictions (an aborted run; the bundle records none) is exported without games, and its bar row carries the
+withheld reason; every season the bundle records predictions for must be given. A season whose reference fit was
+withheld has no `p_reference` column (the bundle records `reference_column: null` and the reason), and its timelines
+show no reference line. A study bundle must carry its git anchor, re-checked in `--repo` (default: this checkout): the
+freeze tag at the bundle's tag commit locally and on origin, the manifest committed at the tag and the ledger committed
+on `main` (`research/foul_predictors_2026_12_11/stage6/freeze_anchor.py`). The bar is validated at full precision, so
+its recomputed decision never depends on rounding. A sample bundle (a synthetic dry run, `meta.sample: true`) is
+exported as a synthetic sample: its first test-season slot only, labelled `Sample`, with no bar and no date; its
+`generator` names the results bundle as its `source` instead of a seed. The lock check is the same as for study
+outputs.
 
 - `foul_guard` is installed before any input is read, when this checkout has it.
 - `SUMMARY.json` holds `study`, optional `bar`, `models`, `importance`, `calibration` and `games` in exactly the

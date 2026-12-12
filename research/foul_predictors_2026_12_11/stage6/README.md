@@ -6,6 +6,7 @@ placeholders until the real Stage 5 outputs exist.
 | File | Role |
 |---|---|
 | `ingest_results.py` | Verifies the Stage 5 output tree against the ledger, receipts and freeze manifest and writes ONE results bundle; fills the paper's generated blocks (`render-paper`). |
+| `freeze_anchor.py` | The git anchor of a study bundle: the freeze tag (local and origin), the manifest committed at the tag and the ledger committed on `main`; used by the ingest and re-checked by every consumer. |
 | `bar_contract.json` | Decision enum, withheld state, bar parameters, declared seasons, groups, subsets and the 2025-26 coverage note, shared by the artifact, the explorer and the ingest (`tests/v2/test_foul_artifact.py` checks it against `foul_spec`). |
 | `artifact/` | The private results page (`build_artifact.py --bundle`). |
 
@@ -19,10 +20,11 @@ PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/inges
     --decision <foul_runner --decide output> \
     --replay 2024-25=<replay output> --replay 2025-26=<replay output> \
     --metadata research/foul_sources_2026_12_11/game_metadata.csv \
-    --output <new bundle directory>
+    --output research/foul_predictors_2026_12_11/stage6/results_bundle \
+    [--repo <checkout>] [--ledger-ref refs/remotes/origin/main]
 ingest_results.py verify <bundle directory>
-ingest_results.py render-paper --bundle <bundle directory> --in-place      # after the real run only
-ingest_results.py render-paper --check                                    # placeholders are current
+ingest_results.py render-paper --bundle research/foul_predictors_2026_12_11/stage6/results_bundle --in-place
+ingest_results.py render-paper --check     # blocks current: placeholders, or the bundle the paper names
 ```
 
 **Inputs** (all paths on the command line; nothing is guessed): the committed results ledger
@@ -52,11 +54,32 @@ and teams for the explorer). A replay that could not run is declared with `--rep
    equals the declared criterion recomputed from the verified numbers (same decision, |Δ McFadden| ≤ 0.002, interval
    endpoints within 0.0005, float slack 1e-12).
 6. Metadata: hashes to the manifest's `inputs.metadata` entry.
+7. Git anchor (study bundles; `freeze_anchor.py`, in `--repo`): the freeze tag resolves to the ledger's tag commit
+   locally and on origin; the manifest given is byte for byte the manifest committed at the tag; the ledger given is
+   byte for byte the ledger committed at `--ledger-ref` (default `refs/remotes/origin/main`), a commit reachable from
+   `refs/remotes/origin/main`. A rehearsal or scratch-clone layout under a draft manifest is refused. Run last, so a
+   content problem is reported as such.
+
+The declared training and tuning seasons are `foul_spec`'s constants (`TRAINING_SEASONS`, `TUNING_EVAL_SEASON`),
+never the manifest's own values, so check 1 compares the manifest with the declaration.
+
+**Failed, withheld and aborted steps.** A runner step that failed (`error.txt`), was withheld (`{"withheld": true,
+"reason": ...}`) or belongs to an aborted scoring is never dropped: its reason is recorded per section and season.
+`meta.withheld_seasons` {section: {season: reason}} lets the artifact show the other season's values with the
+reason; `meta.withheld_sections` withholds a section that has nothing else to show; `bundle.withheld` holds every
+reason for the paper, whose blocks print them under their tables and mark the season's cells or rows "withheld".
+
+**Replay agreement.** *reproduced* (every season within the criterion and the replay's decision equal to the
+runner's), *not reproduced* (a compared season or a computed decision differs), *incomplete* (nothing compared
+differs, but a season was declared with `--replay-missing` or no replay decision was computed; the decision needs
+both seasons' replays) or *not run* (no season replayed). The paper reports the declared one replay per season
+(spec 10P) as not met for a season that was not replayed.
 
 **Bundle.** A new directory with `results.json` and `SHA256SUMS` (one line: the sha256 of `results.json`).
 `results.json` is the results artifact's schema `foul-predictor-results-v1` (bar, model, A–P sections, provenance;
 see `artifact/README.md`) plus a `bundle` block (`foul-results-bundle-v1`): the declared seasons, the verified freeze,
-the ledger and decision sha256s, the scoring status of every step, the paper's extras (log losses, conditions, end-game
+the ledger and decision sha256s, the git anchor, the scoring status and error of every step, every withheld or failed
+step's reason, the paper's extras (log losses, conditions, end-game
 and rest-of-game bar values, reference PR AUC and Brier skill), the recomputed replay agreement, each season's
 predictions record (`predictions.pkl` sha256, rows, games, `p_main`/`p_reference`), the game list, the subset rows the
 runner reported as unavailable, the checks that passed, and every input with its role, path (relative to its input
@@ -65,7 +88,11 @@ its own).
 
 **Consumers.** `render-paper` (the paper's Section 6 blocks), `artifact/build_artifact.py --bundle` and
 `scripts/export_predictor_site.py --results-bundle` (plus each season's runner `predictions.pkl`, checked against the
-bundle's sha256 before it is unpickled) each re-check `SHA256SUMS` and read nothing else.
+bundle's sha256 before it is unpickled) each re-check `SHA256SUMS` and, for a study bundle, the git anchor
+(`freeze_anchor.verify`, in `--repo`), and read nothing else. `render-paper --in-place` needs the bundle inside this
+repository: it is committed with the paper, and every block names its path and `results.json` sha256.
+`render-paper --check` and `tests/v2/test_foul_results_ingest.py` re-render the blocks from the bundle the paper
+names (placeholders while it names none), so the results commit keeps the test unchanged.
 
 **Synthetic dry runs.** `--synthetic` (a synthetic Stage 5 layout only) replaces every season label by `Test A`,
 `Test B` and `Training season N`, marks the results as a sample and reads no metadata. `render-paper` refuses to write

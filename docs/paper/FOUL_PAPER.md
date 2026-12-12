@@ -9,11 +9,14 @@ Related work, Data and Methods sections are complete drafts. The binding text is
 Methods sections follow them and the Stage 4 code (`foul_model`, `foul_seqmodel`, `foul_eval`, `foul_analysis`,
 `foul_runner`, `foul_freeze`, the replay script); wherever they differ, the specification governs.
 
-**Status.** Stage 4 (tuning, final fits, runner, replay, freeze preparation) is complete on its branch. The freeze
-commit and tag `foul-spec-v1-freeze` have not been made, and no test season has been scored: no 2024-25 or 2025-26
-result exists. Every test-season table in Section 6 is generated mechanically from the hash-verified Stage 5 results
-bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper` (Section 4.13); until that bundle
-exists the generated blocks hold placeholders, never synthetic numbers.
+**Status.** The Stage 4 code (models, networks, evaluation, analyses A-O, runner, replay), tuning and final fits are
+done on its branch. Freeze preparation is open (Section 4.11, *Open before the freeze*): pre-freeze requirement 1 is
+not yet met for the replay's final split, the frozen fit-all files must be regenerated and the preparation re-run at
+the final freeze candidate, and the rule against test-season target reads outside the runner is an operator rule until
+`foul_lock` enforces it. The freeze commit and tag `foul-spec-v1-freeze` have not been made, and no test season has
+been scored: no 2024-25 or 2025-26 result exists. Every test-season table in Section 6 is generated mechanically from
+the hash-verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py
+render-paper` (Section 4.13); until that bundle exists the generated blocks hold placeholders, never synthetic numbers.
 
 Markers used in this draft:
 - **[FREEZE]**: a value fixed only at the freeze, such as the freeze commit or a model hash.
@@ -37,8 +40,8 @@ specification and every bound file reached `main` (outcome-lock phase 1, Section
 - **Data.** Public NBA play-by-play for 2020-21 to 2025-26, regular seasons and playoffs (the 2025-26 playoffs only
   through 2026-05-09): 4,758 whole games and 943,418 possessions that pass a whole-game quality filter.
 - **Methods.** Possession-start features in 11 groups. Gradient-boosted trees as the main model, against a frozen
-  context-only logistic reference. The specification and the bar were declared and hash-bound before any test-season
-  outcome was read.
+  context-only logistic reference. The specification and the bar were declared and hash-bound before this study read
+  any test-season outcome (both test seasons had earlier, declared exposure; Section 3.7).
 - **Evaluation.** One retrospective held-out run on 2024-25 and 2025-26. Primary metric: McFadden log-loss skill.
   Whole-game bootstrap intervals.
 - [Result sentence: decision category, McFadden skill and paired log-loss interval for each test season.]
@@ -94,7 +97,8 @@ was correct, and it says nothing about a referee's intent. Every association rep
 ### 1.3 Contributions
 
 1. **A possession-level foul-prediction model from play-by-play alone.** It is evaluated once, on whole held-out
-   seasons, against a bar fixed before any test outcome was read. The closest published benchmark (Guan & Zhou, 2026)
+   seasons, against a bar fixed before this study read any test-season outcome (both test seasons had earlier,
+   declared exposure; Section 3.7). The closest published benchmark (Guan & Zhou, 2026)
    uses tracking data and a different unit. Its context-only model is weak; adding player positions during the play
    makes it strong. We measure what is achievable before the play starts.
 2. **One model, many hypotheses.** Feature groups for referees, lineups, foul trouble, end-game state, game flow and
@@ -116,8 +120,9 @@ was correct, and it says nothing about a referee's intent. Every association rep
   both had earlier, declared exposure in this project (Section 3.7).
 - **Prospective test.** The 2026-27 season is pre-registered as the prospective test and will be run once it is
   complete and archived upstream.
-- **Reconstruction quality.** It rests on automated checks: parser and cross-feed agreement, lineup audits, leakage
-  tests and independent replays.
+- **Reconstruction quality.** It rests on automated checks: parser and cross-feed agreement, the v7/v8 equivalence,
+  the team-foul cross-check, lineup audits and leakage tests. The independent replay (analysis P) checks the analysis
+  code, not the reconstruction.
 
 ### 1.5 Outline
 
@@ -261,7 +266,9 @@ page reported through a secondary source). A possession-start foul model is expe
 ### 2.8 Methods
 
 - **Scoring.** Log loss and the Brier score are strictly proper scoring rules. Skill scores built on them generally
-  are not, so models are selected on raw log loss and skill is reported descriptively (Gneiting & Raftery, 2007).
+  are not, so models are selected on raw log loss (Gneiting & Raftery, 2007). On one fixed test set, McFadden skill is
+  a decreasing affine transform of the model's log loss (the base's log loss is fixed), so it ranks models exactly as
+  log loss does; it is this study's primary metric, and the bar's practical condition uses it (Section 4.7).
 - **Calibration** is reported as slope, intercept and reliability (Van Calster et al., 2019).
 - **McFadden's ρ².** The often-quoted "0.2-0.4 is excellent" refers to travel-choice models (McFadden, 1979). It is not
   used to grade this study.
@@ -598,8 +605,8 @@ playoff season and side, with no possession-level outcome. The report now publis
 earlier file stays public.
 
 **Consequence.** Re-running a season through a new parser does not undo earlier exposure. Results on 2024-25 and
-2025-26 are therefore retrospective held-out evaluations: the specification was pushed, and is frozen, before this
-study reads their outcomes, but they are not untouched data. 2026-27 is the only unseen cohort.
+2025-26 are therefore retrospective held-out evaluations: the specification was pushed, and will be frozen, before
+this study reads their outcomes, but they are not untouched data. 2026-27 is the only unseen cohort.
 
 ### 3.8 Crowd subset
 
@@ -905,8 +912,10 @@ and its free throws), so they are stored behind the outcome lock.
      completeness check, and a registry-driven build path whose Stage 2 output must reproduce the bound seasons'
      content exactly), outcome-lock phase 3, the runner interface for 2026-27, a third pre-freeze requirement (a dry
      run of that interface), and the Stage 2 copy rule of item 6. Unchanged: the bar, question, targets, features,
-     splits, models, grids, seeds, metrics, analyses A-P, the decision rules, lock phases 1 and 2, and the bytes of
-     every Stage 1 and Stage 2 builder (spec, amendment log).
+     splits, models, grids, seeds, metrics, analyses A-P, the decision rules, lock phases 1 and 2, and the bytes of the
+     Stage 1 and Stage 2 builders `foul_archives`, `foul_metadata`, `foul_cohort`, `foul_parser`, `foul_stage1`,
+     `foul_state`, `foul_sequences` and `foul_features`; `foul_stage2` (the Stage 2 report) changed:
+     `PROTECTED_AUDIT_SEASONS` (spec, amendment log).
 
    [FREEZE: specification hash at the freeze tag and the amendments it includes.]
 
@@ -1023,8 +1032,9 @@ agreed.
   are its raw probabilities (the runner's `p_main` equals `p_main@raw`), and the probabilities that E and the
   classification threshold call calibrated are the raw ones.
 - **Final fits.** The final main model, every variant, the families of F and the five networks were refit on all four
-  training seasons with these choices (Stage 4 `fit-all`); their files or sha256s enter the freeze commit
-  (Section 4.11). [FREEZE: model file hashes.]
+  training seasons with these choices (Stage 4 `fit-all`). The fit-all files are regenerated, byte for byte the same
+  models, at the final freeze candidate (their sidecars record module hashes), and those files or their sha256s enter
+  the freeze commit (Section 4.11). [FREEZE: model file hashes.]
 
 The preview was computed under `foul-predictor-v1` (`cf3a680e…`); amendment `foul-predictor-v1.1` changed no feature,
 model, grid, seed or analysis, so the same configuration is selected.
@@ -1158,6 +1168,10 @@ Every metric is reported overall and separately for:
   fourth quarter and of each overtime);
 - all other possessions.
 
+Tables 13, 13b and 13c report them, with PR AUC next to its baseline, the prevalence; Table 14 gives the classification
+report. The runner computes the paired DeLong test for whole seasons only, and the subsets' 10-bin reliability tables
+are in each season's runner `secondary_metrics/result.json`, whose sha256 the results bundle lists.
+
 Subset intervals resample the subset's games with `[SEED, k, 1000 + j]`, where j is the subset's index in
 `foul_spec.SUBSETS`.
 
@@ -1255,6 +1269,18 @@ the runner's attempt markers; its receipt records, by sha256, the runner results
   2026-27 only through the declared interfaces, refuse it while phase 3 is in force, and complete with every output
   written when a test double lifts phase 3.
 
+**Open before the freeze** (status 2026-12-12; `docs/DECISIONS.md`, Stage 4 prospective-path review fixes):
+- *Requirement 1, replay final split.* The runner's dry runs (development split, synthetic test seasons) and the
+  prospective dry run completed. The replay's final split has not run end to end on synthetic test-season tables: it
+  re-derives targets from raw archives, which synthetic tables do not have. It passes every check before its marker and
+  stops at the first archive; its post-archive steps (refit, bootstrap, the two-season decision, the comparison with
+  the runner) are covered by an automated test. Requirement 1 is therefore not met for that split until a dated
+  amendment narrows it or the owner accepts the gap at the freeze go-ahead.
+- *Fit-all files.* They must be regenerated at the final freeze candidate (their sidecars record module hashes), and
+  the whole preparation re-run from a clean checkout of that candidate.
+- *Target reads outside the runner.* See *Single scoring* below: until `foul_lock` ties target reads to the
+  single-scoring records, that rule is procedural.
+
 **Freeze commit.** At the end of Stage 4, before any 2024-25 or 2025-26 outcome is read, a freeze commit contains:
 - the final model file(s), and every variant model file (or their sha256 if they exceed 50 MB in total, with the files
   deterministically reproducible);
@@ -1289,6 +1315,12 @@ file to be identical to its blob at the tag. Any failure returns false. The Stag
 - *Predict, then outcomes.* Every frozen predictor writes `p_*` probabilities keyed by possession while the targets
   are unavailable; they are validated and written to `predictions.pkl`. Only then are the season's targets and the
   pooled training targets (for the base rate) read, once, through `foul_lock.load_targets`.
+- *Limit: reads outside the runner.* These guarantees bind the runner only. `foul_lock` does not tie
+  `load_targets` to the single-scoring records: once the tag lifts phase 2, any process in a checkout at the freeze
+  bytes can read the 2024-25 and 2025-26 targets without the runner's marker or a ledger entry, and such a read is
+  recorded only in that process's own `foul_lock` access log. Until a dated amendment closes this gap, the rule that no
+  process reads a test season's targets (or its locked tables) before the runner's `scoring_started` entry for that
+  season is an operator rule, written into the freeze-preparation steps, not a check the lock enforces.
 - *Record.* `receipt.json` records the sha256 of every output file, the freeze, the lock state, the libraries and
   threads; a `scoring_completed` entry with the same hashes is appended to the ledger and committed. Integrity problems
   (a bound module changed, a guard violation, a target read outside the scored and training seasons or before the
@@ -1348,13 +1380,27 @@ only the Stage 5 output paths it is given and refuses, writing nothing, unless e
   verified primary results;
 - each replay receipt was written by the frozen replay script under the same freeze, compared with runner files whose
   sha256s the ledger records, chains to the earlier replay receipt, and its own agreement verdict equals the declared
-  criterion recomputed from the verified numbers.
+  criterion recomputed from the verified numbers;
+- the freeze manifest and the ledger are anchored in git: the freeze tag points at the ledger's tag commit locally
+  and on origin, the manifest given is byte for byte the manifest committed at the tag, and the ledger given is byte
+  for byte the ledger committed on `main` (a named commit reachable from `origin/main`). A rehearsal or scratch-clone
+  scoring under a draft manifest therefore cannot be ingested as the study's results.
 
-It writes one results bundle: `results.json`, which lists every verified input with its sha256, and `SHA256SUMS`.
-`ingest_results.py render-paper --bundle <bundle> --in-place` then fills the generated blocks of Section 6. The results
+A replay that could not run is declared with `--replay-missing SEASON=REASON`. The bundle and Table 27 then show that
+season's replay as *not run* with the reason, the replay's decision as not computed (it needs both seasons' replays),
+and the agreement as *incomplete* (or *not run* when neither season was replayed); the declared one replay per test
+season (spec §10P) is reported as not met. *Not reproduced* is reserved for a compared season or a computed decision
+that disagrees. A runner step that failed or was withheld is never dropped: its reason is printed under the table of
+its section, and the other season's values are still shown.
+
+It writes one results bundle: `results.json`, which lists every verified input with its sha256 and records the git
+anchor, and `SHA256SUMS`. `ingest_results.py render-paper --bundle <bundle> --in-place` then fills the generated
+blocks of Section 6; the bundle is committed inside the repository with the paper, and every block names its path and
+`results.json` sha256, so `render-paper --check` (and the test suite) re-render the blocks from that bundle. The results
 artifact (`build_artifact.py --bundle`) and the explorer export (`export_predictor_site.py --results-bundle`, plus each
-season's runner `predictions.pkl`, checked against the sha256 the bundle records) read the same bundle. A synthetic
-dry-run bundle is marked as a sample, carries no real season label, and is never written into this paper.
+season's runner `predictions.pkl`, checked against the sha256 the bundle records) read the same bundle; `render-paper`,
+the artifact and the explorer each re-check the git anchor before they use a study bundle. A synthetic dry-run bundle is
+marked as a sample, carries no real season label, and is never written into this paper.
 
 ---
 
@@ -1419,9 +1465,11 @@ These facts are from `research/plan_stage5_2026_11_09/README.md` and its executi
 | Pooled | | | | | | | |
 
 The run's model values exist only in ignored local output (`output/v2/plan-stage5-2026-11-09/analysis/`); the receipt
-records that no model values were committed. All three test seasons are under this study's phase-1 outcome lock, and
-2024-25 is also under phase 2. Table 9 is filled from that run only after the freeze tag lifts phase 2, with the
-owner's approval. The run is not repeated.
+records that no model values were committed. 2022-23 and 2023-24 are readable under this study's lock (phase 1 has
+lifted); 2024-25, and so the pooled row, stay under phase 2 until the freeze tag. The run wrote one report for all three
+folds and the pooled row (`report.json`, `report.md`, `model_result.json`), so reading its 2022-23 and 2023-24 rows now
+would also expose the 2024-25 fold before the freeze. Table 9 is therefore filled from that run in one step after the
+freeze tag lifts phase 2, with the owner's approval. The run is not repeated.
 
 Placeholders that go with Table 9:
 - the per-fold history coefficient;
@@ -1450,9 +1498,10 @@ Every test-season number in this section is generated by `ingest_results.py rend
 Stage 5 results bundle (Section 4.13), inside the `<!-- BEGIN GENERATED: … -->` blocks; nothing in those blocks is
 typed by hand. No test season has been scored yet, so the blocks hold placeholders. Section 6.2 holds the Stage 4
 tuning-fold results on 2023-24, which are not held-out evidence. The labels "(training seasons, out of fold)" and
-"(tuning fold)" are kept wherever those appear. Uncertainty is whole-game bootstrap throughout. Every 2025-26 result
-carries the playoff coverage note of Section 3.1. An output the frozen code cannot produce is shown as withheld, with
-its reason.
+"(tuning fold)" are kept wherever those appear. Uncertainty is whole-game bootstrap throughout. Every generated block
+with a 2025-26 row carries the playoff coverage note of Section 3.1 (in full under Tables 12 and 26, its first sentence
+elsewhere). An output the frozen code cannot produce, a failed step and an aborted scoring are shown as withheld, with
+the runner's reason under the table.
 
 ### 6.1 Cohort, features and lineups
 
@@ -1581,7 +1630,7 @@ These tuning-fold numbers say how the choices were made. The held-out answer com
 <!-- BEGIN GENERATED: primary_result (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 12. Primary result by test season.** McFadden skill against the pooled training base rate; Δ = mean[log loss(main) − log loss(reference)] with its 95% whole-game bootstrap interval.
+**Table 12. Primary result by test season.** McFadden skill against the pooled training base rate; Δ = mean[log loss(main) − log loss(reference)] with its 95% whole-game bootstrap interval. A value next to a bar threshold is printed with enough decimals to show its side.
 
 | Season | Games | Possessions | McFadden (main) | McFadden (reference) | Δ log loss [95%] | Log loss (main) | Statistical | Practical |
 |---|---|---|---|---|---|---|---|---|
@@ -1589,6 +1638,8 @@ These tuning-fold numbers say how the choices were made. The held-out answer com
 | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 
 **Decision category (approved bar, both test seasons): [PLACEHOLDER].**
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals (OKC–SAS, CLE–NYK) and the Finals (NYK–SAS) are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11.
 <!-- END GENERATED: primary_result -->
 
 - **Figure 3.** Bootstrap distribution of the paired Δ log loss per test season, with zero marked, and McFadden skill
@@ -1600,21 +1651,32 @@ These tuning-fold numbers say how the choices were made. The held-out answer com
 <!-- BEGIN GENERATED: secondary_metrics (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 13. Secondary metrics (reported, not pass/fail).** ΔAUC uses the primary draw matrix; DeLong is a sensitivity check only.
+**Table 13. Secondary metrics (reported, not pass/fail).** ΔAUC uses the primary draw matrix; DeLong is a sensitivity check only. PR AUC is read against its baseline, the season's prevalence (the share of possessions with a recorded defensive foul).
 
-| Season | ROC AUC (main / ref.) | ΔAUC [95%] | DeLong p | PR AUC | Brier skill | Calibration slope | Calibration intercept |
-|---|---|---|---|---|---|---|---|
-| 2024-25 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
-| 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| Season | ROC AUC (main / ref.) | ΔAUC [95%] | DeLong p | PR AUC (main / ref.) | PR AUC baseline (prevalence) | Brier skill | Calibration slope | Calibration intercept |
+|---|---|---|---|---|---|---|---|---|
+| 2024-25 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 
-**Table 13b. End game (last 3 minutes of the fourth quarter and of every overtime) and the rest of the game.** Skill against the pooled training base rate; subset intervals use their own streams.
+**Table 13b. End game (last 3 minutes of the fourth quarter and of every overtime) and the rest of the game: bar-rule values.** Skill against the pooled training base rate; subset intervals use their own streams.
 
-| Season | Subset | Possessions | McFadden (main) | McFadden (reference) | Δ log loss [95%] | ROC AUC |
-|---|---|---|---|---|---|---|
-| 2024-25 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
-| 2024-25 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
-| 2025-26 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
-| 2025-26 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| Season | Subset | Possessions | McFadden (main) | McFadden (reference) | Δ log loss [95%] |
+|---|---|---|---|---|---|
+| 2024-25 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2024-25 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2025-26 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2025-26 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**Table 13c. End game and the rest of the game: secondary metrics.** As Table 13, within each subset (the DeLong sensitivity check is computed for whole seasons only).
+
+| Season | Subset | ROC AUC (main / ref.) | ΔAUC [95%] | PR AUC (main) | PR AUC baseline (prevalence) | Brier skill | Calibration slope | Calibration intercept |
+|---|---|---|---|---|---|---|---|---|
+| 2024-25 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2024-25 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2025-26 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+| 2025-26 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: secondary_metrics -->
 
 <!-- BEGIN GENERATED: calibration (ingest_results.py render-paper) -->
@@ -1632,6 +1694,8 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 | 2025-26 | overall | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | 2025-26 | endgame | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | 2025-26 | other | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: calibration -->
 
 - **Figure 4.** Reliability diagrams (10 equal-count bins) per test season.
@@ -1687,18 +1751,20 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 | `referee_crew` | [PLACEHOLDER] | [PLACEHOLDER] |
 | `team_prior_rates` | [PLACEHOLDER] | [PLACEHOLDER] |
 | `schedule_setting` | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: groups -->
 
 <!-- BEGIN GENERATED: shap (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 17a. Mean |SHAP| on the raw log-odds (D)**, the top features of each test season (50,000-row sample).
+**Table 17a. Mean |SHAP| on the raw log-odds (D)**, the top features of each test season (a sample of min(50,000, season rows) possessions).
 
 | Feature | Group | 2024-25 | 2025-26 |
 |---|---|---|---|
 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 
-**Table 17b. SHAP interactions (D)**: mean |Φ_jk + Φ_kj| on the 5,000-row sample, the five named pairs and the top 5 other pairs per season.
+**Table 17b. SHAP interactions (D)**: mean |Φ_jk + Φ_kj| on a sample of min(5,000, season rows) possessions, the five named pairs and the top 5 other pairs per season.
 
 | Pair | Kind | 2024-25 | 2025-26 |
 |---|---|---|---|
@@ -1707,6 +1773,8 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 | `deficit_vs_time` × `clock` | declared | [PLACEHOLDER] | [PLACEHOLDER] |
 | `foul_differential` × `clock` | declared | [PLACEHOLDER] | [PLACEHOLDER] |
 | `off_lineup_ft_pct_min` × `endgame_window` | declared | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: shap -->
 
 - **Figure 6 (C).** Grouped permutation importance per test season (mean over 5 repeats). Labelled descriptive.
@@ -1721,7 +1789,7 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 <!-- BEGIN GENERATED: families (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 18. Model families on identical rows (F).** McFadden skill (ROC AUC) and Δ log loss against the reference with 95% intervals; raw probabilities. Descriptive: the decision comes only from the main model.
+**Table 18. Model families on identical rows (F).** McFadden skill (ROC AUC) and Δ = mean[log loss(model) − log loss(reference)] (negative: the model predicts better) with 95% intervals; raw probabilities. Descriptive: the decision comes only from the main model.
 
 | Model | 2024-25 | 2025-26 |
 |---|---|---|
@@ -1736,7 +1804,7 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 | Fused GRU | [PLACEHOLDER] | [PLACEHOLDER] |
 | Fused Transformer | [PLACEHOLDER] | [PLACEHOLDER] |
 
-**Table 18b. Declared paired comparisons (F).**
+**Table 18b. Declared paired comparisons (F).** mean[log loss(first) − log loss(second)] (negative: the first-named model predicts better), 95% intervals.
 
 | Comparison | 2024-25 | 2025-26 |
 |---|---|---|
@@ -1744,6 +1812,8 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 | Fused Transformer − Network, features only | [PLACEHOLDER] | [PLACEHOLDER] |
 | Fused GRU − Main model (raw) | [PLACEHOLDER] | [PLACEHOLDER] |
 | Fused Transformer − Main model (raw) | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: families -->
 
 ### 6.7 Where predictability lives (analysis G)
@@ -1751,12 +1821,14 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 <!-- BEGIN GENERATED: where (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 19. Where predictability lives (G).** Main-model skill against the training base rate and the subset's own base rate, the reference's skill, AUC and Δ against the reference. Training rows are out-of-fold.
+**Table 19. Where predictability lives (G).** Main-model skill against the pooled training base rate and against the training base rate of the same subset, the reference's skill, AUC and Δ = mean[log loss(main) − log loss(reference)] (negative: the main model predicts better). Training rows are out-of-fold.
 
-| Group | Subset | Season | Source | McFadden (training base) | McFadden (subset base) | Reference | AUC | Δ vs reference [95%] | Possessions |
+| Group | Subset | Season | Source | McFadden (training base) | McFadden (training subset base) | Reference | AUC | Δ vs reference [95%] | Possessions |
 |---|---|---|---|---|---|---|---|---|---|
 | [PLACEHOLDER] | [PLACEHOLDER] | 2024-25 | test season | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | [PLACEHOLDER] | [PLACEHOLDER] | 2025-26 | test season | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: where -->
 
 - [Text: answer to sub-question (c), the share of the model's log-loss gain over the reference that comes from
@@ -1775,6 +1847,8 @@ Threshold t = [PLACEHOLDER] (maximizing out-of-fold F1 on the training seasons).
 | Shooting foul | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | Non-shooting foul | 2024-25 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | Non-shooting foul | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: foul_types -->
 
 ### 6.9 Players (analysis I)
@@ -1801,6 +1875,8 @@ Training λ = [PLACEHOLDER].
 | Defenders | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | Offensive players | 2024-25 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | Offensive players | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: players -->
 
 - **Figure 9.** The lineup-profile reads: bigs (rebound and rim-share features), hack-a-player (minimum FT% outside the
@@ -1812,7 +1888,7 @@ Training λ = [PLACEHOLDER].
 <!-- BEGIN GENERATED: referees (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 22. Officials' variance component (J(i)).** Laplace maximum likelihood; s_o with its 95% profile-likelihood interval, s_g, and the officials' share of between-game variance 3s_o²/(3s_o² + s_g²) (point estimate).
+**Table 22. Officials' variance component (J(i)).** Laplace maximum likelihood; s_o with its 95% profile-likelihood interval, s_g, and the officials' share of between-game variance 3s_o²/(3s_o² + s_g²) (point estimate). "(bound)" marks a standard deviation at its lower bound (1e-4); the share is then not identified and is not printed.
 
 | Fit set | Offsets | s_o | s_o 95% | s_g | Officials' share | Games | Officials | Unknown-crew games |
 |---|---|---|---|---|---|---|---|---|
@@ -1820,12 +1896,14 @@ Training λ = [PLACEHOLDER].
 | 2024-25 | test season | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | 2025-26 | test season | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 
-**Table 22b. Play-by-play crews everywhere (J(iv)),** paired against the main model.
+**Table 22b. Play-by-play crews everywhere (J(iv)).** mean[log loss(main refit with play-by-play crews) − log loss(main)] (negative: the play-by-play crews predict better), 95% interval, primary draw matrix.
 
 | Season | Δ log loss [95%] |
 |---|---|
 | 2024-25 | [PLACEHOLDER] |
 | 2025-26 | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: referees -->
 
 - The `referee_crew` rows of A and B are in Tables 15-16; the top and bottom 10 officials by conditional mode are in
@@ -1858,6 +1936,8 @@ Training λ = [PLACEHOLDER].
 | [PLACEHOLDER] |  | [PLACEHOLDER] |
 
 Contrast `defense_home` × 1{2020-21}: [PLACEHOLDER].
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: crowd -->
 
 - [Text: the selection statement (close finishes only).]
@@ -1878,12 +1958,14 @@ Contrast `defense_home` × 1{2020-21}: [PLACEHOLDER].
 | lags | 2024-25 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | lags | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 
-**Table 24b. `history_lags` added to the main model (L),** paired against the main model.
+**Table 24b. `history_lags` added to the main model (L).** mean[log loss(main + `history_lags`) − log loss(main)] (negative: the history group predicts better), 95% interval, primary draw matrix.
 
 | Season | Δ log loss [95%] |
 |---|---|
 | 2024-25 | [PLACEHOLDER] |
 | 2025-26 | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: history -->
 
 ### 6.13 Learning curve (analysis M)
@@ -1906,6 +1988,8 @@ Contrast `defense_home` × 1{2020-21}: [PLACEHOLDER].
 | 2024-25 | 5× | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | 2025-26 | 2× | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 | 2025-26 | 5× | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: learning_curve -->
 
 - **Figure 10.** Skill against the number of training possessions, with the fitted a − b·n^(−c) curves for 2023-24
@@ -1921,18 +2005,16 @@ Contrast `defense_home` × 1{2020-21}: [PLACEHOLDER].
 | Set | Games | Possessions | McFadden (main) | McFadden (reference) | Δ log loss [95%] | ROC AUC | PR AUC |
 |---|---|---|---|---|---|---|---|
 | 2025-26 playoffs alone | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
-<!-- END GENERATED: playoffs -->
 
-Coverage: 60 of 85 games archived, cut by date at 2026-05-09, not by outcome; round 1 complete; round 2 partial
-(CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1); conference finals (OKC–SAS, CLE–NYK) and Finals (NYK–SAS)
-missing; 31 of the 60 archived games included.
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals (OKC–SAS, CLE–NYK) and the Finals (NYK–SAS) are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11.
+<!-- END GENERATED: playoffs -->
 
 ### 6.15 Independent replay (analysis P)
 
 <!-- BEGIN GENERATED: replay (ingest_results.py render-paper) -->
 [PLACEHOLDER] Generated from the verified Stage 5 results bundle by `research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper`. No test-season result exists yet: the freeze and the one-time Stage 5 scoring have not happened.
 
-**Table 27. Independent replay (P).** Declared criterion: same decision, |Δ McFadden| ≤ 0.002 per season, interval endpoints within 0.0005.
+**Table 27. Independent replay (P).** Declared criterion: same decision, |Δ McFadden| ≤ 0.002 per season, interval endpoints within 0.0005. Agreement is *reproduced* (every season within the criterion and the same decision), *not reproduced* (a compared season or the decision differs), *incomplete* (nothing compared differs, but a season was not replayed or no replay decision was computed) or *not run*.
 
 | Season | McFadden (runner) | McFadden (replay) | Interval (runner) | Interval (replay) | Status |
 |---|---|---|---|---|---|
@@ -1940,6 +2022,8 @@ missing; 31 of the 60 archived games included.
 | 2025-26 | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] | [PLACEHOLDER] |
 
 Decision: runner [PLACEHOLDER], replay [PLACEHOLDER]. **Agreement: [PLACEHOLDER].**
+
+**2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: replay -->
 
 ### 6.16 Provenance
@@ -1951,7 +2035,7 @@ Decision: runner [PLACEHOLDER], replay [PLACEHOLDER]. **Agreement: [PLACEHOLDER]
 
 | Item | Value |
 |---|---|
-| Specification | `foul-predictor-v1`, spec_sha256 [PLACEHOLDER] |
+| Specification | study `foul-predictor-v1`, version [PLACEHOLDER], spec_sha256 [PLACEHOLDER] |
 | Freeze | tag `foul-spec-v1-freeze` [PLACEHOLDER] |
 | Feature-table digest | [PLACEHOLDER] |
 | Receipt 2024-25 | [PLACEHOLDER] |
@@ -2002,8 +2086,8 @@ These are known before the run:
 1. **Retrospective test seasons.** Both test seasons were exposed before this study read them: 2024-25 in earlier
    analyses including `plan-stage5-v1`, the 2025-26 regular season in part through a legacy game-level file, and the
    2022-23 to 2025-26 playoffs through aggregate counts recoverable from this study's first lineup audit (Section 3.7).
-   The specification is frozen before this study reads them, but they are not unseen. The pre-registered 2026-27 run is
-   the prospective test.
+   The specification will be frozen before this study reads them, but they are not unseen. The pre-registered 2026-27
+   run is the prospective test.
 2. **Selected games.** The whole-game quality filter keeps 58-67% of regular-season and 46-58% of playoff games.
    Results describe the included games.
 3. **Recorded calls.** The outcome is the recorded call in final play-by-play. Missed fouls are invisible, and the
@@ -2019,6 +2103,11 @@ These are known before the run:
 7. **Shrunk rates.** Early-season and new-player or new-official rates lean on the league prior.
 8. **Associations, not causes.** Feature effects are associations within one predictive model. SHAP and partial
    dependence describe the model.
+9. **Single scoring rests partly on an operator rule.** The runner's marker, ledger and receipts make its own scoring
+   single and traceable, but `foul_lock` does not tie test-season target reads to those records. After the tag, a
+   read of the 2024-25 or 2025-26 targets outside the runner would be prevented only by the operator rule of
+   Section 4.11 and recorded only in that process's own `foul_lock` access log, unless a dated amendment closes the
+   gap before the freeze.
 
 ### 7.5 Future work
 
@@ -2060,8 +2149,8 @@ SHA-256 in the receipts and the specification.
 - verifies input hashes;
 - records module hashes in its receipt.
 
-**Results.** After the one-time scoring (Section 4.11), from a checkout holding the committed ledger and freeze
-manifest:
+**Results.** After the one-time scoring (Section 4.11), from a checkout on `main` holding the committed ledger and the
+freeze tag, with `origin/main` fetched:
 
 ```bash
 PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/ingest_results.py ingest \
@@ -2069,10 +2158,14 @@ PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/inges
     --manifest research/foul_predictors_2026_12_11/freeze/freeze_manifest.json \
     --season 2024-25=<runner output> --season 2025-26=<runner output> --decision <decision output> \
     --replay 2024-25=<replay output> --replay 2025-26=<replay output> \
-    --metadata research/foul_sources_2026_12_11/game_metadata.csv --output <new bundle directory>
+    --metadata research/foul_sources_2026_12_11/game_metadata.csv \
+    --output research/foul_predictors_2026_12_11/stage6/results_bundle
 PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper \
-    --bundle <bundle directory> --in-place
+    --bundle research/foul_predictors_2026_12_11/stage6/results_bundle --in-place
+PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/ingest_results.py render-paper --check
 ```
+
+The bundle directory is committed with the paper; the last command re-renders every block from it.
 
 [FREEZE: freeze commit, tag, freeze manifest, Stage 5 receipts per season, scoring ledger, replay receipt.]
 
@@ -2172,6 +2265,10 @@ BibTeX keys in `docs/paper/references.bib`. Only citations that passed the 2026-
 | `possessions.py` (`canonical_candidate_v7`) | `9ee7d5e81b5a99f0b42bf94e617269104bcb90e47f796af02fa4d0bb256d991f` |
 | `foul_parser.py` (`canonical_candidate_v8`) | `f9ba7a86a486a1da00317eabee8ece7b97e188b21e350946da68d862c2fed808` |
 
+**Specification, bar and reference model:**
+
+| Artifact | sha256 |
+|---|---|
 | Specification `foul-predictor-v1` as first pushed (`spec_sha256`) | `cf3a680e7c9e5237be14ff6156dda9a4d6ee305d6cf93f5122abcb56ba487819` |
 | Specification as amended by `foul-predictor-v1.1` (`spec_sha256`) | `520b5efd5ede99e2c61cd8fd8384eb3be078b511767a25d498e3b51917a726cd` |
 | `PROPOSED_BAR.md` (approved bar) | `ebee8be1e59bca6c1a269b33c01f651c16e535eb72466f24d2fdfd58528efefb` |

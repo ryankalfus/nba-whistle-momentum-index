@@ -9,8 +9,12 @@ Two sources, one validation and lock path:
   ``research/foul_predictors_2026_12_11/stage6/ingest_results.py`` (``SHA256SUMS`` must cover exactly ``results.json``)
   and, for the per-possession probabilities, each test season's runner ``predictions.pkl`` (``p_main``, ``p_reference``),
   whose sha256 must equal the one the bundle records. Every number comes from these files; the runner's predictions
-  carry no period, clock or recorded outcome, so those timeline fields are missing ("Not available"). A sample bundle
-  (a synthetic dry run) exports as a synthetic sample: its first test-season slot only, labelled ``Sample``, no bar.
+  carry no period, clock or recorded outcome, so those timeline fields are missing ("Not available"). A season whose
+  scoring left no predictions (an aborted run) is exported without games; its bar row carries the withheld reason. A
+  season without ``p_reference`` (a withheld reference fit) shows no reference line. A study bundle must carry its git
+  anchor, which is re-checked in ``--repo`` (``research/foul_predictors_2026_12_11/stage6/freeze_anchor.py``). A sample
+  bundle (a synthetic dry run) exports as a synthetic sample: its first test-season slot only, labelled ``Sample``, no
+  bar.
 * ``--summary S --possessions P``: study outputs. ``S`` is a JSON object with ``study``, optional ``bar``, ``models``,
   ``importance``, ``calibration`` and ``games`` (the game index) in exactly the output schema; unknown keys are
   refused at every level. ``P`` is a CSV with ``game_id, season, possession_number, period, clock, p_model,
@@ -31,6 +35,7 @@ import argparse
 import csv
 from hashlib import sha256
 import importlib
+import importlib.util
 import io
 import json
 import math
@@ -600,8 +605,20 @@ def synthetic_bundle(seed=20261211, games=8, resamples=2000, season=SAMPLE_SEASO
 
 # --- results bundle (ingest_results.py) --------------------------------------------------------------------------------
 
-def read_bundle(directory):
-    """(bytes, results, input records) of a verified results bundle; refuses anything but SHA256SUMS + results.json."""
+def _freeze_anchor():
+    """``research/foul_predictors_2026_12_11/stage6/freeze_anchor.py`` (shared with the ingest and the artifact)."""
+    key = "foul_stage6_freeze_anchor"
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, CONTRACT_PATH.parent / "freeze_anchor.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[key] = module
+        spec.loader.exec_module(module)
+    return sys.modules[key]
+
+
+def read_bundle(directory, repo=ROOT):
+    """(results, input records) of a verified results bundle; refuses anything but SHA256SUMS + results.json, and a
+    study bundle whose git anchor (freeze tag, manifest at the tag, committed ledger) does not verify in ``repo``."""
     directory = Path(directory)
     sums = directory / BUNDLE_SUMS
     if not directory.is_dir() or not sums.is_file():
@@ -625,6 +642,11 @@ def read_bundle(directory):
     sample = (results.get("meta") or {}).get("sample")
     if sample is not True and sample is not False or bundle.get("kind") != ("synthetic-dry-run" if sample else "study"):
         raise ExportRefused("results bundle: meta.sample and bundle.kind disagree")
+    anchor = _freeze_anchor()
+    try:
+        anchor.check_study_bundle(results, repo)
+    except anchor.AnchorError as exc:
+        raise ExportRefused(f"results bundle: git anchor: {exc}") from exc
     return results, [record, sums_record]
 
 
@@ -637,13 +659,19 @@ def read_predictions(path, season, expected):
         raise ExportRefused(f"predictions for {season}: sha256 {record['sha256'][:12]}… differs from the bundle's "
                             f"record {str(expected.get('sha256'))[:12]}…")
     frame = pd.read_pickle(io.BytesIO(data))
-    columns = ["game_id", "possession_number", expected.get("model_column"), expected.get("reference_column")]
+    reference = expected.get("reference_column")   # None: the reference fit was withheld (no p_reference column)
+    if reference is None and not (isinstance(expected.get("reference_withheld"), str) and expected["reference_withheld"]):
+        raise ExportRefused(f"predictions for {season}: a missing reference column needs its withheld reason")
+    columns = ["game_id", "possession_number", expected.get("model_column"), *([reference] if reference else [])]
     if any(c not in frame.columns for c in columns):
         raise ExportRefused(f"predictions for {season}: columns {columns} are required")
     if len(frame) != expected.get("rows") or frame["game_id"].nunique() != expected.get("games"):
         raise ExportRefused(f"predictions for {season}: rows or games differ from the bundle's record")
-    return frame[columns].rename(columns={expected["model_column"]: "p_model",
-                                          expected["reference_column"]: "p_reference"}), record
+    out = frame[columns].rename(columns={expected["model_column"]: "p_model", **({reference: "p_reference"}
+                                                                                 if reference else {})})
+    if reference is None:
+        out = out.assign(p_reference=None)
+    return out, record
 
 
 def bundle_summary(results, predictions, games=None):
@@ -652,11 +680,21 @@ def bundle_summary(results, predictions, games=None):
     A sample bundle keeps its first test-season slot only, labelled ``Sample``, with no bar and no date."""
     sample = results["meta"]["sample"]
     test = list(results["seasons"]["test"])
-    used = test[:1] if sample else test
+    recorded = results["bundle"].get("predictions") or {}
+    bar_rows = {r["season"]: r for r in results["bar"]["seasons"]}
+    # A season the runner left without predictions (an aborted scoring) is exported without games; its bar row must
+    # carry the withheld reason, which the page shows. Every season with recorded predictions must be given.
+    used = (test[:1] if sample else test)
+    without = [s for s in used if s not in recorded]
+    if sample and without:
+        raise ExportRefused(f"the sample bundle records no predictions for {without[0]}")
+    for season in without:
+        if not (isinstance(bar_rows[season].get("withheld"), str) and bar_rows[season]["withheld"].strip()):
+            raise ExportRefused(f"the bundle records no predictions for {season}, but its comparison is not withheld")
+    used = [s for s in used if s in recorded]
     if sorted(predictions) != sorted(used):
         raise ExportRefused(f"predictions are required for exactly {used}, got {sorted(predictions)}")
     label = (lambda s: SAMPLE_SEASON) if sample else (lambda s: s)
-    bar_rows = {r["season"]: r for r in results["bar"]["seasons"]}
     primary = results["bundle"].get("primary") or {}
     pv = results.get("provenance") or {}
     study = {"spec_id": SPEC_ID, "spec_sha256": None if sample else pv.get("spec_sha256"),
@@ -700,7 +738,8 @@ def bundle_summary(results, predictions, games=None):
                           "home": g.get("home") or "Synthetic home", "away": g.get("away") or "Synthetic away"})
             timelines[game_id] = {"schema_version": GAME_SCHEMA, "game_id": game_id, "season": label(season),
                                   "possessions": [{"possession_number": int(n), "period": None, "clock": None,
-                                                   "p_model": float(pm), "p_reference": float(pr), "foul": None}
+                                                   "p_model": float(pm),
+                                                   "p_reference": None if pr is None else float(pr), "foul": None}
                                                   for n, pm, pr in zip(rows["possession_number"], rows["p_model"],
                                                                        rows["p_reference"])]}
     if games and set(games) - set(timelines):
@@ -744,7 +783,9 @@ def build_payload(summary, timelines, data_kind, allow, input_files, generator=N
         receipt = {"method": "synthetic", "seasons": seasons, "note": note}
     else:
         receipt = check_lock(seasons, allow, lock_module)
-    summary = _rounded(summary)
+    # The bar keeps full precision: its decision is recomputed from the exact values (rounding could move a value
+    # next to 0 or 0.02 across its threshold); everything else is rounded to 6 decimals.
+    summary = {key: (value if key == "bar" else _rounded(value)) for key, value in summary.items()}
     timelines = {game_id: _rounded(t) for game_id, t in timelines.items()}
     validate_summary(summary, seasons, data_kind)
     index = {g["game_id"]: g for g in summary["games"]}
@@ -843,6 +884,7 @@ def main(argv=None):
     parser.add_argument("--predictions", action="append", default=[],
                         help="SEASON=<runner predictions.pkl> (repeatable; with --results-bundle)")
     parser.add_argument("--game", action="append", default=[], help="export only these game ids (with --results-bundle)")
+    parser.add_argument("--repo", default=str(ROOT), help="git checkout for a study bundle's git anchor")
     parser.add_argument("--allow-season", action="append", dest="allow",
                         help=f"season allowed to carry outcomes (repeatable; default {', '.join(DEFAULT_ALLOW)})")
     parser.add_argument("--bundle", action="store_true",
@@ -855,8 +897,8 @@ def main(argv=None):
             raise ExportRefused(f"{args.output} already exists; exports never overwrite")
         if args.results_bundle:
             if args.synthetic or args.summary or args.possessions:
-                parser.error("--results-bundle takes only --predictions, --game and --allow-season")
-            results, records = read_bundle(args.results_bundle)
+                parser.error("--results-bundle takes only --predictions, --game, --repo and --allow-season")
+            results, records = read_bundle(args.results_bundle, repo=args.repo)
             expected = results["bundle"].get("predictions") or {}
             frames = {}
             for item in args.predictions:

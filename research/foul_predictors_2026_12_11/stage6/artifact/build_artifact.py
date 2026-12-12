@@ -14,7 +14,8 @@ parameters differ from the approved ones, whose analyses A-P name other groups, 
 pairs or terms than the pre-registration (docs/FOUL_PREDICTOR_SPEC.md, Section 10), that
 carries banned wording or unknown top-level keys, or (for real results) whose test seasons are
 not exactly 2024-25 and 2025-26, that lacks the declared 2025-26 coverage note, or whose
-provenance hashes or freeze tag (local and on origin) cannot be verified. Sample files may
+provenance hashes, freeze tag (local and on origin) or git anchor (the manifest at the tag and the
+committed ledger, ``../freeze_anchor.py``) cannot be verified. Sample files may
 not carry real season labels, so no synthetic number can sit beside a protected season.
 The decision enum, withheld state, bar parameters, declared seasons, subsets, feature groups
 and coverage note come from ``../bar_contract.json``, shared with the explorer; the other
@@ -27,6 +28,7 @@ import argparse
 import copy
 import hashlib
 import html
+import importlib.util
 import json
 import math
 import re
@@ -47,6 +49,20 @@ from whistle_research import foul_guard  # noqa: E402
 TEMPLATE = HERE / "template.html"
 SAMPLE = HERE / "sample_results.json"
 CONTRACT = json.loads((HERE.parent / "bar_contract.json").read_text(encoding="utf-8"))
+
+
+def _freeze_anchor():
+    """``../freeze_anchor.py`` (the git anchor of a study bundle; shared with the ingest and the explorer)."""
+    key = "foul_stage6_freeze_anchor"
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, HERE.parent / "freeze_anchor.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[key] = module
+        spec.loader.exec_module(module)
+    return sys.modules[key]
+
+
+ANCHOR = _freeze_anchor()
 
 # Approved bar (research/foul_predictors_2026_12_11/PROPOSED_BAR.md); never changes.
 BAR_MCFADDEN = CONTRACT["threshold_mcfadden"]
@@ -282,6 +298,29 @@ def fx(x, d=3, *, sign=False) -> str:
 
 def fci(c, d=3) -> str:
     return DASH if c is None else f"[{fx(c[0], d)}, {fx(c[1], d)}]"
+
+
+def fp(x) -> str:
+    """A p-value: four decimals, and "< 0.0001" below that (never a rounded zero); as the paper (ingest_results.fp)."""
+    return DASH if x is None else ("< 0.0001" if x < 0.0001 else f"{x:.4f}")
+
+
+def fedge(x, d, edge, *, below) -> str:
+    """A bar quantity with enough decimals to read on the same side of its threshold as its value (``below``: the
+    statistical condition, upper interval end < edge; otherwise the practical one, skill >= edge); as the paper."""
+    if x is None:
+        return DASH
+    side = x < edge if below else x >= edge
+    for digits in range(d, 13):
+        s = fx(x, digits)
+        shown = float(s.replace(MINUS, "-"))
+        if (shown < edge if below else shown >= edge) == side:
+            return s
+    return repr(x).replace("-", MINUS)
+
+
+def fci_bar(c, d=5) -> str:
+    return DASH if c is None else f"[{fx(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
 
 
 def fint(n) -> str:
@@ -631,6 +670,18 @@ def validate(R, *, test_seasons=TEST_SEASONS, declared_coverage=None) -> dict:
         if sid not in SECTION_KEYS or sid in ("bar", "provenance", "replay"):
             raise ResultsError(f"meta.withheld_sections: '{sid}' cannot be withheld")
         text(reason, f"meta.withheld_sections.{sid}")
+    season_notes = meta.get("withheld_seasons", {})
+    if not isinstance(season_notes, dict):
+        raise ResultsError("meta.withheld_seasons must map section id to {test season: reason}")
+    for sid, per in season_notes.items():
+        if sid not in SECTION_KEYS or sid in ("provenance", "replay") or sid in omitted:
+            raise ResultsError(f"meta.withheld_seasons: '{sid}' cannot carry per-season reasons")
+        if not isinstance(per, dict) or not per:
+            raise ResultsError(f"meta.withheld_seasons.{sid} must map a test season to its reason")
+        for season, reason in per.items():
+            if season not in test:
+                raise ResultsError(f"meta.withheld_seasons.{sid} names '{season}', which is not a test season")
+            text(reason, f"meta.withheld_seasons.{sid}.{season}")
     for sid, keys in SECTION_KEYS.items():
         if sid not in omitted:
             for k in keys:
@@ -677,7 +728,8 @@ def validate(R, *, test_seasons=TEST_SEASONS, declared_coverage=None) -> dict:
         if not HEX64.match(str(need(rep, "script_sha256", "replay"))):
             raise ResultsError("replay.script_sha256 must be a 64-hex sha256")
     check_bundle(R, sample, computed)
-    F = {"sample": sample, "test": test, "rows": rows, "decision": computed, "omitted": omitted, "coverage": notes}
+    F = {"sample": sample, "test": test, "rows": rows, "decision": computed, "omitted": omitted, "coverage": notes,
+         "season_notes": {sid: dict(per) for sid, per in season_notes.items()}}
     check_analyses(R, F)
     return F
 
@@ -705,6 +757,13 @@ def check_bundle(R, sample, decision):
                              ("spec_sha256", "spec_sha256")):
             if prov.get(ours) != freeze.get(theirs):
                 raise ResultsError(f"provenance.{ours} differs from the bundle's verified freeze")
+        anchor = B.get("anchor")
+        if not isinstance(anchor, dict) or (anchor.get("tag_commit"), anchor.get("manifest_sha256"),
+                                            anchor.get("ledger_sha256")) != (freeze.get("tag_commit"),
+                                                                             freeze.get("manifest_sha256"),
+                                                                             B.get("ledger_sha256")):
+            raise ResultsError("bundle.anchor (the git anchor of a study bundle) is missing or differs from the "
+                               "bundle's verified freeze and ledger")
         receipts = {r.get("season"): r.get("receipt_sha256") for r in prov.get("receipts", [])}
         for item in B["inputs"]:
             if not (isinstance(item, dict) and HEX64.match(str(item.get("sha256")))):
@@ -735,7 +794,9 @@ def check_analyses(R, F):
         exactly([need(r, "group", "permutation.rows[]") for r in items(need(R["permutation"], "rows", "permutation"),
                                                                         "permutation.rows")], MAIN_GROUPS,
                 "C: permutation groups")
-        if need(R["permutation"], "repeats", "permutation") != PERMUTATION_REPEATS:
+        c_failed = all(not r.get("per_season") for r in R["permutation"]["rows"]) and all_noted(F, "groups")
+        if need(R["permutation"], "repeats", "permutation") != PERMUTATION_REPEATS and not (
+                c_failed and R["permutation"]["repeats"] is None):
             raise ResultsError(f"C: permutation.repeats must be {PERMUTATION_REPEATS}")
     if present("models"):
         exactly([need(r, "id", "models.rows[]") for r in items(need(R["models"], "rows", "models"), "models.rows")],
@@ -871,14 +932,25 @@ def verify_tag(tag, commit, repo) -> None:
 # ----------------------------------------------------------------------------- sections
 
 def section(sid, title, dek, body, F) -> str:
+    """One section; a season whose step failed or was withheld (meta.withheld_seasons) is named with its reason,
+    and the other season's values are still shown."""
     stamp = f'<p class="smp">{SAMPLE_LABEL}</p>' if F["sample"] else ""
     dek_html = f'<p class="dek">{dek}</p>' if dek else ""
-    return f'<section class="band" id="{sid}"><div class="wrap">{stamp}<h2>{esc(title)}</h2>{dek_html}{body}</div></section>'
+    held = "".join(withheld_html(f"{season} results of this section", why[:1].upper() + why[1:])
+                   for season, why in F.get("season_notes", {}).get(sid, {}).items())
+    return (f'<section class="band" id="{sid}"><div class="wrap">{stamp}<h2>{esc(title)}</h2>{dek_html}{held}{body}'
+            "</div></section>")
 
 
-def per_season(lst, where, test):
-    rows = {need(x, "season", where): x for x in items(lst, where)}
+def per_season(lst, where, test, *, allow_empty=False):
+    """Rows keyed by season, test seasons first. Empty only with ``allow_empty`` (every season's reason recorded)."""
+    rows = {need(x, "season", where): x for x in (lst if allow_empty and lst == [] else items(lst, where))}
     return [rows[s] for s in test if s in rows] + [x for s, x in rows.items() if s not in test]
+
+
+def all_noted(F, sid) -> bool:
+    """Every test season of the section has a recorded reason (meta.withheld_seasons), so an empty list is explained."""
+    return set(F["test"]) <= set(F.get("season_notes", {}).get(sid, {}))
 
 
 def coverage_html(F) -> str:
@@ -924,7 +996,7 @@ def hero(R, F, C) -> str:
             continue
         extra = (f"<small>{flag(s['prac'], 'Skill at or above 0.02', 'Skill below 0.02')}</small>"
                  f"<small>{flag(s['stat'], 'Interval below 0', 'Interval reaches 0')}</small>")
-        ent.append((fx(s["mcf"], 4), f"McFadden skill, {s['season']}", extra))
+        ent.append((fedge(s["mcf"], 4, BAR_MCFADDEN, below=False), f"McFadden skill, {s['season']}", extra))
     out.append(tiles(ent))
     out.append('<p class="note">Bar: skill at least 0.02 over the pooled training base rate, and the 95% whole-game '
                "bootstrap interval of the per-possession log-loss difference against the frozen context logistic "
@@ -965,17 +1037,18 @@ def sec_bar(R, F, C) -> str:
     body = [
         ["Games"] + [esc(fint(s["games"])) for s in rows],
         ["Possessions"] + [esc(fint(s["possessions"])) for s in rows],
-        ["McFadden skill, main model"] + [esc(fx(s["mcf"], 4)) for s in rows],
+        ["McFadden skill, main model"] + [esc(fedge(s["mcf"], 4, BAR_MCFADDEN, below=False)) for s in rows],
         ["McFadden skill, reference"] + [esc(fx(s["mcf_ref"], 4)) for s in rows],
         ["Log-loss difference, model − reference"] + [cmp(s, esc(fx(s["dll"], 5))) for s in rows],
-        ["95% interval"] + [cmp(s, esc(fci(s["ci"], 5))) for s in rows],
+        ["95% interval"] + [cmp(s, esc(fci_bar(s["ci"], 5))) for s in rows],
         ["Statistical condition"] + [cmp(s, flag(s["stat"])) for s in rows],
         ["Practical condition"] + [cmp(s, flag(s["prac"])) for s in rows],
         ["ROC AUC, main model"] + g("auc"),
         ["ROC AUC, reference"] + g("auc_reference"),
         ["AUC difference"] + g("delta_auc", 4),
         ["AUC difference, 95% interval"] + gci("delta_auc_ci95"),
-        ["DeLong p (sensitivity)"] + g("delong_p", 4),
+        ["DeLong p (sensitivity)"] + [cmp(s, esc(fp(num(s["raw"].get("delong_p"), "bar.delong_p", none=True))))
+                                      for s in rows],
         ["PR AUC"] + g("pr_auc"),
         ["Brier skill"] + g("brier_skill", 4),
         ["Calibration slope"] + g("calibration_slope"),
@@ -1111,10 +1184,10 @@ def sec_where(R, F, C) -> str:
         frows = [{"label": k, "items": v} for k, v in by_subset.items()]
         body.append(f"<h3>{esc(gt)}</h3>" + forest(frows, d=4, bars=True, refs=[(BAR_MCFADDEN, "Bar 0.02")],
                                                     label=f"McFadden skill, {gt}"))
-        body.append(numbers(table(["Subset", "Season", "Source", "McFadden (training base)", "McFadden (subset base)",
+        body.append(numbers(table(["Subset", "Season", "Source", "McFadden (training base)", "McFadden (training subset base)",
                                    "Reference McFadden (training base)", "ROC AUC", "Δ vs reference [95%]", "Possessions"],
                                   trows, stack=True),
-                            "All metrics, including skill against the subset's own base rate"))
+                            "All metrics, including skill against the training base rate of the same subset"))
     dek = ("Analysis G. Main-model skill within the declared subsets (foul_spec.SUBSETS) and each season as a whole, "
            "against the pooled training base rate. Both test seasons lie wholly in the last rule era. Training-season rows "
            "come from the 5-fold out-of-fold predictions (the reference fitted on the same folds) and are labelled "
@@ -1128,7 +1201,8 @@ def sec_groups(R, F, C) -> str:
         for r in items(rows, where):
             gname = text(need(r, "group", where), where + ".group")
             its = []
-            for p in per_season(need(r, "per_season", gname), f"{where}[{gname}]", F["test"]):
+            for p in per_season(need(r, "per_season", gname), f"{where}[{gname}]", F["test"],
+                                allow_empty=all_noted(F, "groups")):
                 w = f"{where}[{gname}][{p['season']}]"
                 it = {"cls": C.cls(p["season"]), "name": C.legend_name(p["season"]),
                       "est": num(need(p, keys[0], w), w + "." + keys[0])}
@@ -1146,8 +1220,12 @@ def sec_groups(R, F, C) -> str:
                     sd = num(need(p, "sd", w), w + ".sd")
                     it.update(ci=(it["est"] - sd, it["est"] + sd), hide_ci=True, note=f"SD {fx(sd, 5)}")
                 its.append(it)
+            if not its:   # this analysis failed in every season; the reasons are shown at the top of the section
+                continue
             out.append({"label": gname, "items": its})
-            clear = all(i.get("ci") is not None and not i.get("hide_ci") and i["ci"][0] > 0 for i in its)
+            # A claim needs the interval above 0 in every test season, so a missing season never makes one.
+            clear = len(its) == len(F["test"]) and all(i.get("ci") is not None and not i.get("hide_ci")
+                                                       and i["ci"][0] > 0 for i in its)
             means.append((sum(i["est"] for i in its) / len(its), gname, clear))
         return out, means
 
@@ -1159,20 +1237,22 @@ def sec_groups(R, F, C) -> str:
     per.sort(key=lambda r: -max(i["est"] for i in r["items"]))
     ctx = " + ".join(R["add_one"]["context_groups"])
     reps = R["permutation"]["repeats"]
-    body = ("<h3>A. Drop one group and refit</h3>" + forest(
+    none = '<p class="note">No values in any test season; the reasons are given above.</p>'
+    body = ("<h3>A. Drop one group and refit</h3>" + (forest(
         abl, d=5, label="Drop-group ablation",
         caption="Mean[log loss without the group − log loss of the full model] per possession. Thick: 95% interval; thin: "
                 "99.5% interval (primary draw matrix); two-sided bootstrap p values Holm-adjusted across the 11 groups "
                 "within each season. Right of zero: removing the group made held-out predictions worse, so the group "
-                "carries information the others do not replace.")
-            + "<h3>B. Add one group to the context model</h3>" + forest(
+                "carries information the others do not replace.") if abl else none)
+            + "<h3>B. Add one group to the context model</h3>" + (forest(
         add, d=5, label="Context plus one group",
         caption=f"Context ({esc(ctx)}) plus each of the other nine groups singly, minus context only, with 95% intervals. "
-                "Left of zero: the group improves on context.")
-            + "<h3>C. Grouped permutation importance</h3>" + forest(
+                "Left of zero: the group improves on context.") if add else none)
+            + "<h3>C. Grouped permutation importance</h3>" + (forest(
         per, d=5, bars=True, label="Permutation importance",
         caption=f"Increase in log loss when a group's columns are permuted together on the test season; mean of {esc(reps)} "
-                "repeats, whisker ±1 SD over the repeats. Descriptive: permuting correlated features creates unrealistic rows."))
+                "repeats, whisker ±1 SD over the repeats. Descriptive: permuting correlated features creates unrealistic rows.")
+        if per else none))
     clear = [m for m in abl_m if m[2]]
     top = max(clear)[1] if clear else None
     # A claim only when the group's 95% interval lies above 0 in every test season; otherwise a neutral title.
@@ -1238,6 +1318,16 @@ ICE_NOTE = ("Band or bar: 10th to 90th percentile of centred ICE curves (each in
             "separately, never on the curve.")
 
 
+def sample_text(block) -> str:
+    """The sample an analysis used: one size per test season when they agree, else each season's size."""
+    common, per = block.get("sample_size"), block.get("sample_rows") or {}
+    if common is not None:
+        return f"a fixed {fint(common)}-possession sample per test season"
+    if per:
+        return "per-season samples (" + ", ".join(f"{s}: {fint(n)}" for s, n in per.items()) + " possessions)"
+    return "a fixed sample per test season"
+
+
 def sec_attribution(R, F, C) -> str:
     shap_out = withheld_seasons(R["shap"], "shap", F["test"])
     int_out = withheld_seasons(R["interactions"], "interactions", F["test"])
@@ -1263,17 +1353,17 @@ def sec_attribution(R, F, C) -> str:
         if its:
             pairs.append(({"label": lab, "sub": sub, "items": its}, rank.get(key, len(rank)), -max(i["est"] for i in its)))
     pairs = [p for p, *_ in sorted(pairs, key=lambda t: (t[1], t[2]))]
-    n_shap = fint(R["shap"].get("sample_size"))
-    n_int = fint(R["interactions"].get("sample_size"))
+    n_shap = sample_text(R["shap"])
+    n_int = sample_text(R["interactions"])
     body = "<h3>D. Mean absolute SHAP value per feature</h3>" + withheld_notes(shap_out, " SHAP values")
     if feats:
         body += forest(feats, d=4, bars=True, label="Mean absolute SHAP",
-                       caption=f"Exact TreeSHAP on the main booster's raw log-odds, fixed {esc(n_shap)}-possession sample "
-                               "per test season, additivity checked. Attribution describes the model, not causes.")
+                       caption=f"Exact TreeSHAP on the main booster's raw log-odds, on {esc(n_shap)}, additivity checked. "
+                               "Attribution describes the model, not causes.")
     body += "<h3>Interaction strength</h3>" + withheld_notes(int_out, " SHAP interaction values")
     if pairs:
         body += forest(pairs, d=4, bars=True, label="SHAP interaction pairs",
-                       caption=f"Mean over the {esc(n_int)}-row interaction sample of |Φ<sub>jk</sub> + Φ<sub>kj</sub>| (the "
+                       caption=f"Mean over the interaction sample ({esc(n_int)}) of |Φ<sub>jk</sub> + Φ<sub>kj</sub>| (the "
                                "pair's total interaction), log-odds scale. The five named pairs come first and are reported "
                                f"whatever their size; then the top {SHAP_TOP_PAIRS} other pairs per season.")
     panels, tabs = [], []
@@ -1282,14 +1372,14 @@ def sec_attribution(R, F, C) -> str:
         chart, tab = pdp_panel(name, f.get("x_label", name), f.get("categories"), need(f, "curves", name), f"pdp[{name}]", F, C)
         panels.append(f"<div><h3>{esc(name)}</h3>{chart}</div>")
         tabs.append(f"<h3>{esc(name)}</h3>" + tab)
-    n_pdp = fint(R["pdp"].get("sample_size"))
+    n_pdp = sample_text(R["pdp"])
     pdp_key = legend([(C.cls(t), C.legend_name(t)) for t in F["test"] if t not in pdp_out])
     body += ("<h3>E. Partial dependence of the top features</h3>"
              + withheld_notes(pdp_out, " partial dependence (no substitute ranking when SHAP is withheld)"))
     if panels:
         body += (pdp_key + f'<div class="pdp">{"".join(panels)}</div>'
                  + f'<p class="note">Average calibrated probability as one feature is varied, top {PD_TOP_FEATURES} features '
-                   f"by mean |SHAP| in the same season, {esc(n_pdp)}-possession sample. {ICE_NOTE}</p>"
+                   f"by mean |SHAP| in the same season, on {esc(n_pdp)}. {ICE_NOTE}</p>"
                  + numbers("".join(tabs), "Partial dependence numbers"))
     top = feats[0]["label"] if feats else None
     title = f"{top} carries the largest attribution" if top else "Attribution"
@@ -1365,7 +1455,7 @@ def sec_players(R, F, C) -> str:
                     + "<div>" + forest(top, d=3, label=f"{lab}: largest effects", caption="Most calls above the model's expectation.") + "</div>"
                     + "<div>" + forest(bottom, d=3, label=f"{lab}: smallest effects", caption="Fewest calls relative to expectation.") + "</div></div>")
     abl = lookup(R, "ablation", "lineup_profiles")
-    if abl:
+    if abl and abl.get("per_season"):
         body.append("<h3>lineup_profiles: drop-group value (analysis A)</h3>" + forest([{"label": "Dropping lineup_profiles", "items": [
             {"cls": C.cls(p["season"]), "name": C.legend_name(p["season"]), "est": num(p["delta_logloss"], "ablation"),
              "ci": ci(p["ci95"], "ablation")} for p in per_season(abl["per_season"], "ablation", F["test"])]}],
@@ -1451,7 +1541,7 @@ def season_forest_items(lst, where, F, C, notes, label):
 
 def sec_referees(R, F, C) -> str:
     Q = R["referees"]
-    vrows, shares, notes = [], [], []
+    vrows, shares, notes, bound_rows, share_notes = [], [], [], [], []
     for v in items(need(Q, "variance", "referees"), "referees.variance"):
         w = "referees.variance[]"
         so = num(need(v, "s_official", w), w + ".s_official")
@@ -1465,14 +1555,28 @@ def sec_referees(R, F, C) -> str:
         hi = num(band[1], w + ".s_official_ci95", none=True)
         if lo < 0 or lo > so or (hi is not None and hi < so):
             raise ResultsError(f"{w}.s_official_ci95 must contain s_official and start at 0 or above")
-        share = 3 * so ** 2 / (3 * so ** 2 + sg ** 2) if so or sg else None
-        if share is not None:
-            shares.append(share)
+        # A share is not identified when either SD sits at its lower bound (with s_g there it is near 1 by
+        # construction; foul_analysis.official_effects flags both): it is never shown as a number or used in the title.
+        bound = [name for name, key in (("s_o", "official_at_lower_bound"), ("s_g", "game_at_lower_bound"))
+                 if v.get(key) is True]
+        given = num(v.get("share"), w + ".share", none=True)
+        share = given if given is not None else (3 * so ** 2 / (3 * so ** 2 + sg ** 2) if so or sg else None)
+        if v.get("share_note") and v["share_note"] not in share_notes:
+            share_notes.append(text(v["share_note"], w + ".share_note"))
+        if bound:
+            bound_rows.append(v.get("sample"))
+            share_txt = f"not identified ({' and '.join(bound)} at the lower bound)"
+        else:
+            share_txt = pct(share)
+            if share is not None:
+                shares.append(share)
         ci_txt = f"[{fx(lo, 3)}, {fx(hi, 3) if hi is not None else 'unbounded (reaches 3)'}]"
         var_txt = f"{fx(so ** 2, 4)} [{fx(lo ** 2, 4)}, {fx(hi ** 2, 4) if hi is not None else 'unbounded'}]"
         vb = num(v.get("s_official_vb"), w + ".s_official_vb", none=True)
-        vrows.append([esc(text(need(v, "sample", w), w + ".sample")), esc(v.get("source", DASH)), esc(fx(so, 3)), esc(ci_txt),
-                      esc(var_txt), esc(fx(sg, 3)), esc(pct(share)), esc(fint(v.get("games"))), esc(fint(v.get("officials"))),
+        vrows.append([esc(text(need(v, "sample", w), w + ".sample")), esc(v.get("source", DASH)),
+                      esc(fx(so, 3) + (" (bound)" if "s_o" in bound else "")), esc(ci_txt),
+                      esc(var_txt), esc(fx(sg, 3) + (" (bound)" if "s_g" in bound else "")), esc(share_txt),
+                      esc(fint(v.get("games"))), esc(fint(v.get("officials"))),
                       esc(fint(v.get("games_unknown_crew"))), esc(fx(vb, 3))])
 
     def olist(key):
@@ -1489,7 +1593,7 @@ def sec_referees(R, F, C) -> str:
     crew_rows = []
     for key, name in (("ablation", "Dropping referee_crew (A)"), ("add_one", "Adding referee_crew to context (B)")):
         r = lookup(R, key, "referee_crew")
-        if r:
+        if r and r.get("per_season"):
             crew_rows.append({"label": name, "items": [
                 {"cls": C.cls(p["season"]), "name": C.legend_name(p["season"]), "est": num(p["delta_logloss"], key),
                  "ci": ci(p["ci95"], key)} for p in per_season(r["per_season"], key, F["test"])]})
@@ -1503,8 +1607,10 @@ def sec_referees(R, F, C) -> str:
             + '<p class="note">Laplace-approximate multi-membership logistic mixed model (lme4 glmer style): each possession '
               "carries its game's three official effects u_o ~ N(0, s_o²) and a game effect v_g ~ N(0, s_g²), with an exact "
               "offset from the main model refit without referee_crew (out-of-fold on training seasons). The share is a point "
-              "estimate. The variational BinomialBayesMixedGLM fit is a cross-check only: its mean-field fit lets the game "
-              "component absorb the officials' variance.</p>"
+              "estimate; “(bound)” marks a standard deviation at its lower bound (1e-4), where the share is not identified "
+              "and is not shown. The variational BinomialBayesMixedGLM fit is a cross-check only: its mean-field fit lets "
+              "the game component absorb the officials' variance.</p>"
+            + "".join(f'<p class="note">Runner\'s note on the share: “{esc(n)}”</p>' for n in share_notes)
             + f"<h3>(ii) Officials, with shrinkage{f' ({esc(fit)})' if fit else ''}</h3>"
             + '<div class="cols"><div><h3>Largest official effects</h3>' + forest(olist("officials_top"), d=3, label="Largest official effects")
             + '</div><div><h3>Smallest official effects</h3>' + forest(olist("officials_bottom"), d=3, label="Smallest official effects")
@@ -1526,6 +1632,10 @@ def sec_referees(R, F, C) -> str:
         lo_s, hi_s = pct(min(shares), 0), pct(max(shares), 0)
         title = (f"Officials' share of between-game variance: about {lo_s} (point estimate)" if lo_s == hi_s
                  else f"Officials' share of between-game variance: {lo_s} to {hi_s} (point estimates)")
+        if bound_rows:
+            title += f"; not identified for {len(bound_rows)} fit set{'s' if len(bound_rows) > 1 else ''}"
+    elif bound_rows:
+        title = "Referees: the officials' share is not identified (a variance component at its lower bound)"
     return section("referees", title, "Analysis J. How much recorded-call variation follows the assigned officials. This measures association with recorded calls, not referee intent or accuracy.", body, F)
 
 
@@ -1745,11 +1855,20 @@ def sec_playoffs(R, F, C) -> str:
     return section("playoffs", lab, "", body, F)
 
 
-def sec_replay(R, F, C) -> str:
+def replay_agreement(R, F):
+    """Per-season replay status and the overall agreement, recomputed from the numbers (spec 10P):
+
+    - a replay season given as ``{"withheld": reason}`` was not run: neither agreement nor disagreement;
+    - a replayed season agrees when both skills and intervals are within the declared tolerances; a season whose
+      runner comparison is withheld while the replay gave numbers is not comparable (a disagreement);
+    - the replay's decision exists only when it was computed (``replay.decision_computed``; without the key, when every
+      season was replayed): then it must equal the runner's;
+    - *not reproduced* when a compared season or a computed decision disagrees; *not run* when nothing was replayed;
+    *incomplete* when nothing compared disagrees but a season was not replayed or no decision was computed;
+    otherwise *reproduced*. A results bundle's own verdict (``bundle.replay.agreement``) must match."""
     P = R["replay"]
-    rows, allok = [], True
     main = {s["season"]: s for s in F["rows"]}
-    seen = []
+    seen, statuses = [], {}
     for r in items(need(P, "seasons", "replay"), "replay.seasons"):
         w = "replay.seasons[]"
         s = text(need(r, "season", w), w + ".season")
@@ -1757,46 +1876,90 @@ def sec_replay(R, F, C) -> str:
             raise ResultsError(f"replay season {s!r} is not a test season")
         seen.append(s)
         why_rep, why_main = withheld_of(r, w), main[s]["withheld"]
-        if why_rep is not None or why_main is not None:
-            ok = why_rep is not None and why_main is not None     # agreement needs both withheld
-            allok &= ok
-            rows.append([esc(s), wh_cell(why_main) if why_main else esc(fx(main[s]["mcf"], 4)),
-                         wh_cell(why_rep) if why_rep else esc(fx(num(r.get("mcfadden_replay"), w, none=True), 4)),
-                         flag(ok, "Both withheld", "Not comparable"), DASH, DASH, DASH])
+        if why_rep is not None:
+            statuses[s] = {"status": "not run", "why": why_rep}
             continue
-        m_main = main[s]["mcf"]
         m_rep = num(need(r, "mcfadden_replay", w), w + ".mcfadden_replay")
         c_rep = ci(need(r, "ci_replay", w), w + ".ci_replay")
-        dm = abs(m_main - m_rep)
+        if why_main is not None:
+            statuses[s] = {"status": "not reproduced", "m_rep": m_rep, "c_rep": c_rep, "comparable": False}
+            continue
+        dm = abs(main[s]["mcf"] - m_rep)
         de = max(abs(main[s]["ci"][0] - c_rep[0]), abs(main[s]["ci"][1] - c_rep[1]))
         ok1, ok2 = dm <= REPLAY_MCFADDEN_TOL + REPLAY_FLOAT_SLACK, de <= REPLAY_ENDPOINT_TOL + REPLAY_FLOAT_SLACK
-        allok &= ok1 and ok2
-        rows.append([esc(s), esc(fx(m_main, 4)), esc(fx(m_rep, 4)), esc(fx(dm, 4)) + " " + flag(ok1),
-                     esc(fci(main[s]["ci"], 5)), esc(fci(c_rep, 5)), esc(fx(de, 5)) + " " + flag(ok2)])
+        statuses[s] = {"status": "reproduced" if ok1 and ok2 else "not reproduced", "m_rep": m_rep, "c_rep": c_rep,
+                       "dm": dm, "de": de, "ok1": ok1, "ok2": ok2, "comparable": True}
     if sorted(seen) != sorted(F["test"]):
         raise ResultsError("replay.seasons must hold each test season once")
     cat_rep = need(P, "decision_replay", "replay")
     if cat_rep not in DECISION_NAMES:
         raise ResultsError(f"replay.decision_replay must be a decision category or '{WITHHELD}'")
-    same = cat_rep == F["decision"]
-    allok &= same
+    not_run = [s for s in F["test"] if statuses[s]["status"] == "not run"]
+    computed = P.get("decision_computed", not not_run)
+    if not isinstance(computed, bool) or (computed and not_run):
+        raise ResultsError("replay.decision_computed must be true or false, and false when a season was not replayed")
+    if not computed and cat_rep != WITHHELD:
+        raise ResultsError(f"replay.decision_replay must be '{WITHHELD}' when no replay decision was computed")
+    same = (cat_rep == F["decision"]) if computed else None
+    failed = [s for s in F["test"] if statuses[s]["status"] == "not reproduced"]
+    if failed or same is False:
+        verdict = "not reproduced"
+    elif len(not_run) == len(F["test"]):
+        verdict = "not run"
+    elif not_run or not computed:
+        verdict = "incomplete"
+    else:
+        verdict = "reproduced"
+    B = R.get("bundle")
+    if isinstance(B, dict) and (B.get("replay") or {}).get("agreement") not in (None, verdict):
+        raise ResultsError(f"the results bundle's replay agreement ({B['replay']['agreement']}) differs from the one "
+                           f"recomputed here ({verdict})")
+    return statuses, cat_rep, computed, same, not_run, verdict
+
+
+def sec_replay(R, F, C) -> str:
+    P = R["replay"]
+    statuses, cat_rep, computed, same, not_run, verdict = replay_agreement(R, F)
+    main = {s["season"]: s for s in F["rows"]}
+    rows = []
+    for s in F["test"]:
+        st = statuses[s]
+        why_main = main[s]["withheld"]
+        main_cell = wh_cell(why_main) if why_main else esc(fx(main[s]["mcf"], 4))
+        if st["status"] == "not run":
+            rows.append([esc(s), main_cell, wh_cell(st["why"]), '<span class="wh">Not run</span>', DASH, DASH, DASH])
+        elif not st["comparable"]:
+            rows.append([esc(s), main_cell, esc(fx(st["m_rep"], 4)), flag(False, no="Not comparable"), DASH, DASH, DASH])
+        else:
+            rows.append([esc(s), main_cell, esc(fx(st["m_rep"], 4)), esc(fx(st["dm"], 4)) + " " + flag(st["ok1"]),
+                         esc(fci(main[s]["ci"], 5)), esc(fci(st["c_rep"], 5)), esc(fx(st["de"], 5)) + " " + flag(st["ok2"])])
+    decision = (f'<p>Decision: main <b>{esc(DECISION_NAMES[F["decision"]])}</b>, replay '
+                + (f'<b>{esc(DECISION_NAMES[cat_rep])}</b> {flag(same, "Same", "Different")}' if computed else
+                   "<b>not computed</b> (the replay's decision needs both seasons' replays)") + "</p>")
+    notes = "".join(withheld_html(f"Replay of {s}", f"not run: {statuses[s]['why']}") for s in not_run)
+    if not_run:
+        notes += ('<p class="note">The declared one replay per test season (spec 10P) is not met for '
+                  f"{esc(', '.join(not_run))}. A season that was not replayed is neither agreement nor "
+                  "disagreement.</p>")
     body = (table(["Season", "Skill, main", "Skill, replay", f"|Δ| ≤ {REPLAY_MCFADDEN_TOL}", "Interval, main",
                    "Interval, replay", f"Max endpoint |Δ| ≤ {REPLAY_ENDPOINT_TOL}"], rows, stack=True)
-            + f'<p>Decision: main <b>{esc(DECISION_NAMES[F["decision"]])}</b>, replay <b>{esc(DECISION_NAMES[cat_rep])}</b> {flag(same, "Same", "Different")}</p>'
+            + decision + notes
             + f'<p class="note">Replay script <code>{esc(P.get("script", DASH))}</code>, sha256 <code>{esc(P.get("script_sha256", DASH))}</code>. '
               "It has its own target, feature, model, metric and bootstrap code and imports none of the study's feature or "
               "model modules. The builder recomputes every agreement check from the numbers (float slack 1e-12). On "
               "failure the primary result stays the runner's and is reported as not reproduced.</p>")
-    not_run = all(withheld_of(r, "replay.seasons[]") for r in P["seasons"]) and cat_rep == WITHHELD
-    title = ("An independent replay reproduces the primary results" if allok else
-             "Not reproduced: the independent replay produced no result to compare" if not_run else
-             "Not reproduced: the independent replay does not agree with the primary results")
+    title = {"reproduced": "An independent replay reproduces the primary results",
+             "not reproduced": "Not reproduced: the independent replay does not agree with the primary results",
+             "not run": "Replay not run: the independent replay produced no result to compare",
+             "incomplete": "Replay incomplete: part of the declared replay did not run, and nothing it compared "
+                           "disagrees"}[verdict]
     return section("replay", title, "Analysis P. Agreement criterion declared before scoring: same decision, skill within 0.002 per season, interval endpoints within 0.0005.", body, F)
 
 
 def sec_provenance(R, F, C, build) -> str:
     P = R["provenance"]
-    kv = [("Spec", P.get("spec_id")), ("Spec sha256", P.get("spec_sha256")), ("Freeze tag", P.get("freeze_tag")),
+    kv = [("Spec", P.get("spec_id")), ("Spec version", P.get("spec_version")), ("Spec sha256", P.get("spec_sha256")),
+          ("Freeze tag", P.get("freeze_tag")),
           ("Freeze commit", P.get("freeze_commit")), ("Manifest sha256", P.get("manifest_sha256")),
           ("Feature table digest", P.get("feature_table_digest")), ("Cohort ledger sha256", P.get("cohort_ledger_sha256")),
           ("Results file sha256", build["input_sha256"]), ("Template sha256", build["template_sha256"]),
@@ -1833,6 +1996,10 @@ def render(R, *, input_bytes: bytes, template: str, repo: Path | None = None, te
     F = validate(R, test_seasons=test_seasons, declared_coverage=declared_coverage)
     if not F["sample"]:
         verify_tag(R["provenance"]["freeze_tag"], R["provenance"]["freeze_commit"], repo or HERE)
+        try:   # the manifest at the tag and the committed ledger, from the bundle's git anchor
+            ANCHOR.check_study_bundle(R, repo or HERE)
+        except ANCHOR.AnchorError as exc:
+            raise ResultsError(f"git anchor: {exc}") from exc
     C = Ctx(F["test"], R["seasons"]["other_name"])
     build = {"input_sha256": hashlib.sha256(input_bytes).hexdigest(),
              "template_sha256": hashlib.sha256(template.encode()).hexdigest(),
@@ -1851,8 +2018,9 @@ def render(R, *, input_bytes: bytes, template: str, repo: Path | None = None, te
              "used to test the template.</span></p>") if sample else ""
     footer = ("<p>Retrospective held-out evaluation. The models predict recorded calls from information available at "
               "possession start; associations here do not establish call correctness, referee intent or causes. "
-              "Reconstruction quality rests on automated evidence: parser and cross-feed agreement, lineup audits, "
-              "leakage tests and the independent replay above.</p>"
+              "Reconstruction quality rests on automated evidence: parser and cross-feed agreement, the v7/v8 "
+              "equivalence, the team-foul cross-check, lineup audits and leakage tests; the independent replay above "
+              "checks the analysis code, not the reconstruction.</p>"
               + (f"<p><b>{SAMPLE_LABEL}</b></p>" if sample else ""))
     search = ("A results page for a retrospective held-out evaluation of models that predict called defensive fouls in NBA "
               "possessions from information available at possession start. Readers scan a season-by-season bar test, model "
@@ -2009,7 +2177,9 @@ def self_test() -> int:
     page = expect_ok("withheld season with decision 'withheld' renders", mutated(withhold))
     checks.append(("withheld decision and reason shown", "Decision: Withheld" in page and esc(HEADLINES[WITHHELD]) in page
                    and "reference nonconvergence (ConvergenceWarning at max_iter 2000)" in page
-                   and f"{B} comparison: withheld." in page and "Both withheld" in page))
+                   and f"{B} comparison: withheld." in page and "Not run" in page))
+    checks.append(("P: a season not replayed makes the replay incomplete, not 'not reproduced'",
+                   "Replay incomplete" in page and "Not reproduced" not in page))
     checks.append(("withheld season is never shown as zero", f">Withheld</b><span>Bar conditions, {B}" in page
                    and f"McFadden skill, {B}" not in page))
     expect_fail("category refused when a season is withheld",
@@ -2178,6 +2348,62 @@ def self_test() -> int:
     page = expect_ok("P: replay beyond the tolerance renders", mutated(beyond))
     checks.append(("P: disagreement reported as not reproduced", "Not reproduced" in page))
 
+    def one_not_run(R):   # the first season replayed and agreeing, the second not run: incomplete, never a failure
+        at_tolerance(R)
+        R["replay"]["seasons"][1] = {"season": B, WITHHELD: "replay not run: archives unavailable"}
+        R["replay"].update(decision_replay=WITHHELD, decision_computed=False)
+    page = expect_ok("P: a replay run for one season only renders", mutated(one_not_run))
+    checks.append(("P: one season not replayed is incomplete", "Replay incomplete" in page and "Not reproduced" not in page
+                   and "not computed" in page and "spec 10P" in page))
+    expect_fail("P: a computed decision with a season not replayed refused",
+                mutated(lambda R: (one_not_run(R), R["replay"].update(decision_computed=True))), "decision_computed")
+    expect_fail("P: a bundle verdict differing from the recomputed one refused",
+                mutated(lambda R: (one_not_run(R), R.update(bundle={
+                    "version": BUNDLE_VERSION, "kind": "synthetic-dry-run", "decision": {"category": R["bar"]["decision"]},
+                    "inputs": [{"role": "self-test", "path": "none", "sha256": "ab" * 32}],
+                    "replay": {"agreement": "reproduced"}}))), "replay agreement")
+
+    # --- F8, F11: p-values and bar values next to a threshold ---
+    def tiny_p(R):
+        R["bar"]["seasons"][0]["delong_p"] = 5.98e-102
+    page = expect_ok("DeLong p below the display floor renders", mutated(tiny_p))
+    row = page.split("DeLong p (sensitivity)", 1)[1].split("</tr>", 1)[0]
+    checks.append(("DeLong p below 1e-4 shown as < 0.0001, never 0.0000", "&lt; 0.0001" in row and "0.0000" not in row))
+
+    def near_bar(R):
+        row = R["bar"]["seasons"][0]
+        row["mcfadden"] = BAR_MCFADDEN - 4e-6
+        row["delta_logloss_ci95"] = [row["delta_logloss_ci95"][0], -4e-6]
+        R["bar"]["decision"] = bar_decision([{"stat": True, "prac": False},
+                                             {"stat": R["bar"]["seasons"][1]["delta_logloss_ci95"][1] < 0,
+                                              "prac": R["bar"]["seasons"][1]["mcfadden"] >= BAR_MCFADDEN}])
+        R["replay"]["decision_replay"] = R["bar"]["decision"]
+    page = expect_ok("bar values next to the thresholds render", mutated(near_bar))
+    checks.append(("bar values printed on their side of the threshold", "0.019996" in page and "−0.000004" in page))
+
+    # --- F4: a variance component at its lower bound ---
+    def at_bound(R):
+        for v in R["referees"]["variance"]:
+            v.update(s_game=0.0001, game_at_lower_bound=True, share=0.999996,
+                     share_note="point estimate; near 1 by construction when s_g is at its lower bound")
+    page = expect_ok("J: a component at its lower bound renders", mutated(at_bound))
+    checks.append(("J: share not identified at the bound, never in the title", "not identified (s_g at the lower bound)"
+                   in page and "share is not identified" in page and "100%" not in page.split("</h2>", 9)[-1][:0]
+                   and "Officials' share of between-game variance: 100%" not in page))
+
+    # --- F3: a step that failed for one season shows its reason and the other season's values ---
+    def groups_one_season(R):
+        for key in ("ablation", "add_one", "permutation"):
+            for r in R[key]["rows"]:
+                r["per_season"] = [p for p in r["per_season"] if p["season"] != B]
+        R["meta"]["withheld_seasons"] = {"groups": {B: "analysis A failed: RuntimeError: synthetic"}}
+    page = expect_ok("groups failed for one season renders the other", mutated(groups_one_season))
+    checks.append(("per-season reason shown and no two-season claim", f"{B} results of this section: withheld." in page
+                   and "Analysis A failed: RuntimeError: synthetic" in page
+                   and "interval above 0 in both seasons" not in page))
+    expect_fail("per-season reason for an unknown season refused",
+                mutated(lambda R: R["meta"].update(withheld_seasons={"groups": {"Test Z": "x"}})), "not a test season")
+
     # Real-results path, with fictitious far-future season labels (never real seasons) injected as the declared ones.
     real = json.loads(json.dumps(base).replace(A, "2098-99").replace(B, "2099-00"))
     real["meta"]["sample"] = False
@@ -2199,8 +2425,13 @@ def self_test() -> int:
     expect_fail("real results: no bundle block refused", copy.deepcopy(real), "results bundle", **fiction)
     real["bundle"] = {"version": BUNDLE_VERSION, "kind": "study", "decision": {"category": real["bar"]["decision"]},
                       "freeze": {"manifest_sha256": good, "tag_commit": "cd" * 20, "spec_sha256": good},
+                      "ledger_sha256": "ef" * 32,
+                      "anchor": {"tag_commit": "cd" * 20, "manifest_sha256": good, "ledger_sha256": "ef" * 32},
                       "inputs": [{"role": f"runner:{r['season']}", "path": "receipt.json", "sha256": good}
                                  for r in real["provenance"]["receipts"]], "checks": ["self-test"]}
+    R = copy.deepcopy(real)
+    del R["bundle"]["anchor"]
+    expect_fail("real results: a study bundle without its git anchor refused", R, "bundle.anchor", **fiction)
     R = copy.deepcopy(real)
     R["bundle"]["freeze"]["manifest_sha256"] = "ef" * 32
     expect_fail("real results: bundle freeze differing from provenance refused", R, "bundle's verified freeze", **fiction)
