@@ -1,0 +1,140 @@
+{
+  "feature_rows": 943418,
+  "included_games": 4758,
+  "inputs": {
+    "cohort_receipt_sha256": "c574eca14b729772ba7b8dfe4ba42dba7238d4a8516d0a5ede3e8a8e0a24d294",
+    "crowd_report_sha256": "8fb2766d00a4404cd8159c09bffe7b1948612694a4383393a2956176b59099b3",
+    "features_manifest_sha256": "5e5e980f906d936da801ed613e3afd774be7af2bb35619571b839c2814e82d82",
+    "features_receipt_sha256": "8867743135ef6011f819155b1a0ed96d51cbbe04c05cd7930c687ce707f96917",
+    "features_targets_manifest_sha256": "92dd442e62b269e8be35ffdc3b7c5dfce0a7a45f517dbc5d89fcfe850d7059cd",
+    "sequences_receipt_sha256": "bd12b3b60f1392555575e9822a2c510324aa2c2021bef296ad4764840704a0c0",
+    "state_receipt_sha256": "42081bacda3907a35b54da0a80a1f5057997bc97a27c8dfce0d9bbe6f920b6ab"
+  },
+  "ok": true,
+  "per_season_game_type": [
+    {
+      "features_rows": 9299,
+      "game_type": "playoffs",
+      "ledger_games": 48,
+      "ledger_possessions": 9299,
+      "season": "2020-21",
+      "selected_rows": 9299,
+      "sequences_rows": 9299,
+      "targets_rows": 9299
+    },
+    {
+      "features_rows": 140142,
+      "game_type": "regular_season",
+      "ledger_games": 703,
+      "ledger_possessions": 140142,
+      "season": "2020-21",
+      "selected_rows": 140142,
+      "sequences_rows": 140142,
+      "targets_rows": 140142
+    },
+    {
+      "features_rows": 7591,
+      "game_type": "playoffs",
+      "ledger_games": 40,
+      "ledger_possessions": 7591,
+      "season": "2021-22",
+      "selected_rows": 7591,
+      "sequences_rows": 7591,
+      "targets_rows": 7591
+    },
+    {
+      "features_rows": 145799,
+      "game_type": "regular_season",
+      "ledger_games": 740,
+      "ledger_possessions": 145799,
+      "season": "2021-22",
+      "selected_rows": 145799,
+      "sequences_rows": 145799,
+      "targets_rows": 145799
+    },
+    {
+      "features_rows": 9508,
+      "game_type": "playoffs",
+      "ledger_games": 49,
+      "ledger_possessions": 9508,
+      "season": "2022-23",
+      "selected_rows": 9508,
+      "sequences_rows": 9508,
+      "targets_rows": 9508
+    },
+    {
+      "features_rows": 144842,
+      "game_type": "regular_season",
+      "ledger_games": 727,
+      "ledger_possessions": 144842,
+      "season": "2022-23",
+      "selected_rows": 144842,
+      "sequences_rows": 144842,
+      "targets_rows": 144842
+    },
+    {
+      "features_rows": 8526,
+      "game_type": "playoffs",
+      "ledger_games": 46,
+      "ledger_possessions": 8526,
+      "season": "2023-24",
+      "selected_rows": 8526,
+      "sequences_rows": 8526,
+      "targets_rows": 8526
+    },
+    {
+      "features_rows": 162257,
+      "game_type": "regular_season",
+      "ledger_games": 821,
+      "ledger_possessions": 162257,
+      "season": "2023-24",
+      "selected_rows": 162257,
+      "sequences_rows": 162257,
+      "targets_rows": 162257
+    },
+    {
+      "features_rows": 7522,
+      "game_type": "playoffs",
+      "ledger_games": 39,
+      "ledger_possessions": 7522,
+      "season": "2024-25",
+      "selected_rows": 7522,
+      "sequences_rows": 7522,
+      "targets_rows": 7522
+    },
+    {
+      "features_rows": 158810,
+      "game_type": "regular_season",
+      "ledger_games": 799,
+      "ledger_possessions": 158810,
+      "season": "2024-25",
+      "selected_rows": 158810,
+      "sequences_rows": 158810,
+      "targets_rows": 158810
+    },
+    {
+      "features_rows": 5940,
+      "game_type": "playoffs",
+      "ledger_games": 31,
+      "ledger_possessions": 5940,
+      "season": "2025-26",
+      "selected_rows": 5940,
+      "sequences_rows": 5940,
+      "targets_rows": 5940
+    },
+    {
+      "features_rows": 143182,
+      "game_type": "regular_season",
+      "ledger_games": 715,
+      "ledger_possessions": 143182,
+      "season": "2025-26",
+      "selected_rows": 143182,
+      "sequences_rows": 143182,
+      "targets_rows": 143182
+    }
+  ],
+  "schema": "foul-stage2-report-v3",
+  "selected_rows": 943418,
+  "sequence_rows": 943418,
+  "target_rows": 943418
+}
