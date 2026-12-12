@@ -182,6 +182,13 @@ def test_committed_alignment_names_the_authoritative_feature_run():
         REAL_CHECK_STAGE2_BINDING(directory.parent / "features_v4")
 
 
+def test_stage2_binding_refuses_a_directory_without_a_receipt(tmp_path):
+    """Freeze-prep dry run (2026-12-12): a missing or unreadable receipt is a ModelError refusal like any other
+    unbound directory (a clean checkout holding features_v5 but not the superseded features_v4 raised OSError)."""
+    with pytest.raises(fm.ModelError, match="no readable Stage 2 receipt"):
+        REAL_CHECK_STAGE2_BINDING(tmp_path / "features_missing")
+
+
 def test_unverified_feature_table_is_refused(tmp_path):
     frame, targets = synthetic_tables(games=4, possessions=6, playoff_games=1)
     directory = write_tables(tmp_path / "f", frame, targets)

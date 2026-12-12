@@ -670,7 +670,10 @@ def check_stage2_binding(features_dir) -> dict:
     the committed alignment report's; a mismatch refuses (fail closed)."""
     directory = Path(features_dir)
     binding = stage2_binding()
-    receipt_sha = _sha_file(directory / "receipt.json")
+    try:
+        receipt_sha = _sha_file(directory / "receipt.json")
+    except OSError as exc:
+        raise ModelError(f"{directory} holds no readable Stage 2 receipt: {exc}") from None
     try:
         manifest_sha = foul_lock.locked_manifest_sha256(directory, foul_features.FEATURE_TABLE)
     except OSError as exc:
