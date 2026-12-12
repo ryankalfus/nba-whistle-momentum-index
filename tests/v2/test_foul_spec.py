@@ -475,10 +475,15 @@ def test_freeze_has_one_tag_and_pre_freeze_requirements(spec):
     assert "pre_scoring_defects" not in freeze and "-r1" not in json.dumps(spec)
     assert freeze["tag"] == foul_spec.FREEZE_TAG and "no re-freeze" in freeze["single_tag"]
     assert "reported, never fixed by new code" in freeze["after_freeze"]
-    dry_run, prospective = freeze["pre_freeze_requirements"]
+    dry_run, prospective, prospective_dry_run = freeze["pre_freeze_requirements"]
     assert "dry run" in dry_run and "synthetic test-season tables" in dry_run
     for piece in ("phase 3", "registry", "build path", "foul-predictor-v1.1", "refuses 2026-27"):
         assert piece in prospective
+    # v1.1 recheck: the runner's prospective path is a declared dry-run requirement, never claimed as met.
+    assert "met by" not in prospective and "neither changes nor verifies the Stage 5 runner" in prospective
+    for piece in ("dry run", "prospective_protocol()['runner']", "synthetic verified prospective registry",
+                  "foul_lock.SEASONS", "met only when that dry run passes"):
+        assert piece in prospective_dry_run
     assert "foul-predictor-v1.1" in spec["prospective_protocol"]["data"]
     scope = spec["amendment_rule"]["scope"]
     assert "lock, data-path" in scope and "bound only because a study module imports it" in scope

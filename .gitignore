@@ -19,3 +19,6 @@ dist/
 !.env.example
 runs/
 whistle-build-*/
+
+# Prospective 2026-27 archives (foul-predictor-v1.1): raw archives are never committed; the registry beside them is
+/research/foul_prospective_2026_27/cache/
