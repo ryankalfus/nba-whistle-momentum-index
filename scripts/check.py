@@ -1,5 +1,6 @@
 """Run the maintained offline checks with the project's Python environment."""
 
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -15,9 +16,9 @@ LEGACY_LINT = [
 ]
 
 
-def run(command: list[str], *, cwd: Path = ROOT) -> None:
+def run(command: list[str], *, cwd: Path = ROOT, env: dict | None = None) -> None:
     print("+ " + " ".join(map(str, command)), flush=True)
-    subprocess.run(command, cwd=cwd, check=True)
+    subprocess.run(command, cwd=cwd, check=True, env=env)
 
 
 def main() -> None:
@@ -42,9 +43,11 @@ def main() -> None:
         clean_env = work / "venv"
         venv.EnvBuilder(with_pip=True).create(clean_env)
         clean_python = str(clean_env / "bin" / "python")
-        run([clean_python, "-m", "pip", "install", "--no-deps", str(wheels[0])], cwd=work)
-        run([clean_python, "-I", "-m", "whistle_research", "--version"], cwd=work)
-        run([clean_python, "-I", "-m", "whistle_research", "environment"], cwd=work)
+        # No PYTHONPATH reaches the clean environment: pip would take a source tree on it for an installed copy.
+        isolated = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        run([clean_python, "-m", "pip", "install", "--no-deps", str(wheels[0])], cwd=work, env=isolated)
+        run([clean_python, "-I", "-m", "whistle_research", "--version"], cwd=work, env=isolated)
+        run([clean_python, "-I", "-m", "whistle_research", "environment"], cwd=work, env=isolated)
     print("All maintained offline checks passed.", flush=True)
 
 

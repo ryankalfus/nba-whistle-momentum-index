@@ -7,6 +7,7 @@ git configuration leaks in.
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import types
@@ -584,8 +585,8 @@ def test_phase1_lift_opens_training_seasons_only(repo, tmp_path, monkeypatch):
 
 
 def test_2026_27_stays_refused_even_after_the_freeze(repo, monkeypatch, tmp_path):
-    """Stage 3 review F3: v1 has no prospective registry reader and no phase 3, so 2026-27 is refused even with
-    phases 1 and 2 lifted; the reader and phase 3 arrive only in the pre-freeze amendment foul-predictor-v1.1."""
+    """Stage 3 review F3 / foul-predictor-v1.1: without a verified prospective registry 2026-27 is not a study
+    season, so it is refused even with phases 1 and 2 lifted (phase 3 below needs the registry)."""
     freeze(repo, monkeypatch)
     state = foul_lock.lock_state()
     assert locked(state) == () and "2026-27" not in state["readable_seasons"] and "2026-27" not in foul_lock.SEASONS
@@ -595,6 +596,281 @@ def test_2026_27_stays_refused_even_after_the_freeze(repo, monkeypatch, tmp_path
         foul_lock.load_targets(out, ["2026-27"], purpose="prospective season without a registry")
     with pytest.raises(foul_lock.OutcomeLocked):
         foul_lock.summarize_guard(["2026-27"])
+
+
+# --- outcome-lock phase 3: the prospective season (amendment foul-predictor-v1.1) ---------------------------
+
+PROSPECTIVE = foul_lock.PROSPECTIVE_SEASON
+REGISTRY = foul_lock.PROSPECTIVE_DIR
+
+
+def registry_files(tmp_path, name="registry", **kwargs) -> dict:
+    """{repository path: bytes} of a complete synthetic registry (built under a scratch root)."""
+    from test_foul_prospective import write_registry
+
+    scratch = tmp_path / name
+    write_registry(scratch, **kwargs)
+    return {f"{REGISTRY}/{p.name}": p.read_bytes() for p in sorted((scratch / REGISTRY).iterdir())}
+
+
+def place(root, files):
+    for rel, data in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(data)
+
+
+ROOT_GITIGNORE = pathlib.Path(__file__).resolve().parents[2] / ".gitignore"
+RESULTS_DIR = foul_lock.RESULTS_LEDGER.rsplit("/", 1)[0]
+
+
+def prospective_checkout(repo, monkeypatch, tmp_path, *, push=True, local=None):
+    """The published freeze (with the repository's real root .gitignore in the tag), then the registry committed
+    to main after the tag (``push``), then a clean checkout of the tag with the registry directory added as
+    untracked files (``local``, default: main's)."""
+    repo.commit(".gitignore", ROOT_GITIGNORE.read_text())
+    freeze(repo, monkeypatch)
+    files = registry_files(tmp_path)
+    place(repo.work, files)
+    git(repo.work, "add", REGISTRY)
+    git(repo.work, "commit", "--quiet", "-m", "prospective registry")
+    if push:
+        repo.push()
+    git(repo.work, "checkout", "--quiet", foul_lock.FREEZE_TAG)       # tracked registry files leave the tree
+    assert not (repo.work / REGISTRY).exists()
+    place(repo.work, files if local is None else local)
+    return files
+
+
+def prospective_targets(seasons=("2020-21", PROSPECTIVE)):
+    return targets_frame(seasons)
+
+
+def test_phase3_lifts_for_a_verified_registry_on_a_clean_tag_checkout(repo, monkeypatch, tmp_path):
+    prospective_checkout(repo, monkeypatch, tmp_path)
+    state = foul_lock.lock_state()
+    assert state["phase3"]["lifted"], state["phase3"]["reason"]
+    assert state["phase_in_force"] is None and locked(state) == ()
+    assert state["readable_seasons"][-1] == PROSPECTIVE and foul_lock.study_seasons()[-1] == PROSPECTIVE
+    assert state["phase3"]["checkout_problems"] == [] and state["phase3"]["unpublished_registry_files"] == []
+    assert state["phase3"]["registry_files_on_main"] == sorted(f"{REGISTRY}/{n}" for n in (
+        "receipt.json", "registry.json", "source_manifest.json"))
+    out = tmp_path / "out"                                             # outside the checkout
+    foul_lock.write_targets(prospective_targets(), out)
+    # Even with phase 3 lifted, 2026-27 is read only from a verified prospective Stage 2 build (review F5).
+    with pytest.raises(foul_lock.TargetsError, match="verified prospective Stage 2 build"):
+        foul_lock.load_targets(out, [PROSPECTIVE], purpose="must refuse")
+    from test_foul_prospective import synthetic_build
+
+    build = tmp_path / "build"
+    record = synthetic_build(repo.work, build, prospective_targets())
+    frame = foul_lock.load_targets(build / "features", [PROSPECTIVE], purpose="prospective scoring (synthetic)")
+    assert frame["season"].tolist() == [PROSPECTIVE] and frame.attrs["foul_lock"]["phase_in_force"] is None
+    assert record["registry_sha256"] == state["phase3"]["registry_sha256"]
+    assert frame.attrs["foul_lock"]["prospective_build_sha256"] == hashlib_sha256(build / "prospective_build.json")
+    foul_lock.summarize_guard([PROSPECTIVE, "2024-25"])
+    assert PROSPECTIVE not in foul_lock.SEASONS                     # the bound archive seasons are unchanged
+    assert state["phase3"]["lifted"] and foul_lock.lock_state()["phase3"]["lifted"]   # reading changed nothing
+
+
+def test_phase3_never_without_a_registry_even_after_the_freeze(repo, monkeypatch, tmp_path):
+    freeze(repo, monkeypatch)
+    state = foul_lock.lock_state()
+    assert locked(state) == () and state["phase3"]["lifted"] is False
+    assert "no prospective registry" in state["phase3"]["reason"] and PROSPECTIVE not in state["readable_seasons"]
+    with pytest.raises(foul_lock.TargetsError, match="unknown or no seasons"):
+        foul_lock.write_targets(prospective_targets(), tmp_path / "out")
+    with pytest.raises(foul_lock.OutcomeLocked, match="needs a verified prospective registry"):
+        foul_lock.summarize_guard([PROSPECTIVE])
+
+
+def test_phase3_refuses_a_registry_not_on_origin_main(repo, monkeypatch, tmp_path):
+    prospective_checkout(repo, monkeypatch, tmp_path, push=False)
+    state = foul_lock.lock_state()
+    assert state["phase_in_force"] is None and locked(state) == (PROSPECTIVE,)
+    assert "is not on origin/main" in state["phase3"]["reason"]
+    out = tmp_path / "out"
+    foul_lock.write_targets(prospective_targets(), out)                # a verified local registry may store it
+    with pytest.raises(foul_lock.OutcomeLocked, match="phase 3"):
+        foul_lock.load_targets(out, [PROSPECTIVE], purpose="must refuse")
+    assert len(foul_lock.load_targets(out, ["2020-21"], purpose="development")) == 1
+
+
+def test_phase3_refuses_a_local_registry_that_differs_from_main(repo, monkeypatch, tmp_path):
+    other = registry_files(tmp_path, name="other", commit="2" * 40)  # self-consistent, but not main's
+    prospective_checkout(repo, monkeypatch, tmp_path, local=other)
+    state = foul_lock.lock_state()
+    assert locked(state) == (PROSPECTIVE,) and "not identical on origin/main" in state["phase3"]["reason"]
+
+
+@pytest.mark.parametrize("tamper", ["registry", "receipt"])
+def test_phase3_refuses_a_sha_mismatch(repo, monkeypatch, tmp_path, tamper):
+    files = registry_files(tmp_path, name="tampered")
+    rel = f"{REGISTRY}/{tamper}.json"
+    value = json.loads(files[rel])
+    if tamper == "receipt":
+        value["registry_sha256"] = "f" * 64
+    files[rel] = json.dumps(value).encode()          # the registry: same content, other bytes than the receipt hashed
+    prospective_checkout(repo, monkeypatch, tmp_path, local=files)
+    state = foul_lock.lock_state()
+    assert locked(state) == () and PROSPECTIVE not in state["readable_seasons"]  # not a study season at all
+    assert "not verified" in state["phase3"]["reason"] and "receipt.json" in state["phase3"]["reason"]
+    with pytest.raises(foul_lock.OutcomeLocked, match="needs a verified prospective registry"):
+        foul_lock.load_targets(tmp_path, [PROSPECTIVE], purpose="must refuse")
+    with pytest.raises(foul_lock.TargetsError, match="unknown or no seasons"):
+        foul_lock.write_targets(prospective_targets(), tmp_path / "out")
+
+
+def hashlib_sha256(path) -> str:
+    import hashlib
+
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("dirt", ["head_on_main", "modified", "deleted", "untracked", "staged", "hidden_by_exclude",
+                                  "self_ignored", "extra_registry_file", "core_worktree", "worktree_config",
+                                  "sourceless_package", "root_sourceless", "ignored_under_src"])
+def test_phase3_refuses_a_checkout_that_differs_from_the_tag(repo, monkeypatch, tmp_path, dirt):
+    files = prospective_checkout(repo, monkeypatch, tmp_path)
+    assert foul_lock.lock_state()["phase3"]["lifted"]                 # control
+    work = repo.work
+    expected = None
+    if dirt in ("core_worktree", "worktree_config"):                 # review lock F1: config redirects git
+        decoy = tmp_path / "decoy"
+        shutil.copytree(work, decoy, ignore=shutil.ignore_patterns(".git"))
+        if dirt == "core_worktree":
+            git(work, "config", "core.worktree", str(decoy))
+        else:
+            git(work, "config", "extensions.worktreeConfig", "true")
+            git(work, "config", "--worktree", "core.worktree", str(decoy))
+        place(work, {"src/whistle_research/foul_extra.py": b"PATCH = True\n", "src/sitecustomize.py": b"import os\n",
+                     "notes.txt": b"dirty\n"})
+        expected = "src/whistle_research/foul_extra.py"
+    elif dirt == "sourceless_package":                               # review lock F4: shadows foul_lock.py
+        place(work, {"src/whistle_research/foul_lock/__init__.pyc": b"\0" * 16})
+        expected = "src/whistle_research/foul_lock/__init__.pyc"
+    elif dirt == "root_sourceless":                                  # cwd is on sys.path for python -m
+        place(work, {"whistle_research/__init__.pyc": b"\0" * 16})
+        expected = "whistle_research/__init__.pyc"
+    elif dirt == "ignored_under_src":                                # build/ is ignored; importable from src/
+        place(work, {"src/whistle_research/build/__init__.py": b"X = 1\n"})
+        expected = "src/whistle_research/build/__init__.py"
+    elif dirt == "head_on_main":                                         # main holds the registry: HEAD != tag
+        for rel in files:
+            (work / rel).unlink()
+        git(work, "checkout", "--quiet", "main")
+    elif dirt == "modified":
+        (work / "README.md").write_text("study, edited\n")
+    elif dirt == "deleted":
+        (work / "README.md").unlink()
+    elif dirt == "untracked":
+        (work / "src" / "whistle_research" / "extra.py").write_text("X = 1\n")
+    elif dirt == "staged":
+        (work / "notes.txt").write_text("x\n")
+        git(work, "add", "notes.txt")
+    elif dirt == "hidden_by_exclude":                                  # this checkout's excludes are not trusted
+        (work / ".git" / "info").mkdir(exist_ok=True)
+        (work / ".git" / "info" / "exclude").write_text("sneaky.py\n")
+        (work / "sneaky.py").write_text("X = 1\n")
+    elif dirt == "self_ignored":
+        (work / "hidden").mkdir()
+        (work / "hidden" / ".gitignore").write_text("*\n")
+        (work / "hidden" / "module.py").write_text("X = 1\n")
+    else:
+        (work / REGISTRY / "notes.md").write_text("not on main\n")
+    state = foul_lock.lock_state()
+    assert not state["phase3"]["lifted"] and PROSPECTIVE in locked(state), state["phase3"]
+    assert "clean checkout" in state["phase3"]["reason"]
+    assert state["phase3"]["checkout_problems"]
+    if expected is not None:
+        assert any(p.startswith(expected) for p in state["phase3"]["checkout_problems"]), state["phase3"]
+    if dirt in ("core_worktree", "worktree_config"):
+        assert any("not REPO_ROOT" in p for p in state["phase3"]["checkout_problems"])
+        assert "notes.txt (untracked, outside the registry directory on origin/main)" in state["phase3"][
+            "checkout_problems"]
+
+
+def test_phase3_allows_caches_and_archives_that_cannot_shadow_code(repo, monkeypatch, tmp_path):
+    """The registry's archive cache (root .gitignore, review F2), byte-code caches beside sources, the editable
+    install's egg-info, Finder metadata and the gitignored output/ directory leave phase 3 lifted."""
+    prospective_checkout(repo, monkeypatch, tmp_path)
+    place(repo.work, {f"{REGISTRY}/cache/cdnnba_2026.tar.xz": b"x" * 64,
+                      f"{REGISTRY}/cache/cdnnba_po_2026.tar.xz": b"y" * 64,
+                      "src/whistle_research/__pycache__/foul_lock.cpython-314.pyc": b"\0" * 16,
+                      "src/whistle_research.egg-info/PKG-INFO": b"Name: whistle-research\n",
+                      "src/whistle_research/.DS_Store": b"\0",
+                      "output/prospective/predictions.pkl": b"p"})
+    state = foul_lock.lock_state()
+    assert state["phase3"]["lifted"], state["phase3"]["reason"]
+    assert foul_lock.foul_prospective.read_registry(repo.work, require_stage1=True)["complete"]
+
+
+def test_phase3_allows_only_the_runs_single_scoring_records(repo, monkeypatch, tmp_path):
+    """Section 12's single-scoring rule appends to the results ledger and creates the attempt marker before
+    load_targets: those two records are the one difference the tag checkout may have (review compliance F3)."""
+    ledger = foul_lock.RESULTS_LEDGER
+    repo.commit(ledger, "[]\n")                                       # the tag carries the (empty) ledger
+    prospective_checkout(repo, monkeypatch, tmp_path)
+    (repo.work / ledger).write_text('[{"event": "scoring_started", "season": "2026-27"}]\n')
+    marker = f"{foul_lock.RESULTS_ATTEMPTS}/2026-27.json"
+    place(repo.work, {marker: b"{}\n"})
+    git(repo.work, "add", marker)
+    state = foul_lock.lock_state()
+    assert state["phase3"]["lifted"], state["phase3"]["reason"]
+    assert foul_lock.phase3_record(ledger) and foul_lock.phase3_record(marker)
+    for extra in (f"{RESULTS_DIR}/prospective_2026_27/receipt.json", f"{foul_lock.RESULTS_ATTEMPTS}/notes.txt",
+                  f"{foul_lock.RESULTS_ATTEMPTS}/sub/2026-27.json", f"{foul_lock.RESULTS_ATTEMPTS}/2031-32.json",
+                  "research/other_results.json"):
+        assert not foul_lock.phase3_record(extra)
+        place(repo.work, {extra: b"{}\n"})
+        state = foul_lock.lock_state()
+        assert not state["phase3"]["lifted"] and extra in state["phase3"]["reason"], extra
+        (repo.work / extra).unlink()
+    assert foul_lock.lock_state()["phase3"]["lifted"]
+
+
+def test_prospective_output_goes_outside_the_checkout_or_under_output(repo, monkeypatch, tmp_path):
+    """Review lock F3: an in-checkout output outside output/ would lock phase 3 again after the attempt marker,
+    so the runner checks the output first with foul_lock.prospective_output_problems."""
+    problems = foul_lock.prospective_output_problems
+    assert problems(tmp_path / "elsewhere" / "run") == []
+    assert problems(repo.work / "output" / "prospective") == []
+    for inside in (repo.work / "research" / "prospective_run", repo.work / "output", repo.work,
+                   repo.work / RESULTS_DIR / "prospective"):
+        assert problems(inside), inside
+    link = tmp_path / "link"                                          # judged by its real path
+    link.symlink_to(repo.work)
+    assert problems(link / "research" / "x") and problems(link / "output" / "x") == []
+    # The phase-3 check agrees: a file under output/ leaves it lifted, one under research/ does not.
+    prospective_checkout(repo, monkeypatch, tmp_path)
+    place(repo.work, {"output/prospective/predictions.pkl": b"p"})
+    assert foul_lock.lock_state()["phase3"]["lifted"]
+    place(repo.work, {"research/prospective_run/predictions.pkl": b"p"})
+    assert not foul_lock.lock_state()["phase3"]["lifted"]
+
+
+def test_phase3_needs_phase2_and_leaves_phases_1_and_2_unchanged(repo, monkeypatch, tmp_path):
+    """With a verified local registry, phases 1 and 2 decide the archived seasons exactly as before; 2026-27 is
+    simply one more locked season until phase 3 lifts."""
+    place(repo.work, registry_files(tmp_path))                        # local registry, nothing published
+    state = foul_lock.lock_state()
+    assert state["phase_in_force"] == 1 and locked(state) == (*P1, PROSPECTIVE)
+    assert state["readable_seasons"] == list(DEV) and "needs phase 2" in state["phase3"]["reason"]
+    spec_module(monkeypatch)
+    repo.spec()
+    state = foul_lock.lock_state()
+    assert state["phase_in_force"] == 2 and locked(state) == (*P2, PROSPECTIVE)
+    with pytest.raises(foul_lock.OutcomeLocked, match="phase 2"):
+        foul_lock.summarize_guard(["2024-25", PROSPECTIVE])
+    with pytest.raises(foul_lock.OutcomeLocked, match="phase 3"):
+        foul_lock.summarize_guard([PROSPECTIVE])
+
+
+def test_phase3_stays_locked_when_verify_fails(repo, monkeypatch, tmp_path):
+    prospective_checkout(repo, monkeypatch, tmp_path)
+    freeze_module(monkeypatch, False, repo=repo)
+    state = foul_lock.lock_state()
+    assert state["phase_in_force"] == 2 and locked(state) == (*P2, PROSPECTIVE)
+    assert "needs phase 2" in state["phase3"]["reason"]
 
 
 def test_target_store_fails_closed(tmp_path):
