@@ -50,14 +50,17 @@ Build path (each step refuses an existing output directory):
    (``bound_feature_manifests``), runs the frozen ``foul_state.run``, ``foul_sequences.run`` and
    ``foul_features.run``, requires the bound seasons of its feature table and targets to have the bound feature
    run's files, row counts and content (``bound_features_problems``), and only then writes
-   ``prospective_build.json`` (hashes only).
+   ``prospective_build.json`` (hashes and the build's location in its checkout only).
    ``verify_stage2`` checks a build against the verified registry and the running code; ``foul_lock`` reads
    2026-27 only from such a build.
 
 Nothing here reads, prints or summarizes an outcome: Stage 1 cohort files are hashed through
 ``foul_lock.cohort_file_sha256`` and every table is written through ``foul_lock``. Before outcome-lock phase 3
 lifts, no person or agent opens the Stage 2 receipts of a prospective build (``state/receipt.json`` carries
-lineup-audit rates whose denominators count fouls, as the local receipts of the protected seasons do).
+lineup-audit rates whose denominators count fouls, as the local receipts of the protected seasons do);
+``foul_guard`` refuses them to everything but ``verify_stage2``, ``foul_sequences.SequenceStore.load_index`` and the
+builders writing the build (``foul_guard.PROSPECTIVE_RECEIPT_READERS``), and refuses a build whose record does not
+bind its place (location and receipt sha256s).
 """
 
 from __future__ import annotations
@@ -120,8 +123,8 @@ METADATA_DIR, COHORT_DIR = "metadata", "cohort"
 STAGE2_DIRS = ("state", "sequences", "features")
 CHECKS_KEYS = ("schema", "version", "season", "source_manifest_sha256", "archives", "builder_sha256",
                "label_census", "normalization_agreement", "completeness", "home_away", "bound_reproduction", "ok")
-BUILD_KEYS = ("schema", "version", "season", "registry_dir", "registry_sha256", "receipt_sha256", "stage1",
-              "builder_sha256", "stage1_receipts", "receipts", "manifests", "seasons")
+BUILD_KEYS = ("schema", "version", "season", "registry_dir", "location", "registry_sha256", "receipt_sha256",
+              "stage1", "builder_sha256", "stage1_receipts", "receipts", "manifests", "seasons")
 # The bound Stage 2 feature run (``foul_guard.CURRENT_STAGE2_RUNS``) and the committed report that binds its
 # feature and target manifests by sha256 (``inputs`` of alignment.json, named in ``BOUND_FEATURE_MANIFESTS``). A
 # prospective Stage 2 build must reproduce their bound seasons: files, row counts and content
@@ -951,10 +954,15 @@ def bound_features_problems(root, features_dir) -> list[str]:
 
 
 def _write_build_record(info: dict, output: Path, stage1_receipts: dict, seasons) -> dict:
-    """Write ``BUILD_FILE`` for the Stage 2 directories under ``output`` (hashes only) and return it."""
+    """Write ``BUILD_FILE`` for the Stage 2 directories under ``output`` (hashes only) and return it.
+
+    ``location`` is ``output`` relative to the innermost checkout above it (``foul_guard.checkout_location``; None
+    outside every checkout): ``verify_stage2`` and ``foul_guard`` accept the build only there, so a copied or moved
+    build is refused."""
     record = {
         "schema": BUILD_SCHEMA, "version": VERSION, "season": SEASON, "registry_dir": REGISTRY_DIR,
-        "registry_sha256": info["registry_sha256"], "receipt_sha256": info["receipt_sha256"], "stage1": info["stage1"],
+        "location": foul_guard.checkout_location(output), "registry_sha256": info["registry_sha256"],
+        "receipt_sha256": info["receipt_sha256"], "stage1": info["stage1"],
         "builder_sha256": builder_hashes(), "stage1_receipts": dict(stage1_receipts),
         "receipts": {f"{name}/receipt.json": _sha_file(output / name / "receipt.json") for name in STAGE2_DIRS},
         "manifests": _stage2_manifests(output), "seasons": list(seasons),
@@ -1015,8 +1023,9 @@ def _module_bytes_problems(recorded, here: Path, where: str) -> list[str]:
 def verify_stage2(root, build_dir) -> dict:
     """Check a prospective Stage 2 build against the complete registry under ``root`` and the running code.
 
-    ``prospective_build.json`` (strict JSON, exact keys) must name the verified registry (registry, receipt and
-    Stage 1 hashes) and the running builder bytes; every Stage 2 receipt and every ``foul_lock`` manifest of the
+    ``prospective_build.json`` (strict JSON, exact keys) must record this build's location
+    (``foul_guard.checkout_location``) and name the verified registry (registry, receipt and Stage 1 hashes) and the
+    running builder bytes; every Stage 2 receipt and every ``foul_lock`` manifest of the
     build must have its recorded sha256 (manifests bind every table file); each receipt must be ok, built by the
     module bytes on disk, and chained to the registry: state and sequences from the registry's ledger, selected
     rows, metadata and archive sha256s, features from that state receipt, metadata and play-by-play officials.
@@ -1032,6 +1041,9 @@ def verify_stage2(root, build_dir) -> dict:
     if (record["schema"], record["version"], record["season"], record["registry_dir"]) != (
             BUILD_SCHEMA, VERSION, SEASON, REGISTRY_DIR):
         raise ProspectiveError(f"{BUILD_FILE} is not a {SEASON} {BUILD_SCHEMA} record of {REGISTRY_DIR}")
+    if record["location"] != foul_guard.checkout_location(build_dir):
+        raise ProspectiveError(f"{BUILD_FILE} records the build at {record['location']!r}, not at "
+                               f"{foul_guard.checkout_location(build_dir)!r}: a copied or moved build does not verify")
     if (record["registry_sha256"], record["receipt_sha256"], record["stage1"]) != (
             info["registry_sha256"], info["receipt_sha256"], info["stage1"]):
         raise ProspectiveError(f"{BUILD_FILE} was not built from the verified registry")
