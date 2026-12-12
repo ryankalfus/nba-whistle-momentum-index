@@ -47,6 +47,7 @@ import ast
 import csv
 import hashlib
 import importlib
+import inspect
 import io
 import json
 import math
@@ -827,6 +828,7 @@ def _stage2_binding(base: Path, features_decl: dict) -> dict:
         "rows": {"feature_rows": alignment.get("feature_rows"), "included_games": alignment.get("included_games")},
         "authoritative_runs": [f"{STAGE2_RUN_DIR}/{name}" for name in foul_guard.CURRENT_STAGE2_RUNS],
         "superseded_runs": "foul_guard.SUPERSEDED_STAGE2_RUNS (refused by the guard until deleted)",
+        "unbound_copies": _stage2_copy_rule(),
         "rule": "before every fit, Stage 4 and 5 code checks that sha256(features_v5/receipt.json) equals "
                 "alignment_inputs.features_receipt_sha256 and that foul_lock.locked_manifest_sha256(features_v5, "
                 "'features') equals alignment_inputs.features_manifest_sha256, and refuses a mismatch; the "
@@ -918,6 +920,56 @@ def _check_lock_seasons() -> None:
             or any(PROSPECTIVE_SEASON not in guard.protected_seasons(phase) for phase in (1, 2))
             or PROSPECTIVE_SEASON not in stage2.PROTECTED_AUDIT_SEASONS):
         raise SpecError("foul_guard or foul_stage2 do not protect the prospective season before phase 3")
+    # foul-predictor-v1.1, 2026-12-12: the guard's refusal of Stage 2 copies allows exactly the declared places.
+    _check_stage2_copy_rule(guard, prospective)
+
+
+def _stage2_copy_rule() -> dict:
+    """foul_guard's refusal of copies of Stage 2 outputs outside the bound runs (foul-predictor-v1.1, 2026-12-12)."""
+    guard = foul_guard
+    return {
+        "rule": "foul_guard refuses every outcome-bearing file a Stage 2 build writes anywhere under the repository "
+                "(stage2_artifact_kind; nothing is opened to decide) outside the allowed places, by name and "
+                "context so that Stage 4 model, runner, replay and freeze outputs are never refused; the "
+                "targets/<season>.pkl and locked/<table>/ rules, the superseded runs and the Stage 1 cohort rules "
+                "stay as they were",
+        "names": list(guard.STAGE2_ARTIFACT_PATTERNS),
+        "receipts": f"{guard.STAGE2_RECEIPT_NAME} in a directory holding any of {list(guard.STAGE2_RUN_MARKERS)}",
+        "sanity_results": f"{guard.STAGE2_SANITY_RESULT} in a dev_sanity[_<suffix>] directory",
+        "build_logs": "<run>.console.log and s<N>_<run>.log, <run> one of state, features, sequences, crowd, "
+                      "dev_sanity (any _ or . suffix) or stage2*, and <builder>[_v<N>].log; report[_<suffix>] logs "
+                      "only beside a Stage 2 run directory or another Stage 2 build log",
+        "allowed_dirs": list(guard.STAGE2_ALLOWED_DIRS),
+        "allowed_files": list(guard.STAGE2_ALLOWED_FILES),
+        "prospective_builds": f"the {list(guard.PROSPECTIVE_STAGE2_DIRS)} directories of a prospective Stage 2 "
+                              f"build (the nearest directory above holding a regular "
+                              f"{guard.PROSPECTIVE_BUILD_FILE} of schema {guard.PROSPECTIVE_BUILD_SCHEMA} for "
+                              f"{guard.PROSPECTIVE_SEASON} and {guard.PROSPECTIVE_REGISTRY_DIR})",
+        "builders": [f"{name}:{function}" for name, function in guard.STAGE2_BUILDERS],
+        "builder_rule": f"a registered builder on the call stack may open the files under the "
+                        f"'{guard.STAGE2_BUILDER_OUTPUT_ARG}' directory it is writing (its own new run)",
+        "not_inspected": list(guard.STAGE2_COPY_EXEMPT_DIRS),
+    }
+
+
+def _check_stage2_copy_rule(guard, prospective) -> None:
+    stage1 = _import("foul_stage1")
+    declared_dirs = (*(f"{STAGE2_RUN_DIR}/{name}" for name in guard.CURRENT_STAGE2_RUNS), STAGE2_DIR,
+                     stage1.METADATA_DIR.as_posix(), stage1.COHORT_DIR.as_posix(), STAGE1_DIR)
+    declared_logs = tuple(f"{STAGE2_RUN_DIR}/{name}.console.log" for name in guard.CURRENT_STAGE2_RUNS)
+    if (guard.STAGE2_RUN_DIR != STAGE2_RUN_DIR or tuple(guard.STAGE2_ALLOWED_DIRS) != declared_dirs
+            or tuple(guard.STAGE2_ALLOWED_FILES) != declared_logs or guard.STAGE2_REPORT_DIR != STAGE2_DIR
+            or (guard.PROSPECTIVE_BUILD_FILE, guard.PROSPECTIVE_BUILD_SCHEMA) != PROSPECTIVE_BUILD
+            or (prospective.BUILD_FILE, prospective.BUILD_SCHEMA) != PROSPECTIVE_BUILD
+            or guard.PROSPECTIVE_REGISTRY_DIR != PROSPECTIVE_DIR
+            or tuple(guard.PROSPECTIVE_STAGE2_DIRS) != tuple(prospective.STAGE2_DIRS)):
+        raise SpecError("foul_guard's allowed places for Stage 2 outputs differ from the bound runs, the committed "
+                        "report, the bound Stage 1 outputs or the prospective build layout")
+    for name, function in guard.STAGE2_BUILDERS:
+        builder = getattr(_import(name.removesuffix(".py")), function, None)
+        if not callable(builder) or guard.STAGE2_BUILDER_OUTPUT_ARG not in inspect.signature(builder).parameters:
+            raise SpecError(f"foul_guard's registered Stage 2 builder {name}:{function} does not take "
+                            f"'{guard.STAGE2_BUILDER_OUTPUT_ARG}'")
 
 
 def _features_used(analyses: dict) -> set[str]:
@@ -1883,7 +1935,34 @@ AMENDMENTS = (
      "provenance": "the features_v5 Stage 2 receipts record the module bytes that built them; after this amendment "
                    "foul_lock and foul_guard differ from the bytes recorded there (as foul_features, foul_guard and "
                    "foul_lock already did for some of them before it). No code re-checks those recorded hashes, the "
-                   "tables are unchanged, and the Stage 2 binding is by file sha256 (alignment.json)"},
+                   "tables are unchanged, and the Stage 2 binding is by file sha256 (alignment.json)",
+     # Folded into v1.1 before it was pushed (it is a bound edit; v1.1 is the amendment still open).
+     "additions": [
+         {"date": "2026-12-12",
+          "reason": "unguarded development copies of full Stage 2 runs (every season, the 2024-25 and 2025-26 "
+                    "targets and locked tables, lineups and the sequence index included) were found under "
+                    "output/foul-study/stage4dev and removed; foul_guard refused their target and locked files by "
+                    "name but not their lineups.pkl, index.npz, receipts or build logs. The guard now refuses such "
+                    "copies",
+          "changes": [
+              "foul_guard: stage2_artifact_kind, stage2_location_allowed, is_unbound_stage2_artifact and "
+              "Stage2CopyAccess. check_path refuses every outcome-bearing Stage 2 output anywhere under the "
+              "repository (.git and .venv not inspected), matched by name and context: index.npz, lineups.pkl, "
+              "state*.pkl, crowd_report.json, alignment.json, lineup_audit.csv, feature_coverage.csv; receipt.json "
+              "in a Stage 2 run directory (targets/, locked/ or a Stage 2 file beside it); result.json in a "
+              "dev_sanity directory; Stage 2 build logs (<run>.console.log, s<N>_<run>.log, <builder>[_v<N>].log; "
+              "report logs only beside a Stage 2 run). Allowed: the bound runs (CURRENT_STAGE2_RUNS) and their six "
+              "console logs, the committed Stage 2 report, the bound Stage 1 outputs, the Stage 2 directories of a "
+              "prospective build and the output directory a registered builder (STAGE2_BUILDERS) is writing. "
+              "Stage 4 outputs are never matched; the targets/locked, superseded-run and Stage 1 cohort rules are "
+              "unchanged",
+              "foul_spec: specification()['stage2_binding']['unbound_copies'] declares the rule, and the "
+              "specification fails closed unless foul_guard's allowed places equal the bound runs, the committed "
+              "Stage 2 report, foul_stage1.METADATA_DIR and COHORT_DIR, STAGE1_DIR and foul_prospective's build "
+              "layout, and every registered builder takes an output argument"],
+          "unchanged": "every bound data file, the bytes of the Stage 1 and Stage 2 builders, and everything listed "
+                       "as unchanged above; no protected outcome was read (the check over output/ and research/ "
+                       "used paths only)"}]},
 )
 
 
