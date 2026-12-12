@@ -38,7 +38,8 @@ module owns:
 Byte reproducibility (Stage 4 review P1): every fitted model and every fit-all prediction frame is written with
 ``canonical_pickle`` (a memo keyed by the value of each str and bytes object, so the bytes do not depend on which
 equal strings happen to share an object in this process), and no wall-clock value enters a model, its sidecar,
-``iterations.json`` or ``tuning_curve.json``. Run timings and lock-access times stay in the run receipt and logs.
+``iterations.json``, ``tuning_curve.json`` or a prediction frame's attrs (``SAVED_FRAME_ATTRS``). Run timings and
+lock-access times stay in the run receipt and logs.
 
 Splits are objects (``SPLITS['dev']``, ``SPLITS['real']``); no function hard-codes a season. Outcome lock: targets
 are read only through ``foul_lock.load_targets`` and every outcome summary is preceded by
@@ -512,6 +513,22 @@ def _write_pickle(path: Path, obj) -> str:
     with open(path, "xb") as stream:
         stream.write(data)
     return hashlib.sha256(data).hexdigest()
+
+
+# Frame attributes kept when a fit-all prediction frame is written. Frames cut from a loaded feature part inherit its
+# ``foul_lock`` access record (load time, HEAD commit), which would make the file differ between identical runs; that
+# record is in the run receipt's ``lock_access`` instead (Stage 4 audit P1).
+SAVED_FRAME_ATTRS = ("note", "foul_model_source")
+
+
+def _write_frame(path: Path, frame: pd.DataFrame) -> str:
+    """``_write_pickle`` of ``frame`` with only ``SAVED_FRAME_ATTRS`` in its attrs (the frame itself is unchanged)."""
+    kept = frame.attrs
+    frame.attrs = {k: v for k, v in kept.items() if k in SAVED_FRAME_ATTRS}
+    try:
+        return _write_pickle(path, frame)
+    finally:
+        frame.attrs = kept
 
 
 def _sha_file(path) -> str:
@@ -2138,13 +2155,13 @@ def cmd_fit_all(args) -> dict:
     _write_json(output / "iterations.json", result["iterations"])
     files = ["manifest.json", "iterations.json"]
     if result["oof"] is not None:
-        _write_pickle(output / "oof_predictions.pkl", result["oof"])
+        _write_frame(output / "oof_predictions.pkl", result["oof"])
         files.append("oof_predictions.pkl")
     if result["threshold"] is not None:
         _write_json(output / "threshold.json", result["threshold"])
         files.append("threshold.json")
     if result["tuning_predictions"] is not None:
-        _write_pickle(output / "tuning_predictions.pkl", result["tuning_predictions"])
+        _write_frame(output / "tuning_predictions.pkl", result["tuning_predictions"])
         files.append("tuning_predictions.pkl")
     if result["tuning_curve"] is not None:
         _write_json(output / "tuning_curve.json", result["tuning_curve"])

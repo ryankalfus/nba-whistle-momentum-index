@@ -591,6 +591,19 @@ def test_canonical_pickle_ignores_string_identity():
     assert fm.canonical_pickle(pickle.loads(data)) == data       # a fixed point
 
 
+def test_write_frame_drops_the_lock_record_but_keeps_the_frame(tmp_path):
+    frame = pd.DataFrame({"game_id": ["0022300001"], "p": [0.2]})
+    frame.attrs = {"foul_lock": {"loaded_at_utc": "2026-12-12T00:00:00Z", "repo_head": "abc"}, "note": "n",
+                   "foul_model_source": {"features_dir": "f"}}
+    digest = fm._write_frame(tmp_path / "f.pkl", frame)
+    assert set(frame.attrs) == {"foul_lock", "note", "foul_model_source"}      # unchanged in memory
+    back = pd.read_pickle(tmp_path / "f.pkl")
+    assert back.attrs == {"note": "n", "foul_model_source": {"features_dir": "f"}} and back.equals(frame)
+    other = frame.copy()
+    other.attrs = {**frame.attrs, "foul_lock": {"loaded_at_utc": "2026-12-12T01:00:00Z", "repo_head": "def"}}
+    assert fm._write_frame(tmp_path / "g.pkl", other) == digest
+
+
 def test_saved_models_are_byte_identical_across_refits(dev, tmp_path):
     """Stage 4 review P1: a refit of the same variant gives the same pickle and sidecar bytes (no wall-clock value in
     the model, its iterations record or the sidecar), including a reselect variant whose n* comes from early
@@ -697,6 +710,12 @@ def test_cli_tune_fit_all_previews_predict_on_dev_split(tables, tmp_path):
         data = (tmp_path / "fit" / "models" / entry["file"]).read_bytes()
         assert hashlib.sha256(data).hexdigest() == entry["sha256"]
     assert (tmp_path / "fit" / "threshold.json").is_file() and (tmp_path / "fit" / "oof_predictions.pkl").is_file()
+    # Stage 4 audit P1: no load time or HEAD commit in the written frames (their access record is in the receipt).
+    for name in ("oof_predictions.pkl", "tuning_predictions.pkl"):
+        attrs = pd.read_pickle(tmp_path / "fit" / name).attrs
+        assert set(attrs) <= set(fm.SAVED_FRAME_ATTRS) and "loaded_at_utc" not in json.dumps(attrs, default=str)
+    iterations = (tmp_path / "fit" / "iterations.json").read_text()
+    assert "seconds" not in iterations and "seconds" not in (tmp_path / "fit" / "tuning_curve.json").read_text()
     out = _cli("previews", "--split", "dev", "--features", tables, "--tuning", tmp_path / "tune", "--fit-all",
                tmp_path / "fit", "--output", tmp_path / "previews")
     previews = json.loads((tmp_path / "previews" / "stage4_previews.json").read_text())
