@@ -46,6 +46,14 @@ LEGACY_EXAMPLES = (
     "research/hypotheses_2026_09_12/cache/attendance.csv", "attendance.csv",
 )
 FORBIDDEN_SUBSTRINGS = ("site-data", "wmi_", "_games.csv", "box.csv", "attendance.csv")
+# foul_crowd.py is the one study module that may name the two L2M files, as bare file names only,
+# and read them only through foul_guard.allow_l2m_attendance inside read_attendance (Stage 2).
+L2M_READER = "foul_crowd.py"
+L2M_NAMES = {"box.csv", "attendance.csv"}
+# Guard allowances and the modules (and functions; None = any) that may reference each one.
+ALLOWANCE_USERS = {"allow_l2m_attendance": {"foul_guard.py": None, "foul_crowd.py": "read_attendance"},
+                   "allow_target_files": {"foul_guard.py": None, "foul_lock.py": None},
+                   "allow_cohort_files": {"foul_guard.py": None, "foul_lock.py": None}}
 
 
 def study_modules():
@@ -84,10 +92,12 @@ def string_literals(source):
     return out
 
 
-def offending_literals(source):
+def offending_literals(source, allowed=frozenset()):
     bad = []
     for text in string_literals(source):
         low = text.lower()
+        if text in allowed:
+            continue
         if any(s in low for s in FORBIDDEN_SUBSTRINGS):
             bad.append(text)
         elif any(c in low for c in "*?[") and any(c.isalnum() for c in low) and any(
@@ -99,13 +109,73 @@ def offending_literals(source):
 
 @pytest.mark.parametrize("path", [p for p in study_modules() if p.name not in GUARD_EXEMPT], ids=_rel)
 def test_static_no_legacy_outcome_paths(path):
-    assert offending_literals(path.read_text(encoding="utf-8")) == [], _rel(path)
+    allowed = L2M_NAMES if path.parent == SRC and path.name == L2M_READER else frozenset()
+    assert offending_literals(path.read_text(encoding="utf-8"), allowed) == [], _rel(path)
 
 
 def test_exemptions_and_coverage():
     names = {p.name for p in study_modules()}
-    assert GUARD_EXEMPT <= names and "foul_archives.py" in names
+    assert GUARD_EXEMPT <= names and "foul_archives.py" in names and L2M_READER in names
     assert GUARD_EXEMPT == {"foul_guard.py"}
+
+
+def test_static_l2m_reader_exemption_is_narrow():
+    """foul_crowd may name the bare files; any other legacy literal there is still refused."""
+    for source in ('p = cache / "box.csv"', 'x = "attendance.csv"'):
+        assert offending_literals(source, L2M_NAMES) == []
+        assert offending_literals(source)
+    for source in ('open("research/hypotheses_2026_09_12/cache/box.csv")', 'glob("box.*")',
+                   'p = ROOT / "site-data"', 'open("wmi_games.csv")', 'p = cache / "Box.CSV"'):
+        assert offending_literals(source, L2M_NAMES), source
+
+
+def allowance_references(source):
+    """(allowance name, enclosing top-level function or None) for every Name/Attribute naming one."""
+    tree = ast.parse(source)
+    found = []
+
+    def visit(node, function):
+        for child in ast.iter_child_nodes(node):
+            inner = child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and function is None \
+                else function
+            name = child.id if isinstance(child, ast.Name) else child.attr if isinstance(child, ast.Attribute) else None
+            if name in ALLOWANCE_USERS:
+                found.append((name, function))
+            for alias in getattr(child, "names", []) if isinstance(child, ast.ImportFrom) else []:
+                if alias.name in ALLOWANCE_USERS:
+                    found.append((alias.name, function))
+            visit(child, inner)
+    visit(tree, None)
+    return found
+
+
+def _all_python_sources():
+    roots = [SRC, STAGE_DIR, ROOT / "scripts"]
+    files = [p for r in roots if r.is_dir() for p in r.rglob("*.py")]
+    return sorted(files) + sorted(ROOT.glob("*.py"))
+
+
+def test_static_only_designated_modules_use_guard_allowances():
+    """Only foul_crowd.read_attendance opens the L2M files; only foul_lock opens target files."""
+    bad = []
+    for path in _all_python_sources():
+        for name, function in allowance_references(path.read_text(encoding="utf-8")):
+            users = ALLOWANCE_USERS[name]
+            if path.parent != SRC or path.name not in users or users[path.name] not in (None, function):
+                bad.append(f"{_rel(path)}: {name} in {function}")
+    assert bad == []
+    crowd = allowance_references((SRC / L2M_READER).read_text(encoding="utf-8"))
+    assert ("allow_l2m_attendance", "read_attendance") in crowd
+
+
+def test_static_allowance_scan_controls():
+    assert allowance_references("def read_attendance():\n    foul_guard.allow_l2m_attendance(p, c)\n") == [
+        ("allow_l2m_attendance", "read_attendance")]
+    assert allowance_references("x = foul_guard.allow_l2m_attendance\n") == [("allow_l2m_attendance", None)]
+    assert allowance_references("from whistle_research.foul_guard import allow_target_files\n") == [
+        ("allow_target_files", None)]
+    assert allowance_references("def f():\n    def read_attendance():\n        allow_l2m_attendance()\n") == [
+        ("allow_l2m_attendance", "f")]
 
 
 @pytest.mark.parametrize("source", [
@@ -282,6 +352,99 @@ def test_real_legacy_artifacts_are_matched():
     for allowed in ["research/hypotheses_2026_09_12/source_manifest.json", "cdnnba_2022.tar.xz",
                     "output/foul-study/stage1/possessions.parquet", "src/whistle_research/foul_archives.py"]:
         assert not foul_guard.is_forbidden(ROOT / allowed)
+
+
+# --- L2M attendance allowance (Stage 2 crowd subset) ---------------------------------
+
+CROWD_PATH = pathlib.Path(foul_guard.__file__).resolve().with_name(L2M_READER)
+SCOPE_PROBE = """\
+outcomes = []
+with foul_guard.allow_l2m_attendance(path, usecols) as read:
+    try:
+        open(path).close()
+        outcomes.append("opened inside with")
+    except foul_guard.LegacyOutcomeAccess:
+        outcomes.append("refused")
+    frame = read()
+    try:
+        pathlib.Path(path).read_bytes()
+        outcomes.append("opened after read")
+    except foul_guard.LegacyOutcomeAccess:
+        outcomes.append("refused")
+try:
+    read()
+    outcomes.append("read after exit")
+except foul_guard.LegacyOutcomeAccess:
+    outcomes.append("refused")
+return frame, outcomes
+"""
+
+
+def _as_read_attendance(body, filename=CROWD_PATH):
+    """``body`` as a function named read_attendance compiled under ``filename`` (what the caller check sees)."""
+    source = "def read_attendance(path, usecols):\n" + "".join(f"    {line}\n" for line in body.splitlines())
+    namespace = {"foul_guard": foul_guard, "pathlib": pathlib}
+    exec(compile(source, str(filename), "exec"), namespace)
+    return namespace["read_attendance"]
+
+
+@pytest.fixture
+def l2m(tmp_path):
+    from test_foul_crowd import l2m_root
+    cache = l2m_root(tmp_path)
+    return cache / "box.csv", cache / "attendance.csv"
+
+
+def test_l2m_files_refused_outside_the_allowance(l2m, guard):
+    import pandas
+    for path in l2m:
+        for read in (lambda: open(path), lambda: pandas.read_csv(path, usecols=[0]),
+                     lambda: pandas.read_csv(path, usecols=["date"]), lambda: path.read_bytes()):
+            with pytest.raises(foul_guard.LegacyOutcomeAccess):
+                read()
+    assert len(guard.violations()) == 8
+
+
+def test_l2m_allowance_refuses_other_callers(l2m, guard, tmp_path):
+    box, _ = l2m
+    with pytest.raises(foul_guard.LegacyOutcomeAccess, match="only by foul_crowd.read_attendance"):
+        foul_guard.allow_l2m_attendance(box, ["GAME_ID"])
+    impostor = _as_read_attendance("return foul_guard.allow_l2m_attendance(path, usecols)",
+                                   filename=tmp_path / "foul_crowd.py")
+    with pytest.raises(foul_guard.LegacyOutcomeAccess, match="only by foul_crowd.read_attendance"):
+        impostor(box, ["GAME_ID"])
+    assert len(guard.violations()) == 2
+
+
+@pytest.mark.parametrize("name,usecols", [
+    ("box.csv", ["GAME_ID", "HOME_PTS"]), ("box.csv", ["OFFICIAL1"]), ("box.csv", []), ("box.csv", "GAME_ID"),
+    ("box.csv", None), ("box.csv", ["GAME_ID", "GAME_ID"]), ("box.csv", ["attendance"]),
+    ("attendance.csv", ["bkref_id", "home_score"]), ("attendance.csv", ["ATTENDANCE"]), ("attendance.csv", [0, 1]),
+])
+def test_l2m_allowance_refuses_other_columns(l2m, guard, name, usecols):
+    path = l2m[0].with_name(name)
+    reader = _as_read_attendance("with foul_guard.allow_l2m_attendance(path, usecols) as read:\n    return read()")
+    with pytest.raises(foul_guard.LegacyOutcomeAccess, match="usecols"):
+        reader(path, usecols)
+
+
+def test_l2m_allowance_refuses_other_files(l2m, guard, tmp_path):
+    reader = _as_read_attendance("with foul_guard.allow_l2m_attendance(path, usecols) as read:\n    return read()")
+    for path in (l2m[0].with_name("assignments.csv"), l2m[0].with_name("wmi_games.csv"), tmp_path / "box.csv"):
+        with pytest.raises(foul_guard.LegacyOutcomeAccess):
+            reader(path, ["GAME_ID"])
+
+
+def test_l2m_allowance_opens_the_file_only_during_read(l2m, guard):
+    from test_foul_crowd import SCORE_SENTINEL
+    box, bkref = l2m
+    reader = _as_read_attendance(SCOPE_PROBE)
+    frame, outcomes = reader(box, ["GAME_ID", "ATTENDANCE"])
+    assert outcomes == ["refused", "refused", "refused"]
+    assert list(frame.columns) == ["GAME_ID", "ATTENDANCE"] and not frame.isin([SCORE_SENTINEL]).any(axis=None)
+    assert len(guard.violations()) == 2
+    frame, outcomes = reader(bkref, ["attendance", "bkref_id"])
+    assert list(frame.columns) == ["attendance", "bkref_id"] and outcomes == ["refused"] * 3
 
 
 def _uses_argparse(tree):
@@ -578,3 +741,126 @@ def test_forbidden_predictors_are_refused():
     for column in ("crew_pbp", "N_PBP_OFFICIALS", "crew_known", "crew_source", "outcome", "crew_pbp_everywhere"):
         with pytest.raises(foul_guard.ForbiddenPredictor):
             foul_guard.assert_no_forbidden_predictors(["period", column])
+
+
+def test_pbp_crew_columns_need_the_sensitivity_opt_in():
+    """Stage 2 review L5: any `pbp` word is a call-derived crew quantity, refused by pattern, not by name."""
+    for column in ("crew_rate_mean_pbp", "crew_defense_bias_pbp", "crew_pbp_rate", "n_pbp_x", "PBP_crew"):
+        with pytest.raises(foul_guard.ForbiddenPredictor):
+            foul_guard.assert_no_forbidden_predictors(["period", column])
+        foul_guard.assert_no_forbidden_predictors(["period", column], allow_pbp_sensitivity=True)
+    for column in ("crew_pbp", "n_pbp_officials", "crew_pbp_everywhere", "crew_source"):  # exact names: always
+        with pytest.raises(foul_guard.ForbiddenPredictor):
+            foul_guard.assert_no_forbidden_predictors([column], allow_pbp_sensitivity=True)
+    foul_guard.assert_no_forbidden_predictors(["crew_rate_mean", "crew_defense_bias", "pbpx_rate", "pbps"])
+
+
+# --- Stage 1 cohort outcome files (second review L1/spec-F1) ---------------------------------
+
+COHORT_NAMES = ("rows.selected.jsonl", "rows_cdnnba_2023.jsonl", "team_foul_states.jsonl",
+                "parts/cdnnba_po_2024.selected.jsonl", "parts/cdnnba_2025.states.jsonl")
+
+
+@pytest.fixture
+def cohort_files(tmp_path):
+    paths = []
+    for name in COHORT_NAMES:
+        path = tmp_path / "cohort_v8" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"game_id": "0022300001", "possession_number": 1, "season": "2023-24",
+                                    "game_type": "regular_season", "date": "2023-10-24", "outcome": 1,
+                                    "defense_counted_fouls": 1}) + "\n")
+        paths.append(path)
+    return paths
+
+
+def test_cohort_outcome_files_are_refused_by_name(cohort_files, tmp_path, guard):
+    """The reviewer's bypass: read rows.selected.jsonl with pandas and average `outcome` by season."""
+    import pandas
+    with pytest.raises(foul_guard.CohortFileAccess):
+        pandas.read_json(cohort_files[0], lines=True).groupby("season").outcome.mean()
+    for path in cohort_files:
+        for read in (lambda: open(path).close(), lambda: path.read_text(), lambda: path.read_bytes(),
+                     lambda: pandas.read_json(path, lines=True), lambda: os.close(os.open(path, os.O_RDONLY)),
+                     lambda: io.FileIO(path).close()):
+            with pytest.raises(foul_guard.CohortFileAccess):
+                read()
+    link = tmp_path / "innocent.json"
+    link.symlink_to(cohort_files[0])
+    with pytest.raises(foul_guard.CohortFileAccess):
+        open(link)
+    with pytest.raises(foul_guard.CohortFileAccess):
+        foul_guard.allow_cohort_files(cohort_files[:1])  # only foul_lock may grant access
+    assert len(guard.violations()) == 1 + 6 * len(cohort_files) + 2
+    for name in ("cohort_ledger.csv", "exclusion_table.csv", "receipt.json", "games.csv", "rows.csv",
+                 "vocabulary.json"):
+        assert not foul_guard.is_cohort_outcome_file(tmp_path / name), name
+
+
+def _fake_stage1(tmp_path, name, function):
+    """A function named like a registered Stage 1 user, defined in another file (must not be allowed)."""
+    # One directory per fake: two same-length fakes written into one file within the same second would reuse a
+    # stale __pycache__ entry (mtime + size match) and load the previous function.
+    path = tmp_path / "impostors" / function / name
+    path.parent.mkdir(parents=True)
+    path.write_text(f"def {function}(p):\n    return open(p).read()\n")
+    spec = importlib.util.spec_from_file_location(f"_fake_{path.stem}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return getattr(module, function)
+
+
+def test_registered_stage1_users_are_recognised_on_the_stack(cohort_files, tmp_path, guard):
+    from whistle_research import foul_stage1
+    games = foul_stage1.read_selected(cohort_files[0])  # identity fields only (Stage 1 report)
+    assert set(games) == {"0022300001"}
+    assert set(games["0022300001"]) == {"season", "game_type", "dates", "possessions"}  # no outcome kept
+    assert len(foul_stage1._sha(cohort_files[0])) == 64
+    assert guard.violations() == []
+    for name, function in foul_guard.COHORT_FILE_USERS:
+        impostor = _fake_stage1(tmp_path, name, function)  # same file and function name, wrong directory
+        with pytest.raises(foul_guard.CohortFileAccess):
+            impostor(cohort_files[0])
+    assert len(guard.violations()) == len(foul_guard.COHORT_FILE_USERS)
+
+
+def test_real_cohort_outcome_files_are_matched():
+    """Lists file names only (never opens them)."""
+    cohort = ROOT / "output" / "foul-study" / "stage1" / "cohort_v8_r2"
+    names = sorted(p.name for p in cohort.glob("*.jsonl")) if cohort.is_dir() else list(COHORT_NAMES)
+    assert names
+    for name in names:
+        assert foul_guard.is_cohort_outcome_file(cohort / name), name
+
+
+# --- superseded Stage 2 runs (second review L1 residual) -------------------------------------------
+
+def test_superseded_stage2_runs_are_refused_whole(tmp_path, guard, monkeypatch):
+    stage2 = ROOT / "output" / "foul-study" / "stage2"
+    for rel in ("crowd_v2/crowd_report.json", "crowd.console.log", "crowd_v2.console.log", "features/receipt.json",
+                "features/targets/manifest.json", "state_v2/receipt.json", "sequences_v1/receipt.json",
+                "sequences_v2/index.npz", "report_v2/feature_coverage.csv", "dev_sanity/result.json",
+                "features_v2/locked/features/2020-21.pkl", "features_v3/receipt.json",
+                "features_v3/locked/features/2025-26.pkl", "report_v3/feature_coverage.csv",
+                "dev_sanity_v3/result.json", "features_v3.console.log", "report_v3.console.log",
+                "features_v4/receipt.json", "report_v4/lineup_audit.csv", "dev_sanity_v4/result.json",
+                "report_v4.console.log"):
+        assert foul_guard.is_superseded_run_file(stage2 / rel), rel
+    for rel in ("crowd_v3/crowd_report.json", "crowd_v3.console.log", "crowd_v20/x.json", "state_v3/receipt.json",
+                "sequences_v3/index.npz", "features_v5/receipt.json", "report_v5/feature_coverage.csv",
+                "dev_sanity_v5/result.json", "features_v30/x.json", "features_v40/x.json"):
+        assert not foul_guard.is_superseded_run_file(stage2 / rel), rel
+    assert set(foul_guard.CURRENT_STAGE2_RUNS).isdisjoint(
+        {rel.rsplit("/", 1)[-1] for rel in foul_guard.SUPERSEDED_STAGE2_RUNS})
+    # Runtime: point the registry at a scratch run and open its files every way.
+    run = tmp_path / "crowd_v2"
+    run.mkdir()
+    (run / "crowd_report.json").write_text("{}")
+    log = tmp_path / "crowd_v2.console.log"
+    log.write_text("x")
+    monkeypatch.setattr(foul_guard, "_SUPERSEDED_RUN_PATHS", (os.path.realpath(run), os.path.realpath(log)))
+    for path in (run / "crowd_report.json", log):
+        for read in (lambda: open(path).close(), lambda: path.read_text(), lambda: json.loads(path.read_bytes())):
+            with pytest.raises(foul_guard.TargetFileAccess):
+                read()
+    assert len(guard.violations()) == 6

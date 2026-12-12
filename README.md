@@ -18,6 +18,8 @@ bash scripts/bootstrap.sh
 
 If needed, select an existing interpreter with `PYTHON=python3.14 bash scripts/bootstrap.sh`. The bootstrap installs dependencies only inside `.venv` and fails when the requested interpreter version differs. It does not download Python or access NBA data.
 
+The foul-predictor study's optional model extras (LightGBM, SHAP, PyTorch; the `foul` extra in `pyproject.toml`) stay out of the core install and CI. Add them with `.venv/bin/python -m pip install --only-binary=:all: -r requirements-foul.lock`, which pins them and their new dependencies on top of `requirements.lock` (resolved on macOS ARM64). On macOS, LightGBM also needs the OpenMP runtime (`brew install libomp`); without it `import lightgbm` fails.
+
 Inspect recorded package/environment versions:
 
 ```bash
