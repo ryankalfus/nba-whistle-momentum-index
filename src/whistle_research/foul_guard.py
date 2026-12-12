@@ -1,12 +1,16 @@
 """Fail-closed guards for the foul-predictor study (`foul-predictor-v1`).
 
-Two guards, both owner rules from 2026-12-11:
+Three guards, all owner rules from 2026-12-11:
 
 1. Legacy outcome artifacts. Foul-study code must never open the old outcome
    files: root ``wmi_*.csv``, anything under ``site-data/``,
    ``research/hypotheses_2026_09_12/cdnnba_*_games.csv``, and the L2M
-   ``box.csv`` (never for crews) and ``attendance.csv`` (not before the crowd
-   subset stage; lifting it needs an explicit, documented change here).
+   ``box.csv`` (never for crews; it also holds scores and crews) and
+   ``attendance.csv``. The one exception (Stage 2, 2026-12-11) is
+   ``allow_l2m_attendance``: only ``foul_crowd.read_attendance`` may use it, it
+   verifies the file's sha256 against the source manifest, and it returns only
+   the id/date/home/away/attendance columns (``L2M_ATTENDANCE_COLUMNS``). Plain
+   opens of those files stay refused, inside its ``with`` block too.
    ``install()`` wraps ``builtins.open``/``io.open``/``_io.open``, ``os.open``,
    ``io.FileIO``/``_io.FileIO``, ``tarfile``'s captured ``bltn_open``,
    ``pathlib.Path.open``/``read_text``/``read_bytes`` and the pandas readers so
@@ -23,33 +27,107 @@ Two guards, both owner rules from 2026-12-11:
 2. Outcome lock. ``assert_no_protected_summary`` refuses to summarize outcomes
    when protected seasons are present (phase 1: 2022-23 to 2025-26; phase 2:
    2024-25 and 2025-26, from ``foul_archives``). Unknown seasons fail closed.
-   Stage 2 extends this helper; it does not replace it.
+   Stage 2 extends this helper; it does not replace it: ``foul_lock`` derives
+   the phase in force from git and stores every outcome-bearing table one
+   season per file: targets as ``targets/<season>.pkl`` and the feature, state,
+   tally, crowd and event-history tables as ``locked/<table>/<season>[.<part>].pkl``
+   or ``.npz`` (they reproduce the targets or hold foul counts, foul-based rates
+   or scores). The guard refuses all of those files (``is_target_file``) except
+   inside ``allow_target_files``, which only ``foul_lock`` may use, so they are
+   read only through ``foul_lock``'s season-checked loaders. The guard sees opens,
+   not ``stat``: ``foul_lock`` pads every such file to a size fixed by its row
+   count, so ``ls -l`` reveals no outcome either.
+   Stage 1's cohort tables hold every season's targets and foul counts
+   (``outcome``, ``defense_counted_fouls``, ``counted_foul_events``, team-foul
+   states): ``rows.selected.jsonl``, ``rows_<archive>.jsonl``,
+   ``team_foul_states.jsonl`` and the cohort's per-archive parts
+   (``COHORT_OUTCOME_PATTERNS``). They are refused by name anywhere (Stage 2 second
+   review, 2026-12-11) except inside ``allow_cohort_files`` (only ``foul_lock`` may
+   use it: hashes, identity fields, or full rows for the registered builders) and
+   for the Stage 1 functions in ``COHORT_FILE_USERS``, recognised on the call stack
+   because editing them would change the Stage 1 receipts' module hashes; they
+   write these files or keep only identity fields and hashes. Superseded Stage 2
+   runs (``SUPERSEDED_STAGE2_RUNS``, relative to the repository root) are refused
+   whole: their receipts, reports and logs hold per-season file sizes, protected
+   L2M counts, pooled rates or outcome-dependent missingness, and the unpadded
+   locked files keep a per-season size channel until the owner deletes them.
 
 3. Forbidden predictors. ``assert_no_forbidden_predictors`` refuses a feature set
    that contains the target or a whole-game quantity derived from recorded calls
    (play-by-play ``officialId`` appears only on events an official called), or a
-   source/missingness flag whose meaning differs by source. Stage 2's leakage
-   guard calls it on every design matrix.
+   source/missingness flag whose meaning differs by source. Any column whose name
+   has a ``pbp`` word (``*_pbp``, ``crew_pbp*``, ``n_pbp_*``) is refused too,
+   unless the caller opts into the play-by-play crew sensitivity analysis
+   (``allow_pbp_sensitivity=True``; the exact names above stay refused). Every
+   design-matrix builder calls it.
 """
 
 from __future__ import annotations
 
 import _io
 import builtins
+import contextvars
 import fnmatch
 import functools
+import hashlib
 import io
+import json
 import os
 import pathlib
 import re
+import sys
 import tarfile
 from collections.abc import Iterable, Mapping
 
 from whistle_research import foul_archives
 
-# Legacy outcome files; L2M box scores (never a crew source); L2M attendance (Stage 1 forbids it).
+# Legacy outcome files; L2M box scores (never a crew source); L2M attendance (only via
+# ``allow_l2m_attendance``).
 FORBIDDEN_NAME_PATTERNS = ("wmi_*.csv*", "cdnnba_*_games.csv*", "box.csv*", "attendance.csv*")
 FORBIDDEN_DIR = "site-data"
+# The only columns ``allow_l2m_attendance`` returns, per file (never scores, crews or box stats).
+L2M_ATTENDANCE_COLUMNS = {
+    "box.csv": ("GAME_ID", "date", "home", "away", "ATTENDANCE"),
+    "attendance.csv": ("bkref_id", "date", "home", "away", "attendance"),
+}
+# Per-season outcome files written by ``foul_lock.write_targets``.
+TARGET_DIR_NAME = "targets"
+_TARGET_FILE = re.compile(r"^\d{4}-\d{2}\.pkl$")
+# Outcome-bearing tables of the pre-review Stage 2 runs (one file for every season, unguarded by name): the
+# feature/state tables reproduce the targets. Refused by name anywhere, with no allowance, until deleted.
+SUPERSEDED_STAGE2_PATTERNS = ("features.pkl", "state.pkl", "player_game.pkl", "team_game.pkl", "game.pkl",
+                              "crowd.pkl", "events_cdnnba_*.npz", "*.targets_raw.pkl")
+# Per-season outcome-bearing tables written by ``foul_lock.write_locked_*``: ``locked/<table>/<file>``.
+LOCKED_DIR_NAME = "locked"
+_LOCKED_FILE = re.compile(r"^\d{4}-\d{2}(\.[A-Za-z0-9_-]+)?\.(pkl|npz)$")
+# Stage 1 cohort tables holding every season's targets and foul counts (``outcome``, ``defense_counted_fouls``,
+# ``counted_foul_events``, team-foul states), and the cohort's per-archive parts. Refused by name anywhere
+# except inside ``allow_cohort_files`` (``foul_lock`` only) and for ``COHORT_FILE_USERS``.
+COHORT_OUTCOME_PATTERNS = ("rows.selected.jsonl", "rows_*.jsonl", "team_foul_states.jsonl", "*.selected.jsonl",
+                           "*.states.jsonl")
+# Stage 1 functions (file, function) that write the cohort files or keep only identity fields and hashes. They
+# cannot be edited without changing the Stage 1 receipts' module hashes, so an open is allowed while one of
+# them is on the call stack. Their callers get no outcome value back.
+COHORT_FILE_USERS = (("foul_cohort.py", "process_archive"), ("foul_cohort.py", "_merge_selected"),
+                     ("foul_stage1.py", "read_selected"), ("foul_stage1.py", "_sha"))
+# Superseded Stage 2 runs (relative to the repository root), refused whole until the owner deletes them: their
+# receipts, reports and logs hold per-season file sizes, protected-season L2M counts, a pooled L2M agreement
+# rate, outcome-dependent missingness and event positions (``index.npz``), and their locked files are unpadded.
+SUPERSEDED_STAGE2_RUNS = tuple(f"output/foul-study/stage2/{name}" for name in (
+    "state", "features", "sequences", "sequences_v1", "crowd", "crowd_v1", "dev_sanity", "state_v2", "features_v2",
+    "sequences_v2", "crowd_v2", "report_v2", "dev_sanity_v2", "state.console.log", "features.console.log",
+    "sequences.console.log", "crowd.console.log", "dev_sanity.console.log", "report.console.log",
+    "state_v2.console.log", "features_v2.console.log", "sequences_v2.console.log", "crowd_v2.console.log",
+    "report_v2.console.log", "dev_sanity_v2.console.log"))
+_HERE = pathlib.Path(__file__).resolve().parent
+_REPO_ROOT = _HERE.parents[1]
+_SUPERSEDED_RUN_PATHS = tuple(os.path.realpath(_REPO_ROOT / rel) for rel in SUPERSEDED_STAGE2_RUNS)
+_COHORT_USERS = frozenset((str(_HERE / name), function) for name, function in COHORT_FILE_USERS)
+_L2M_READER = (_HERE / "foul_crowd.py", "read_attendance")
+_TARGET_OWNER = _HERE / "foul_lock.py"
+# Real paths the current context may open despite the rules above (set only inside the
+# narrowly scoped allowances below, never by callers).
+_allowed_paths: contextvars.ContextVar[frozenset] = contextvars.ContextVar("foul_guard_allowed", default=frozenset())
 _PANDAS_READERS = ("read_csv", "read_table", "read_json", "read_parquet", "read_excel", "read_pickle")
 _SEASON = re.compile(r"^\d{4}-\d{2}$")
 
@@ -61,6 +139,9 @@ FORBIDDEN_PREDICTORS = frozenset({
     "outcome", "foul_drawn_ids", "crew_pbp", "n_pbp_officials", "crew_pbp_everywhere",
     "crew_known", "crew_source",
 })
+# Any column named with a ``pbp`` word is a play-by-play (call-derived) crew quantity: refused unless
+# the caller opts into the crew sensitivity analysis (Stage 2 review, 2026-12-11).
+_PBP_WORD = re.compile(r"(^|_)pbp(_|$)")
 
 
 class ForbiddenPredictor(ValueError):
@@ -73,6 +154,14 @@ class LegacyOutcomeAccess(PermissionError):
 
 class ProtectedOutcomeSummary(PermissionError):
     """An outcome summary was requested for a season under the outcome lock."""
+
+
+class TargetFileAccess(LegacyOutcomeAccess):
+    """Code other than ``foul_lock`` tried to open a per-season target file."""
+
+
+class CohortFileAccess(TargetFileAccess):
+    """Code outside ``foul_lock`` and the registered Stage 1 functions tried to open a Stage 1 cohort outcome file."""
 
 
 _state: dict = {"originals": None, "violations": []}
@@ -96,10 +185,249 @@ def is_forbidden(path) -> bool:
     return False
 
 
+def is_target_file(path) -> bool:
+    """True if ``path`` names (or resolves to) a locked outcome-bearing file.
+
+    That is a ``targets/<season>.pkl`` target file or a ``locked/<table>/<season>[.<part>].pkl|.npz``
+    table file (``foul_lock``'s stores; their ``manifest.json`` holds hashes and row counts only).
+    """
+    if isinstance(path, int):
+        return False
+    try:
+        text = os.fsdecode(os.fspath(path))
+    except TypeError:
+        return False
+    for candidate in {text, os.path.realpath(text)}:
+        pure = pathlib.PurePath(candidate)
+        if pure.parent.name.lower() == TARGET_DIR_NAME and _TARGET_FILE.match(pure.name):
+            return True
+        if pure.parent.parent.name.lower() == LOCKED_DIR_NAME and _LOCKED_FILE.match(pure.name):
+            return True
+    return False
+
+
+is_locked_file = is_target_file
+
+
+def is_superseded_outcome_file(path) -> bool:
+    """True if ``path`` names (or resolves to) a pre-review Stage 2 outcome-bearing table (all seasons in one file)."""
+    if isinstance(path, int):
+        return False
+    try:
+        text = os.fsdecode(os.fspath(path))
+    except TypeError:
+        return False
+    for candidate in {text, os.path.realpath(text)}:
+        name = pathlib.PurePath(candidate).name.lower()
+        if any(fnmatch.fnmatchcase(name, pat) for pat in SUPERSEDED_STAGE2_PATTERNS):
+            return True
+    return False
+
+
+def is_cohort_outcome_file(path) -> bool:
+    """True if ``path`` names (or resolves to) a Stage 1 cohort table holding targets or foul counts."""
+    if isinstance(path, int):
+        return False
+    try:
+        text = os.fsdecode(os.fspath(path))
+    except TypeError:
+        return False
+    for candidate in {text, os.path.realpath(text)}:
+        name = pathlib.PurePath(candidate).name.lower()
+        if any(fnmatch.fnmatchcase(name, pat) for pat in COHORT_OUTCOME_PATTERNS):
+            return True
+    return False
+
+
+def is_superseded_run_file(path) -> bool:
+    """True if ``path`` (resolved) lies in, or is, a superseded Stage 2 run (``SUPERSEDED_STAGE2_RUNS``)."""
+    if isinstance(path, int):
+        return False
+    try:
+        real = os.path.realpath(os.fsdecode(os.fspath(path)))
+    except TypeError:
+        return False
+    return any(real == run or real.startswith(run + os.sep) for run in _SUPERSEDED_RUN_PATHS)
+
+
+@functools.lru_cache(maxsize=512)
+def _real_code_file(filename: str) -> str:
+    try:
+        return os.path.realpath(filename)
+    except (OSError, ValueError):
+        return ""
+
+
+def _cohort_user_on_stack() -> bool:
+    """True if a ``COHORT_FILE_USERS`` function is on the current call stack."""
+    frame = sys._getframe(1)
+    while frame is not None:
+        code = frame.f_code
+        if (_real_code_file(code.co_filename), code.co_name) in _COHORT_USERS:
+            return True
+        frame = frame.f_back
+    return False
+
+
+def _real(path) -> str:
+    return os.path.realpath(os.fsdecode(os.fspath(path)))
+
+
+def _is_allowed(path) -> bool:
+    allowed = _allowed_paths.get()
+    return bool(allowed) and _real(path) in allowed
+
+
 def check_path(path) -> None:
-    if is_forbidden(path):
+    if is_superseded_outcome_file(path):
         _state["violations"].append(os.fsdecode(os.fspath(path)))
+        raise TargetFileAccess(f"pre-review Stage 2 outcome table (every season in one file); use foul_lock's "
+                               f"loaders on the _v3 runs: {path}")
+    if is_superseded_run_file(path):
+        _state["violations"].append(os.fsdecode(os.fspath(path)))
+        raise TargetFileAccess(f"superseded Stage 2 run (refused until the owner deletes it); use the _v3 runs: "
+                               f"{path}")
+    legacy, target = is_forbidden(path), is_target_file(path)
+    if not (legacy or target) and is_cohort_outcome_file(path):
+        if _is_allowed(path) or _cohort_user_on_stack():
+            return
+        _state["violations"].append(os.fsdecode(os.fspath(path)))
+        raise CohortFileAccess(f"Stage 1 cohort files hold every season's targets and foul counts; read them only "
+                               f"through foul_lock (cohort_file_sha256, cohort_identity_rows): {path}")
+    if (legacy or target) and not _is_allowed(path):
+        _state["violations"].append(os.fsdecode(os.fspath(path)))
+        if target and not legacy:
+            raise TargetFileAccess(f"locked outcome files are read only through foul_lock's loaders: {path}")
         raise LegacyOutcomeAccess(f"foul-study code may not open legacy outcome artifact: {path}")
+
+
+def _caller_is(frame, filename: pathlib.Path, function: str | None) -> bool:
+    try:
+        same_file = pathlib.Path(frame.f_code.co_filename).resolve() == filename
+    except (OSError, ValueError):
+        return False
+    return same_file and (function is None or frame.f_code.co_name == function)
+
+
+class allow_l2m_attendance:
+    """The one sanctioned read of the L2M ``box.csv``/``attendance.csv`` (Stage 2 crowd subset).
+
+    ``with allow_l2m_attendance(path, usecols) as read: frame = read()``. Refuses
+    unless the caller is ``foul_crowd.read_attendance``, the file name is one of
+    ``L2M_ATTENDANCE_COLUMNS`` and ``usecols`` is a non-empty subset of that
+    file's allowed columns. ``read()`` reads the bytes once, verifies their
+    size and sha256 against ``<source dir>/source_manifest.json`` (the file must
+    sit in that directory's ``cache/``) and parses only ``usecols`` as strings.
+    The file is openable only during that one read, never elsewhere in the
+    ``with`` block, and ``read()`` refuses after the block exits.
+    """
+
+    def __init__(self, path, usecols):
+        caller = sys._getframe(1)
+        if not _caller_is(caller, *_L2M_READER):
+            _state["violations"].append(f"allow_l2m_attendance from {caller.f_code.co_filename}:{caller.f_code.co_name}")
+            raise LegacyOutcomeAccess("allow_l2m_attendance may be used only by foul_crowd.read_attendance")
+        self.path = pathlib.Path(path)
+        allowed = L2M_ATTENDANCE_COLUMNS.get(self.path.name)
+        if allowed is None:
+            raise LegacyOutcomeAccess(f"allow_l2m_attendance covers only {sorted(L2M_ATTENDANCE_COLUMNS)}: {path}")
+        if isinstance(usecols, (str, bytes)) or usecols is None:
+            raise LegacyOutcomeAccess("usecols must be an explicit list of column names")
+        self.usecols = [str(c) for c in usecols]
+        extra = sorted(set(self.usecols) - set(allowed))
+        if not self.usecols or extra or len(set(self.usecols)) != len(self.usecols):
+            raise LegacyOutcomeAccess(f"usecols for {self.path.name} must be distinct names from {list(allowed)}; "
+                                      f"refused {extra or self.usecols}")
+        if self.path.parent.name != "cache":
+            raise LegacyOutcomeAccess(f"{path} is not in a manifest-bound cache directory")
+        self.manifest = self.path.parent.parent / "source_manifest.json"
+        self._state = "new"
+
+    def __enter__(self):
+        if self._state != "new":
+            raise LegacyOutcomeAccess("allow_l2m_attendance cannot be re-entered")
+        self._state = "open"
+        return self._read
+
+    def __exit__(self, *exc) -> bool:
+        self._state = "closed"
+        return False
+
+    def _expected(self) -> tuple[int, str]:
+        try:
+            entries = json.loads(pathlib.Path(self.manifest).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise LegacyOutcomeAccess(f"cannot read source manifest {self.manifest}: {exc}") from exc
+        listed = [e for e in entries if isinstance(e, Mapping) and e.get("file") == self.path.name]
+        if len(listed) != 1:
+            raise LegacyOutcomeAccess(f"{self.manifest} must list {self.path.name} exactly once")
+        size, sha = listed[0].get("bytes"), listed[0].get("sha256")
+        if not isinstance(size, int) or not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise LegacyOutcomeAccess(f"manifest entry for {self.path.name} lacks exact bytes/sha256")
+        return size, sha
+
+    def _read(self):
+        if self._state != "open":
+            raise LegacyOutcomeAccess("allow_l2m_attendance reader used outside its with-block")
+        size, sha = self._expected()
+        token = _allowed_paths.set(frozenset({_real(self.path)}))
+        try:
+            data = pathlib.Path(self.path).read_bytes()
+        finally:
+            _allowed_paths.reset(token)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != sha:
+            raise LegacyOutcomeAccess(f"{self.path.name} does not match its manifest bytes/sha256; refusing")
+        import pandas
+        frame = pandas.read_csv(io.BytesIO(data), usecols=self.usecols, dtype=str, keep_default_na=False)
+        del data
+        if sorted(frame.columns) != sorted(self.usecols):
+            raise LegacyOutcomeAccess(f"{self.path.name} returned unexpected columns {list(frame.columns)}")
+        return frame[self.usecols]
+
+
+class allow_cohort_files:
+    """Let ``foul_lock`` open exactly ``paths`` (Stage 1 cohort outcome files) inside the block; nobody else."""
+
+    def __init__(self, paths):
+        caller = sys._getframe(1)
+        if not _caller_is(caller, _TARGET_OWNER, None):
+            _state["violations"].append(f"allow_cohort_files from {caller.f_code.co_filename}:{caller.f_code.co_name}")
+            raise CohortFileAccess("allow_cohort_files may be used only by foul_lock")
+        self.paths = frozenset(_real(p) for p in paths)
+        if not self.paths or not all(is_cohort_outcome_file(p) and not is_forbidden(p) and not is_target_file(p)
+                                     and not is_superseded_run_file(p) for p in self.paths):
+            raise CohortFileAccess("allow_cohort_files covers only Stage 1 cohort outcome files")
+        self._token = None
+
+    def __enter__(self):
+        self._token = _allowed_paths.set(self.paths)
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        _allowed_paths.reset(self._token)
+        return False
+
+
+class allow_target_files:
+    """Let ``foul_lock`` open exactly ``paths`` (target or locked-table files) inside the block; nobody else."""
+
+    def __init__(self, paths):
+        caller = sys._getframe(1)
+        if not _caller_is(caller, _TARGET_OWNER, None):
+            _state["violations"].append(f"allow_target_files from {caller.f_code.co_filename}:{caller.f_code.co_name}")
+            raise TargetFileAccess("allow_target_files may be used only by foul_lock")
+        self.paths = frozenset(_real(p) for p in paths)
+        if not self.paths or not all(is_target_file(p) and not is_forbidden(p) for p in self.paths):
+            raise TargetFileAccess("allow_target_files covers only targets/<season>.pkl and locked/<table>/ files")
+        self._token = None
+
+    def __enter__(self):
+        self._token = _allowed_paths.set(self.paths)
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        _allowed_paths.reset(self._token)
+        return False
 
 
 def _wrap_first_arg(func):
@@ -215,11 +543,20 @@ def _raise_if_refused(before: int, cause: BaseException | None = None) -> None:
 
 # --- Forbidden predictors ---------------------------------------------------
 
-def assert_no_forbidden_predictors(columns: Iterable[str]) -> None:
-    """Raise ``ForbiddenPredictor`` if any column name is in ``FORBIDDEN_PREDICTORS``."""
-    bad = sorted({str(c) for c in columns if str(c).lower() in FORBIDDEN_PREDICTORS})
+def assert_no_forbidden_predictors(columns: Iterable[str], *, allow_pbp_sensitivity: bool = False) -> None:
+    """Raise ``ForbiddenPredictor`` if a column is in ``FORBIDDEN_PREDICTORS`` or names a ``pbp`` word.
+
+    ``*_pbp`` / ``crew_pbp*`` / ``n_pbp_*`` columns are whole-game, call-derived crew quantities; they pass
+    only with ``allow_pbp_sensitivity=True`` (the play-by-play crew sensitivity analysis). The exact names in
+    ``FORBIDDEN_PREDICTORS`` are refused either way.
+    """
+    names = [str(c) for c in columns]
+    bad = sorted({c for c in names if c.lower() in FORBIDDEN_PREDICTORS})
     if bad:
         raise ForbiddenPredictor(f"forbidden predictors in feature set: {bad}")
+    pbp = sorted({c for c in names if _PBP_WORD.search(c.lower())})
+    if pbp and not allow_pbp_sensitivity:
+        raise ForbiddenPredictor(f"call-derived play-by-play crew columns outside the sensitivity analysis: {pbp}")
 
 
 # --- Outcome lock -----------------------------------------------------------
