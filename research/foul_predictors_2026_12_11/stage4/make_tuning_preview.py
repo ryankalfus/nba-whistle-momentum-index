@@ -8,11 +8,18 @@ Two steps, run from the repository root with the project ``.venv`` and LightGBM'
                  ``output/foul-study/stage4/tune_seq/<network>``) and writes ``OUT/previews/stage4_previews.json``
                  and a receipt. ``fit-all`` has not run, so A's tuning-fold drop-group refits and M's 2023-24
                  learning-curve points are not part of this run (``stage4_previews`` adds them only from fit-all).
-``report OUT``   Recomputes every reported number independently from the stored prediction files, the tuning logs
-                 and the 2023-24 targets (scikit-learn metrics, its own whole-game bootstrap from
+``report OUT FINAL``  Recomputes every reported number independently from the stored prediction files, the tuning
+                 logs and the 2023-24 targets (scikit-learn metrics, its own whole-game bootstrap from
                  ``stream("tuning_bootstrap")`` = [SEED, 0, 9000], its own permutation loop for C, an unpenalized
                  scikit-learn calibration fit), checks them against ``stage4_previews.json`` and writes
                  ``tuning_preview.json`` and ``tuning_preview.md`` beside this file. It fails closed on any mismatch.
+                 ``FINAL`` is the Stage 4 final-fit directory (``FINAL/model_fit`` = the fit-all output,
+                 ``FINAL/previews`` = ``foul_model previews`` on it): A's tuning-fold drop-group refits and M's
+                 2023-24 learning-curve points are added from there (added 2026-12-12, Stage 4 review P2; they did
+                 not exist when the preview was first committed) and recomputed independently too (own paired
+                 bootstrap, p-values and Holm for A; own subset draws, power-law fit and seed bootstrap for M). The
+                 provenance records this process's ``foul_lock.access_log()`` (local paths removed) and derives the
+                 seasons read from it; any season outside the tuning fold fails the report (Stage 4 review LL-4).
 
 Every number is a tuning-fold result: trained on 2020-21..2022-23, evaluated on 2023-24 (regular season + playoffs).
 2023-24 is a training season of the final model, so none of it is held-out evidence. Only seasons readable under
@@ -183,7 +190,208 @@ def _bootstrap(game_ids, resamples=2000):
     return games, codes, weights, counts
 
 
-def report(out: Path) -> int:
+def _power_law(n, a, b, c):
+    return a - b * np.power(n, -c)
+
+
+def _fit_power_law(n, skill):
+    """Own fit of skill = a - b n^-c on the fraction means (n scaled to the largest mean): scipy least squares from a
+    data-based start, b >= 0, 1e-6 <= c <= 5."""
+    from scipy import optimize
+
+    n, skill = np.asarray(n, dtype=float), np.asarray(skill, dtype=float)
+    order = np.argsort(n)
+    a0 = float(skill[order[-1]])
+    b0 = max(1e-6, (a0 - float(skill[order[0]])) * float(n[order[0]]) ** 0.5)
+    params, _ = optimize.curve_fit(_power_law, n, skill, p0=(a0, b0, 0.5),
+                                   bounds=((-np.inf, 0, 1e-6), (np.inf, np.inf, 5)), maxfev=20000)
+    return params
+
+
+def _profile_rmse(n, skill, a_values):
+    """RMSE of the best (b, c) with the asymptote a held fixed (how strongly the points constrain a)."""
+    from scipy import optimize
+
+    n, skill = np.asarray(n, dtype=float), np.asarray(skill, dtype=float)
+    out = {}
+    for a in a_values:
+        params, _ = optimize.curve_fit(lambda x, b, c, _a=a: _power_law(x, _a, b, c), n, skill, p0=(0.01, 0.3),
+                                       bounds=((0, 1e-6), (np.inf, 5)), maxfev=20000)
+        out[f"{a:g}"] = float(np.sqrt(np.mean((_power_law(n, a, *params) - skill) ** 2)))
+    return out
+
+
+def _fit_all_sections(final: Path, ctx: dict, problems: list) -> dict:
+    """A's drop-group refits and M's learning-curve points on 2023-24 from the Stage 4 fit-all run, each recomputed
+    independently and checked against the ``foul_model previews`` output on that run (tuning-fold, not held-out
+    evidence)."""
+    fit_dir, prev = final / "model_fit", final / "previews"
+    rec = _read(prev / "receipt.json")
+    fit_rec = _read(fit_dir / "receipt.json")
+    if rec.get("ok") is not True or _sha(prev / "stage4_previews.json") != rec["files_sha256"]["stage4_previews.json"]:
+        raise SystemExit(f"{prev}/stage4_previews.json does not match its receipt")
+    if fit_rec.get("ok") is not True or fit_rec["split"]["name"] != "real" or not fit_rec.get("tuning_curve") \
+            or rec.get("fit_all_receipt_sha256") != _sha(fit_dir / "receipt.json"):
+        raise SystemExit("the previews were not made from this ok real-split fit-all run")
+    for name in ("tuning_predictions.pkl", "tuning_curve.json"):
+        if _sha(fit_dir / name) != fit_rec["files_sha256"][name]:
+            raise SystemExit(f"fit-all {name} does not match its receipt")
+    if not rec["tuning"]["selection_sha256"] == fit_rec["tuning"]["selection_sha256"] == ctx["selection_sha256"]:
+        raise SystemExit("the fit-all run or its previews used another tuning selection")
+    fp = _read(prev / "stage4_previews.json")
+    keys, y, tuned = ctx["keys"], ctx["y"], ctx["tuned"]
+    games, codes, weights, gcounts = ctx["bootstrap"]
+
+    # the shared sections of the two preview runs agree (same code, same inputs)
+    for name, row in ctx["pv"]["family_comparison"]["rows"].items():
+        other = fp["family_comparison"]["rows"].get(name)
+        if other is None:
+            problems.append(f"fit-all previews lack family row {name}")
+            continue
+        for k in ("log_loss", "mcfadden", "roc_auc", "pr_auc", "delta_vs_reference"):
+            _close(row[k], other[k], 1e-12, f"fit-all previews {name} {k}", problems)
+
+    # --- A ---------------------------------------------------------------------------------------------------
+    stored_a = fp["A_drop_group"]
+    if list(stored_a["holm_family"]) != list(foul_model.MAIN_GROUPS):
+        problems.append("A Holm family differs from the main groups")
+    tp = pd.read_pickle(fit_dir / "tuning_predictions.pkl")
+    tp["game_id"] = tp["game_id"].astype(str)
+    if not tp[["game_id", "possession_number"]].reset_index(drop=True).equals(keys.reset_index(drop=True)):
+        raise SystemExit("fit-all tuning predictions are not aligned with the 2023-24 rows")
+    full_rows = _ll_rows(y, tuned["main@raw"].to_numpy())
+    by_group = {r["group"]: r for r in stored_a["table"]}
+    a_rows, p_values = [], []
+    for g in foul_model.MAIN_GROUPS:
+        diff = _ll_rows(y, tp[f"drop:{g}"].to_numpy()) - full_rows
+        draws = (weights @ np.bincount(codes, weights=diff, minlength=len(games))) / (weights @ gcounts)
+        p_value = min(1.0, 2 * min(1 + int((draws <= 0).sum()), 1 + int((draws >= 0).sum())) / (len(draws) + 1))
+        p_values.append(p_value)
+        a_rows.append({"group": g, "features": len(foul_model.group_columns((g,))),
+                       "mean_delta_log_loss": float(diff.mean()),
+                       "interval_95": [float(v) for v in np.quantile(draws, [0.025, 0.975], method="linear")],
+                       "interval_99_5": [float(v) for v in np.quantile(draws, [0.0025, 0.9975], method="linear")],
+                       "p_value": p_value})
+    order = np.argsort(p_values, kind="mergesort")
+    running = 0.0
+    for i, j in enumerate(order):
+        running = max(running, min(1.0, (len(p_values) - i) * p_values[j]))
+        a_rows[j]["p_holm"] = running
+    for r in a_rows:
+        r["excludes_zero_95"] = bool(r["interval_95"][0] > 0 or r["interval_95"][1] < 0)
+        ref = by_group.get(r["group"])
+        if ref is None:
+            problems.append(f"A group {r['group']} missing from the previews")
+            continue
+        _close(r["mean_delta_log_loss"], ref["mean_delta_log_loss"], 1e-12, f"A {r['group']} mean", problems)
+        _close(r["interval_95"], ref["interval_95"], 1e-12, f"A {r['group']} 95%", problems)
+        _close(r["interval_99_5"], ref["interval_99_5"], 1e-12, f"A {r['group']} 99.5%", problems)
+        _close(r["p_value"], ref["p_value"], 1e-12, f"A {r['group']} p", problems)
+        _close(r["p_holm"], ref["p_holm"], 1e-12, f"A {r['group']} Holm p", problems)
+
+    # --- M ---------------------------------------------------------------------------------------------------
+    curve = _read(fit_dir / "tuning_curve.json")
+    stored_m = fp["M_learning_curve"]
+    _close(curve["base_rate"], ctx["base"], 1e-15, "M base rate", problems)
+    tr_games = ctx["tune_train_games"]
+    sorted_games = np.unique(tr_games)
+    winner = ctx["winner"]
+    m_points = []
+    for point in curve["points"]:
+        if "withheld" in point:
+            problems.append(f"M point {point['fraction']}/{point['seed']} withheld")
+            continue
+        perm = np.random.default_rng(foul_spec.stream("learning_curve_subsets", int(point["seed"]))).permutation(
+            len(sorted_games))
+        k = max(2, int(np.floor(point["fraction"] * len(sorted_games) + 0.5)))
+        rows = int(np.isin(tr_games, sorted_games[perm[:k]]).sum())
+        if rows != point["n"] or k != point["games"]:
+            problems.append(f"M subset {point['fraction']}/{point['seed']}: own draw {k} games, {rows} rows")
+        skill = 1.0 - point["log_loss"] / ctx["base_loss"]
+        _close(skill, point["skill"], 1e-12, f"M skill {point['fraction']}/{point['seed']}", problems)
+        if point["fraction"] == 1.0 and (point["best_iter"] != winner["best_iter"]
+                                         or abs(point["log_loss"] - winner["tune_logloss"]) > 1e-12):
+            problems.append("M fraction 1.0 is not the chosen tuning refit")
+        m_points.append({k2: point[k2] for k2 in ("fraction", "seed", "games", "n", "best_iter", "log_loss")}
+                        | {"skill": skill})
+    frame = pd.DataFrame(m_points).sort_values(["fraction", "seed"])
+    grouped = frame.groupby("fraction", sort=True)
+    n_mean, s_mean = grouped["n"].mean().to_numpy(float), grouped["skill"].mean().to_numpy(float)
+    n_max = float(n_mean.max())
+    a, b, c = _fit_power_law(n_mean / n_max, s_mean)
+    ext = {"2x": float(_power_law(2.0, a, b, c)), "5x": float(_power_law(5.0, a, b, c))}
+    sfit = stored_m["fit"]["fit"]
+    _close(a, sfit["a"], 1e-6, "M a", problems)
+    _close(c, sfit["c"], 1e-5, "M c", problems)
+    _close(ext["2x"], sfit["extrapolation"]["2x"], 1e-8, "M 2x", problems)
+    _close(ext["5x"], sfit["extrapolation"]["5x"], 1e-8, "M 5x", problems)
+    stream = foul_spec.stream("learning_curve_fit_bootstrap", 0)
+    sboot = stored_m["fit"]["bootstrap"]
+    if sboot["rng"] != f"default_rng({stream})":
+        problems.append(f"M bootstrap stream {sboot['rng']} is not {stream}")
+    rng = np.random.default_rng(stream)
+    parts = [g for _, g in frame.groupby("fraction", sort=True)]
+    draws = []
+    for _ in range(sboot["resamples"]):
+        sample = pd.concat([g.iloc[rng.integers(len(g), size=len(g))] for g in parts])
+        gs = sample.groupby("fraction", sort=True)
+        pa, pb, pc = _fit_power_law(gs["n"].mean().to_numpy(float) / n_max, gs["skill"].mean().to_numpy(float))
+        draws.append([pa, pc, _power_law(2.0, pa, pb, pc), _power_law(5.0, pa, pb, pc)])
+    draws = np.asarray(draws)
+    intervals = {name: [float(v) for v in np.quantile(draws[:, j], [0.025, 0.975])]
+                 for j, name in enumerate(("a", "c", "extrapolation_2x", "extrapolation_5x"))}
+    for name, (lo, hi) in intervals.items():
+        slo, shi = sboot["intervals_95"][name]
+        if abs(lo - slo) > 1e-5 * max(1.0, abs(slo)) or abs(hi - shi) > 1e-5 * max(1.0, abs(shi)):
+            problems.append(f"M bootstrap {name}: {lo, hi} vs {slo, shi}")
+    profile = _profile_rmse(n_mean / n_max, s_mean, (round(float(a), 4), 0.03, 0.05, 0.1, 1.0))
+
+    a_section = {
+        "label": "tuning fold: drop-group refits trained on 2020-21..2022-23 (each group's columns removed, n* "
+                 "re-selected by the declared early-stopping rule), scored on 2023-24; not held-out evidence",
+        "difference": "mean[log loss(refit without the group) - log loss(chosen tuning refit)] over the 2023-24 "
+                      "possessions; positive = the group helps",
+        "probabilities": "raw on both sides",
+        "bootstrap": {"stream": foul_spec.stream("tuning_bootstrap"), "resamples": int(weights.shape[0]),
+                      "games": int(len(games)), "rows": int(len(y)),
+                      "intervals": "numpy.quantile linear at 0.025/0.975 and 0.0025/0.9975",
+                      "p_value": "two-sided min(1, 2 min(1 + #{d* <= 0}, 1 + #{d* >= 0}) / (B + 1)); Holm across "
+                                 "the 11 main groups"},
+        "conditional_on": "each refit's own iteration count (refit noise is not in the intervals)",
+        "table": sorted(a_rows, key=lambda r: -r["mean_delta_log_loss"])}
+    m_section = {
+        "label": "tuning fold: nested subsets of the 2020-21..2022-23 games (3 seeds per fraction), n* re-selected "
+                 "inside each subset, scored on 2023-24; descriptive, not held-out evidence and not a prediction of "
+                 "future skill",
+        "skill": "McFadden skill on 2023-24 against the pooled 2020-21..2022-23 base rate",
+        "points": m_points,
+        "fraction_means": [{"fraction": float(f), "n": float(n), "skill": float(sk)}
+                           for f, n, sk in zip(grouped["n"].mean().index, n_mean, s_mean)],
+        "extrapolation": {"2x": {"skill": ext["2x"], "interval_95": intervals["extrapolation_2x"]},
+                          "5x": {"skill": ext["5x"], "interval_95": intervals["extrapolation_5x"]},
+                          "n_unit": f"multiples of the full tuning-train size ({n_max:,.0f} possessions)"},
+        "power_law": {"form": "skill = a - b (n / n_full)^-c, least squares on the six fraction means",
+                      "a": float(a), "b": float(b), "c": float(c),
+                      "interval_95": {"a": intervals["a"], "c": intervals["c"]},
+                      "identified": False,
+                      "note": "a and c are not identified on six fraction means spanning one decade of n: their "
+                              "95% intervals are effectively unbounded (the a interval reaches skill values above "
+                              "1, which are impossible), and the fit loss barely changes with a (rmse_profile). a is "
+                              "not a ceiling. The 2x and 5x extrapolations near the observed range are the "
+                              "descriptive summary (Stage 4 review P3).",
+                      "rmse_profile_fixed_a": profile,
+                      "bootstrap": {"stream": stream, "resamples": int(sboot["resamples"]),
+                                    "rule": "resample the seeds within each fraction, refit", "interval":
+                                        "training-subset variability only (evaluation rows fixed)"}}}
+    provenance = {"dir": str(final), "fit_all_receipt_sha256": _sha(fit_dir / "receipt.json"),
+                  "previews_receipt_sha256": _sha(prev / "receipt.json"),
+                  "stage4_previews_sha256": rec["files_sha256"]["stage4_previews.json"],
+                  "tuning_predictions_sha256": fit_rec["files_sha256"]["tuning_predictions.pkl"],
+                  "tuning_curve_sha256": fit_rec["files_sha256"]["tuning_curve.json"]}
+    return {"A": a_section, "M": m_section, "provenance": provenance}
+
+
+def report(out: Path, final: Path) -> int:
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import average_precision_score, roc_auc_score
 
@@ -219,6 +427,7 @@ def report(out: Path) -> int:
     y = merged["y_any"].to_numpy(dtype=float)
     tr = foul_lock.load_targets(store, list(split.tune_train), purpose="stage4 tuning preview report: base rate")
     tr = tr.loc[tr["game_type"].isin(gt)]
+    tr_games = tr["game_id"].astype(str).to_numpy()
     base = float(tr["y_any"].astype(float).mean())
     base_loss = float(np.mean(_ll_rows(y, np.full(len(y), base))))
     _close(base, selection["base_rate"], 1e-15, "tuning-train base rate", problems)
@@ -458,6 +667,18 @@ def report(out: Path) -> int:
     _close(pr["reference"]["average_precision"], family["reference"]["pr_auc"], 1e-12, "PR reference", problems)
     _close(pr["reference"]["prevalence"], y.mean(), 1e-15, "prevalence", problems)
 
+    added = _fit_all_sections(final, {
+        "pv": pv, "keys": keys, "y": y, "tuned": tuned, "bootstrap": (games, codes, weights, gcounts), "base": base,
+        "base_loss": base_loss, "tune_train_games": tr_games, "winner": winner,
+        "selection_sha256": tuning["receipt"]["selection_sha256"]}, problems)
+
+    # LL-4: the seasons read come from this process's foul_lock access log, not from the split constants.
+    access = [{k: v for k, v in r.items() if k not in ("dir", "target_dir")} for r in foul_lock.access_log()]
+    seasons_read = sorted({str(s) for r in access for s in r.get("seasons") or ()})
+    allowed = {*split.tune_train, *split.tune_eval}
+    if not access or set(seasons_read) - allowed:
+        problems.append(f"access log names seasons outside the tuning fold: {sorted(set(seasons_read) - allowed)}")
+
     tree_receipt = tuning["receipt"]
     out_json = {
         "label": LABEL,
@@ -473,14 +694,20 @@ def report(out: Path) -> int:
                                for n in NETWORKS},
             "previews_run": {"dir": str(prev_dir), "receipt_sha256": _sha(prev_dir / "receipt.json"),
                              "stage4_previews_sha256": rec["files_sha256"]["stage4_previews.json"]},
+            "fit_all_previews": added["provenance"],
+            "report_git_head": _git("rev-parse", "HEAD"),
             "lock_phase_in_force": _lock_record().get("phase_in_force"),
-            "seasons_read": sorted({*split.tune_train, *split.tune_eval}),
+            "seasons_read": seasons_read,
+            "seasons_read_source": "foul_lock.access_log() of the report process (Stage 4 review LL-4)",
+            "lock_access": access,
             "independent_check": {"ok": not problems, "problems": problems,
                                   "method": "metrics recomputed with scikit-learn from the stored predictions and the "
                                             "2023-24 targets (foul_lock loader); own whole-game bootstrap; selection "
                                             "and step-(b) rules re-applied to the logs; calibration refit with "
                                             "scikit-learn; C re-run with an own permutation loop on the LightGBM "
-                                            "booster"}},
+                                            "booster; A recomputed from the fit-all tuning-fold refits with the own "
+                                            "bootstrap, p-values and Holm; M subsets redrawn, skills recomputed, "
+                                            "power law and seed bootstrap refit with scipy"}},
         "fold": {"train": list(split.tune_train), "evaluate": list(split.tune_eval), "game_types": gt, **counts,
                  "base_rate_tuning_train": base, "base_log_loss_2023_24": base_loss,
                  "early_stopping_holdout": {"games": tree_holdout[0], "rows": tree_holdout[1],
@@ -518,13 +745,11 @@ def report(out: Path) -> int:
         "pr_curves": {k: {"average_precision": v["average_precision"], "prevalence": v["prevalence"],
                           "points": v["points"], "points_note": v["undeclared_descriptive"]["note"]}
                       for k, v in pr.items()},
-        "not_in_this_preview": {
-            "A_drop_group_refits": "come from foul_model fit-all (its tuning-fold drop-group refits, "
-                                   "tuning_predictions.pkl), which had not run when this preview was made; "
-                                   "foul_model previews adds them from the fit-all output",
-            "M_learning_curve_2023_24": "come from foul_model fit-all (tuning_curve.json), which had not run when "
-                                        "this preview was made; foul_model previews adds them from the fit-all "
-                                        "output"},
+        "A_drop_group_refits": added["A"],
+        "M_learning_curve": added["M"],
+        "history": "First committed in 6dc8599 without A and M (fit-all had not run). A's drop-group refits and M's "
+                   "2023-24 learning-curve points were added on 2026-12-12 from the Stage 4 fit-all run "
+                   "(provenance.fit_all_previews; Stage 4 review P2).",
     }
     (HERE / "tuning_preview.json").write_text(json.dumps(out_json, indent=2) + "\n", encoding="utf-8")
     (HERE / "tuning_preview.md").write_text(_markdown(out_json), encoding="utf-8")
@@ -673,9 +898,53 @@ def _markdown(o: dict) -> str:
                 L.append(f"| {label} | {i} | {p['threshold']:.4f} | {p['recall']:.4f} | {p['precision']:.4f} |")
     L.append("")
 
-    L.append("## Not in this preview\n")
-    for k, v in o["not_in_this_preview"].items():
-        L.append(f"- {k}: {v}.")
+    A = o["A_drop_group_refits"]
+    L.append("## A. Drop-group refits on 2023-24\n")
+    L.append("Tuning fold, not held-out evidence. For each main group, a refit on 2020-21 to 2022-23 without that "
+             "group's columns (n* re-selected by the declared early-stopping rule) is scored on 2023-24 against the "
+             "chosen tuning refit. Δ = mean[log loss(without group) − log loss(chosen tuning refit)]; positive means "
+             f"the group helps. Raw probabilities. Paired whole-game bootstrap, {A['bootstrap']['resamples']:,} "
+             f"resamples of the {A['bootstrap']['games']} games, stream `tuning_bootstrap` = "
+             f"{A['bootstrap']['stream']}; two-sided bootstrap p, Holm across the 11 groups. Intervals are "
+             "conditional on each refit's iteration count.\n")
+    L.append("| group | features | Δ log loss | 95% interval | 99.5% interval | p | Holm p |")
+    L.append("|---|---|---|---|---|---|---|")
+    for r in A["table"]:
+        L.append(f"| {r['group']} | {r['features']} | {r['mean_delta_log_loss']:+.6f} | "
+                 f"[{r['interval_95'][0]:+.6f}, {r['interval_95'][1]:+.6f}] | "
+                 f"[{r['interval_99_5'][0]:+.6f}, {r['interval_99_5'][1]:+.6f}] | {r['p_value']:.4f} | "
+                 f"{r['p_holm']:.4f} |")
+    L.append("")
+    M = o["M_learning_curve"]
+    pl, ex = M["power_law"], M["extrapolation"]
+    L.append("## M. Learning curve on the tuning fold\n")
+    L.append("Tuning fold, not held-out evidence; descriptive. Nested subsets of the 2020-21 to 2022-23 games "
+             "(fractions 0.1 to 1.0, 3 seeds each), n* re-selected inside each subset, refit on the subset and "
+             "scored on 2023-24. Skill is McFadden against the pooled 2020-21 to 2022-23 base rate. At fraction 1.0 "
+             "every seed draws all games, so the three fits coincide with the chosen tuning refit.\n")
+    L.append("| fraction | mean possessions | mean skill | per-seed skill |")
+    L.append("|---|---|---|---|")
+    for fm_ in M["fraction_means"]:
+        seeds = [p for p in M["points"] if p["fraction"] == fm_["fraction"]]
+        L.append(f"| {fm_['fraction']:g} | {fm_['n']:,.0f} | {_f(fm_['skill'], 5)} | "
+                 + ", ".join(_f(p["skill"], 5) for p in seeds) + " |")
+    L.append("")
+    L.append(f"Descriptive summary: a power law skill = a − b (n / n_full)^−c fitted to the six fraction means "
+             f"extrapolates to {_f(ex['2x']['skill'], 4)} at twice the tuning-train size (95% interval "
+             f"[{_f(ex['2x']['interval_95'][0], 4)}, {_f(ex['2x']['interval_95'][1], 4)}]) and "
+             f"{_f(ex['5x']['skill'], 4)} at five times (95% interval [{_f(ex['5x']['interval_95'][0], 4)}, "
+             f"{_f(ex['5x']['interval_95'][1], 4)}]); intervals from resampling the seeds within each fraction "
+             f"({pl['bootstrap']['resamples']} resamples, stream {pl['bootstrap']['stream']}), training-subset "
+             "variability only.\n")
+    L.append(f"The asymptote a and the exponent c are not identified on these six points, which span one decade "
+             f"of n: a = {pl['a']:.4f} with 95% interval [{pl['interval_95']['a'][0]:.4f}, "
+             f"{pl['interval_95']['a'][1]:.2f}] (skill above 1 is impossible) and c = {pl['c']:.3f} with interval "
+             f"[{pl['interval_95']['c'][0]:.4f}, {pl['interval_95']['c'][1]:.3f}]. With a held fixed, the fit RMSE "
+             "moves from " + ", ".join(f"{v:.1e} (a = {k})" for k, v in pl["rmse_profile_fixed_a"].items())
+             + ". So a is not a ceiling on attainable skill; only the extrapolations near the observed range are "
+             "summarised.\n")
+    L.append("## History of this preview\n")
+    L.append(f"- {o['history']}")
     L.append("")
     chk = o["provenance"]["independent_check"]
     L.append("## Checks\n")
@@ -683,22 +952,29 @@ def _markdown(o: dict) -> str:
     L.append(f"- Result: {'ok, no problems' if chk['ok'] else 'problems: ' + '; '.join(chk['problems'])}.")
     L.append(f"- Calibration: scikit-learn unpenalized refit differs from `foul_spec.calibration_fit` by at most "
              f"{cal['independent_check']['max_abs_diff']:.1e}.")
+    fa = o["provenance"]["fit_all_previews"]
     L.append(f"- Inputs: tree tuning receipt `{o['provenance']['tree_tuning']['receipt_sha256'][:12]}…`; network "
              "receipts " + ", ".join(f"{n} `{v['receipt_sha256'][:12]}…`" for n, v in
                                      o["provenance"]["network_tuning"].items())
-             + f"; previews run receipt `{o['provenance']['previews_run']['receipt_sha256'][:12]}…`.")
-    L.append(f"- Seasons read: {', '.join(o['provenance']['seasons_read'])} only (2024-25 and 2025-26 stay "
-             "locked).")
-    L.append("- Regenerate: `research/foul_predictors_2026_12_11/stage4/make_tuning_preview.py compute|report "
-             "output/foul-study/stage4/tuning_preview`.\n")
+             + f"; previews run receipt `{o['provenance']['previews_run']['receipt_sha256'][:12]}…`; A and M from "
+             f"`{fa['dir']}` (fit-all receipt `{fa['fit_all_receipt_sha256'][:12]}…`, `stage4_previews.json` "
+             f"`{fa['stage4_previews_sha256'][:12]}…`).")
+    L.append(f"- Seasons read (from the report process's `foul_lock` access log, "
+             f"{len(o['provenance']['lock_access'])} reads): {', '.join(o['provenance']['seasons_read'])} only "
+             "(2024-25 and 2025-26 stay locked).")
+    L.append("- Regenerate: `research/foul_predictors_2026_12_11/stage4/make_tuning_preview.py compute "
+             "output/foul-study/stage4/tuning_preview`, then `... report output/foul-study/stage4/tuning_preview "
+             f"{fa['dir']}`.\n")
     return "\n".join(L)
 
 
 def main() -> int:
     foul_guard.install()
-    if len(sys.argv) != 3 or sys.argv[1] not in ("compute", "report"):
-        raise SystemExit("usage: make_tuning_preview.py compute|report OUTDIR")
-    return compute(Path(sys.argv[2])) if sys.argv[1] == "compute" else report(Path(sys.argv[2]))
+    if sys.argv[1:2] == ["compute"] and len(sys.argv) == 3:
+        return compute(Path(sys.argv[2]))
+    if sys.argv[1:2] == ["report"] and len(sys.argv) == 4:
+        return report(Path(sys.argv[2]), Path(sys.argv[3]))
+    raise SystemExit("usage: make_tuning_preview.py compute OUTDIR | report OUTDIR FINALDIR")
 
 
 if __name__ == "__main__":

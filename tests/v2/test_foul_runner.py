@@ -1304,6 +1304,16 @@ def test_model_commit_policy_over_the_limit_keeps_the_irreproducible_files(study
     assert block["policy"] == "required"
     assert block["committed"] == ["manifest.json", "models/main.json", "models/main.pkl",
                                   "seqmodel/nn_features/model.json"]
+    # Stage 4 review P1: the fit-all run metadata (the receipt records timings) is committed; the other variants and
+    # the prediction frames are bound by sha256 only.
+    extra = {name: {"bytes": 5, "sha256": "0"} for name in (
+        "receipt.json", "iterations.json", "tuning_curve.json", "threshold.json", "oof_predictions.pkl",
+        "tuning_predictions.pkl", "models/hgb_best.pkl", "models/hgb_best.json")}
+    block = foul_freeze.model_commit_block(study.models, {**files, **extra})
+    assert block["committed"] == ["iterations.json", "manifest.json", "models/main.json", "models/main.pkl",
+                                  "receipt.json", "seqmodel/nn_features/model.json", "threshold.json",
+                                  "tuning_curve.json"]
+    assert "canonical_pickle" in block["rule"] and "receipt" in block["rule"]
 
 
 def test_withheld_fits_are_accepted_and_reported_as_withheld(tmp_path, monkeypatch):

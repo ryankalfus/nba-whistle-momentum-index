@@ -33,7 +33,11 @@ analysis code, not the reconstruction.
 * **Timing (final split).** Once per test season, after that season's runner receipt (`scoring_completed` in the
   results ledger, made under this freeze): the outcome lock (child interpreter) must have lifted phase 2, which
   `foul_lock` does only through the verified freeze tag and `foul_freeze.verify()` (the replay never imports
-  `foul_freeze`), and this script's bytes must equal the freeze manifest's entry. Only after every argument and input
+  `foul_freeze`), and this script's bytes must equal the freeze manifest's entry. Before that, every input path
+  (`--cohort`, `--metadata`, `--targets`, `--root`, `--runner-results`, `--prior-receipt`, `--feature-crosscheck`)
+  must resolve inside this checkout, whose git state decides the lock (`final_input_problems`; Stage 4 review LL-2:
+  a scratch clone with a lifted lock can never read another checkout's cohort, targets or archives). Only after
+  every argument and input
   check (cohort, metadata, archives, runner results, prior receipt, output directory) is a one-time marker per season
   created exclusively (`REPLAY_ATTEMPTS_RELDIR/replay-<season>.json`, the runner's attempt directory, so the marker
   never blocks the runner's next season); on macOS the LightGBM re-exec happens in `main` before any check. The
@@ -385,6 +389,23 @@ def _ledger_completed(root: Path, season: str) -> dict:
 def _replay_marker(season: str) -> str:
     """Repository-relative path of the one-time replay marker of ``season``."""
     return REPLAY_ATTEMPTS_RELDIR + "/" + MARKER_PREFIX + str(season) + MARKER_SUFFIX
+
+
+def final_input_problems(args, root: Path | None = None) -> list[str]:
+    """``--split final`` only, before the lock check reads anything (Stage 4 review LL-2): every input path must
+    resolve (symlinks followed) inside ``root`` (default ``repo_root()``), the checkout whose foul_lock and git state
+    decide the outcome lock in the child interpreter. A synthetic dry run in a scratch clone with a lifted scratch lock
+    pointed ``--cohort`` at the real repository; this refuses that whatever the harness does."""
+    base = (repo_root() if root is None else Path(root)).resolve()
+    named = [("--cohort", args.cohort), ("--metadata", args.metadata), ("--targets", args.targets),
+             ("--root", args.root), ("--prior-receipt", args.prior_receipt),
+             ("--feature-crosscheck", args.feature_crosscheck),
+             *(("--runner-results", path) for path in (args.runner_results or ()))]
+    problems = []
+    for flag, path in named:
+        if path is not None and not Path(path).resolve().is_relative_to(base):
+            problems.append(f"{flag} {path} resolves outside this checkout ({base})")
+    return problems
 
 
 def final_verification(seasons, target_seasons, targets_dir, root: Path | None = None) -> dict:
@@ -2055,6 +2076,9 @@ def run(args) -> dict:
         if args.config is not None:
             raise ReplayError("the final replay reads its configuration from the verified freeze manifest only "
                               "(no --config)")
+        outside = final_input_problems(args)
+        if outside:
+            raise ReplayError(f"the final replay reads inputs from this checkout only: {outside}")
         # Fail fast: a locked season refuses here, in the child, before any archive is read or target derived.
         verification = final_verification(seasons_scored, target_seasons, args.targets)
         lock_check = verification.pop("lock_check")

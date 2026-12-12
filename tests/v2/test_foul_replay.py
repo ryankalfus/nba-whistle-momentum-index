@@ -900,6 +900,37 @@ def test_final_split_refuses_a_config_file(tmp_path, monkeypatch):
     assert not (tmp_path / "out").exists()
 
 
+def test_final_split_refuses_inputs_outside_the_checkout(tmp_path, monkeypatch):
+    """Stage 4 review LL-2: with --split final every input must resolve inside the checkout whose git state decides
+    the lock (repo_root()), before the lock check or any input is read; a scratch clone cannot read the real
+    repository's cohort, targets or archive caches."""
+    for name in replay.FORBIDDEN_MODULES:
+        monkeypatch.delitem(sys.modules, f"whistle_research.{name}", raising=False)
+    checkout, elsewhere = tmp_path / "scratch", tmp_path / "real"
+    for directory in (checkout, elsewhere):
+        (directory / "cohort").mkdir(parents=True)
+    (checkout / "link").symlink_to(elsewhere / "cohort", target_is_directory=True)
+    monkeypatch.setattr(replay, "repo_root", lambda: checkout)
+    monkeypatch.chdir(checkout)
+    monkeypatch.setattr(replay, "final_verification", lambda *a, **k: pytest.fail("lock check before the input check"))
+    monkeypatch.setattr(replay, "verify_cohort", lambda *a: pytest.fail("cohort read"))
+
+    def args(*extra):
+        return replay.build_parser().parse_args(["--split", "final", "--metadata", "m", "--targets", "t",
+                                                 "--output", str(tmp_path / "out"), *extra])
+
+    for extra, flag in ((("--cohort", str(elsewhere / "cohort")), "--cohort"),
+                        (("--cohort", "link"), "--cohort"),
+                        (("--cohort", "cohort", "--root", str(elsewhere)), "--root"),
+                        (("--cohort", "cohort", "--targets", "../real/cohort"), "--targets"),
+                        (("--cohort", "cohort", "--prior-receipt", str(elsewhere / "r.json")), "--prior-receipt"),
+                        (("--cohort", "cohort", "--runner-results", str(elsewhere / "x.json")), "--runner-results")):
+        with pytest.raises(replay.ReplayError, match=f"inputs from this checkout only.*{flag}"):
+            replay.run(args(*extra))
+    assert replay.final_input_problems(args("--cohort", "cohort")) == []
+    assert not (tmp_path / "out").exists()
+
+
 def test_frozen_config_reads_the_verified_manifest_block(tmp_path):
     manifest = tmp_path / replay.FREEZE_MANIFEST_RELPATH
     manifest.parent.mkdir(parents=True)
@@ -936,6 +967,7 @@ def test_locked_season_refuses_in_the_child_before_any_input_is_read(tmp_path, m
     monkeypatch.setattr(replay, "frozen_config", _frozen)
     monkeypatch.setattr(replay, "locked_targets", locked)
     monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
+    monkeypatch.chdir(tmp_path)  # relative inputs resolve inside the checkout (LL-2)
     monkeypatch.setattr(replay, "verify_cohort", lambda *a: pytest.fail("cohort read before the lock check"))
     with pytest.raises(replay.ReplayError, match="OutcomeLocked"):
         replay.run(_final_args(tmp_path))
@@ -955,6 +987,7 @@ def test_final_replay_never_evaluates_the_lock_in_process(tmp_path, monkeypatch)
         monkeypatch.setattr(replay.foul_lock, name, lambda *a, **k: pytest.fail("lock evaluated in-process"))
     calls = []
     monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
+    monkeypatch.chdir(tmp_path)  # relative inputs resolve inside the checkout (LL-2)
     monkeypatch.setattr(replay, "final_verification", lambda seasons, target_seasons, targets, root=None: (
         calls.append("verification") or {"manifest_sha256": "0" * 64, "script_sha256": "1" * 64, "tag_commit": "c",
                                          "runner_receipts": [], "lock_check": {"access_log": []}}))
@@ -1075,6 +1108,7 @@ def test_markers_come_after_every_input_check(tmp_path, monkeypatch):
     for name in replay.FORBIDDEN_MODULES:
         monkeypatch.delitem(sys.modules, f"whistle_research.{name}", raising=False)
     monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
+    monkeypatch.chdir(tmp_path)  # relative inputs resolve inside the checkout (LL-2)
     verification = {"manifest_sha256": "0" * 64, "script_sha256": "1" * 64, "tag_commit": "c" * 40,
                     "runner_receipts": [], "lock_check": {"access_log": []}}
     monkeypatch.setattr(replay, "final_verification", lambda *a, **k: dict(verification))

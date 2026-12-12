@@ -39,7 +39,7 @@ and fails closed on any missing or inconsistent input, on inputs not bound to th
 committed Stage 1/Stage 2 hashes or models not fitted under split ``real`` on the
 training seasons (``foul_runner.freeze_binding_problems``), and on model files the
 commit policy (``model_commit_block``: every file up to 50 MB in total, otherwise the
-non-reproducible ones) requires but git ignores. ``verify()`` recomputes
+run metadata, the main and reference models and the sequence networks) requires but git ignores. ``verify()`` recomputes
 every hash from disk, re-runs those binding checks, and returns ``True`` only if all of
 them pass AND the tag
 ``foul-spec-v1-freeze`` on ``origin``, fetched into a fresh temporary repository,
@@ -120,11 +120,16 @@ TRAINING_SEASONS = tuple(foul_archives.TRAINING)
 # Finder metadata only; never read by any study code.
 IGNORED_NAMES = frozenset({".DS_Store"})
 # Spec section 12: the freeze commit holds the final model files and every variant file, or, when the model directory
-# exceeds MODEL_COMMIT_LIMIT_BYTES (50 MB, decimal), only the files that cannot be rebuilt bit for bit (the fit-all
-# manifest, threshold, main and reference models with their sidecars, and every sequence-network file: MPS weights are
-# not bit-reproducible, spec 10F); the rest are bound by sha256 and deterministically reproducible.
+# exceeds MODEL_COMMIT_LIMIT_BYTES (50 MB, decimal), the files that are not rebuilt bit for bit or that the scoring
+# reads first: the fit-all run metadata (manifest, receipt, iterations, tuning curve, threshold; the receipt records
+# run timings and lock-access times, so it is never rebuilt byte for byte), the main and reference models with their
+# sidecars, and every sequence-network file (MPS weights are not bit-reproducible, spec 10F). The rest (the other
+# registry models and sidecars, and the out-of-fold and tuning-fold prediction frames) are bound by sha256: fit-all
+# writes them without wall-clock values and with ``foul_model.canonical_pickle``, so rerunning fit-all rebuilds the
+# same bytes (Stage 4 review P1; shown before the freeze by two complete fit-all runs with every file identical).
 MODEL_COMMIT_LIMIT_BYTES = 50_000_000
-MODEL_ALWAYS_COMMITTED = ("manifest.json", "threshold.json")
+MODEL_ALWAYS_COMMITTED = ("manifest.json", "receipt.json", "iterations.json", "tuning_curve.json",
+                          "threshold.json")
 MODEL_COMMITTED_NAMES = ("main", "reference")
 MODEL_SEQUENCE_PREFIX = "seqmodel/"
 HASH_CHUNK = 1 << 20
@@ -657,7 +662,8 @@ def main_model_block(model_dir) -> dict:
 def model_commit_block(model_dir, files: Mapping) -> dict:
     """The model-file commit policy of spec section 12 for ``files`` (``hash_tree`` of the model directory):
     ``policy`` "all" (every file is committed) when the total is at most ``MODEL_COMMIT_LIMIT_BYTES``, else
-    "required" (only ``required`` is committed; the rest are bound by sha256 and reproducible)."""
+    "required" (only ``required`` is committed; the rest are bound by sha256 and rebuilt byte for byte by
+    rerunning fit-all, see ``MODEL_ALWAYS_COMMITTED``)."""
     fit = json.loads((Path(model_dir) / "manifest.json").read_text(encoding="utf-8"))
     required = {name for name in MODEL_ALWAYS_COMMITTED if name in files}
     for name in MODEL_COMMITTED_NAMES:
@@ -669,9 +675,12 @@ def model_commit_block(model_dir, files: Mapping) -> dict:
     policy = "all" if total <= MODEL_COMMIT_LIMIT_BYTES else "required"
     return {"total_bytes": total, "limit_bytes": MODEL_COMMIT_LIMIT_BYTES, "policy": policy,
             "committed": sorted(files) if policy == "all" else sorted(required),
-            "rule": "spec section 12: every model file when the total is at most 50 MB; otherwise the manifest, "
-                    "threshold, main and reference models with sidecars and every sequence-network file (not "
-                    "bit-reproducible on MPS), the rest bound by sha256 and deterministically reproducible"}
+            "rule": "spec section 12: every model file when the total is at most 50 MB; otherwise the fit-all "
+                    "manifest, receipt (run timings and lock-access times: never rebuilt byte for byte), iterations, "
+                    "tuning curve and threshold, the main and reference models with sidecars and every "
+                    "sequence-network file (not bit-reproducible on MPS); the rest (other registry models and "
+                    "sidecars, out-of-fold and tuning-fold prediction frames) bound by sha256 and rebuilt byte for "
+                    "byte by rerunning fit-all (no wall-clock values; foul_model.canonical_pickle)"}
 
 
 def _ignored_paths(relpaths) -> list[str]:

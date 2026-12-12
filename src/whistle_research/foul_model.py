@@ -35,6 +35,11 @@ module owns:
   test seasons, and the tuning-fold subsets scored on 2023-24 in Stage 4;
 * the Stage 4 tuning-fold previews (``stage4_previews``; labelled tuning-fold results, not held-out evidence).
 
+Byte reproducibility (Stage 4 review P1): every fitted model and every fit-all prediction frame is written with
+``canonical_pickle`` (a memo keyed by the value of each str and bytes object, so the bytes do not depend on which
+equal strings happen to share an object in this process), and no wall-clock value enters a model, its sidecar,
+``iterations.json`` or ``tuning_curve.json``. Run timings and lock-access times stay in the run receipt and logs.
+
 Splits are objects (``SPLITS['dev']``, ``SPLITS['real']``); no function hard-codes a season. Outcome lock: targets
 are read only through ``foul_lock.load_targets`` and every outcome summary is preceded by
 ``foul_lock.summarize_guard``; this module never opens a target file. Process pools are created with
@@ -58,6 +63,7 @@ import argparse
 import functools
 import hashlib
 import importlib
+import io
 import itertools
 import json
 import math
@@ -454,6 +460,58 @@ def _write_json(path: Path, payload) -> None:
     with open(path, "x", encoding="utf-8") as stream:
         json.dump(_jsonable(payload), stream, indent=2, sort_keys=True, allow_nan=False)
         stream.write("\n")
+
+
+PICKLE_PROTOCOL = 5
+
+
+class _CanonicalPickler(pickle._Pickler):
+    """The standard library's pure-Python pickler (``pickle._Pickler``; same format as the C pickler) with a memo
+    for str and bytes keyed by (type, value) instead of object identity.
+
+    The C pickler memoizes by ``id``: whether two equal strings are written once (then referenced with a GET) or
+    twice depends on whether they happen to be the same object, which depends on process history (interning,
+    earlier imports and fits). HistGradientBoosting pickles therefore differed between a full fit-all run and a
+    fresh-process refit with identical content (Stage 4 review P1). Here every repeated str or bytes value is a GET
+    of its first occurrence, so the bytes depend only on content and on the (deterministic) sharing of mutable
+    objects. Only exact ``str`` and ``bytes`` are keyed by value: their equality is exact, unlike tuples or numbers
+    (``(1,) == (1.0,)``)."""
+
+    def __init__(self, stream):
+        super().__init__(stream, protocol=PICKLE_PROTOCOL)
+        self._by_value = {}
+
+    def save(self, obj, save_persistent_id=True):
+        kind = type(obj)
+        if kind is str or kind is bytes:
+            key = (kind, obj)
+            index = self._by_value.get(key)
+            if index is not None:
+                self.framer.commit_frame()
+                self.write(self.get(index))
+                return
+            super().save(obj, save_persistent_id)
+            entry = self.memo.get(id(obj))
+            if entry is not None:
+                self._by_value[key] = entry[0]
+            return
+        super().save(obj, save_persistent_id)
+
+
+def canonical_pickle(obj) -> bytes:
+    """Pickle bytes (protocol 5) independent of object identity of equal str/bytes values (``_CanonicalPickler``);
+    ``pickle.loads`` and ``pd.read_pickle`` read them as usual."""
+    stream = io.BytesIO()
+    _CanonicalPickler(stream).dump(obj)
+    return stream.getvalue()
+
+
+def _write_pickle(path: Path, obj) -> str:
+    """Write ``canonical_pickle(obj)`` to a new file (never overwrites); returns its sha256."""
+    data = canonical_pickle(obj)
+    with open(path, "xb") as stream:
+        stream.write(data)
+    return hashlib.sha256(data).hexdigest()
 
 
 def _sha_file(path) -> str:
@@ -976,17 +1034,18 @@ def early_stop(family, params, features, x, y, games) -> dict:
     """Fit on the non-holdout games with early stopping on the holdout (``holdout_mask(games)``).
 
     Returns the early-stopped estimator (which may hold trees past n*), n* and the selection record (holdout log
-    loss at n*, the stopping point)."""
+    loss at n*, the stopping point). The record holds no wall-clock value: it is stored in the fitted model, its
+    sidecar and ``iterations.json``, which must be byte-reproducible (Stage 4 review P1); ``_run_fit`` reports the
+    fit time beside the record (``fit_seconds``) for receipts and logs."""
     hold = holdout_mask(games)
     _two_classes(y[~hold])
     _two_classes(y[hold])
-    start = time.perf_counter()
     estimator, best, losses = _tree_fit(family, params, features, x[~hold], y[~hold], x_val=x[hold], y_val=y[hold])
     return {"estimator": estimator, "best_iter": best, "holdout_logloss": float(losses[best - 1]),
             "stopped_at": int(len(losses)), "reached_max_iter": bool(len(losses) >= MAX_ITER_TREES),
             "holdout_games": int(len(np.unique(np.asarray(games)[hold]))), "holdout_rows": int(hold.sum()),
             "fit_rows": int((~hold).sum()), "fit_games": int(len(np.unique(np.asarray(games)[~hold]))),
-            "stream": foul_spec.stream("early_stopping_holdout"), "seconds": round(time.perf_counter() - start, 3)}
+            "stream": foul_spec.stream("early_stopping_holdout")}
 
 
 def _fit_logistic(x, y, features, c):
@@ -1184,11 +1243,12 @@ def model_stem(name: str) -> str:
 
 
 def save_model(model: FittedModel, directory) -> dict:
-    """Write ``<stem>.pkl`` and its ``<stem>.json`` sidecar (sha256 of the exact pickle bytes); never overwrites."""
+    """Write ``<stem>.pkl`` (``canonical_pickle``: byte-reproducible for the same content) and its ``<stem>.json``
+    sidecar (sha256 of the exact pickle bytes); never overwrites."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     stem = model_stem(model.name)
-    data = pickle.dumps(model, protocol=5)
+    data = canonical_pickle(model)
     digest = hashlib.sha256(data).hexdigest()
     with open(directory / f"{stem}.pkl", "xb") as stream:
         stream.write(data)
@@ -2078,13 +2138,13 @@ def cmd_fit_all(args) -> dict:
     _write_json(output / "iterations.json", result["iterations"])
     files = ["manifest.json", "iterations.json"]
     if result["oof"] is not None:
-        result["oof"].to_pickle(output / "oof_predictions.pkl")
+        _write_pickle(output / "oof_predictions.pkl", result["oof"])
         files.append("oof_predictions.pkl")
     if result["threshold"] is not None:
         _write_json(output / "threshold.json", result["threshold"])
         files.append("threshold.json")
     if result["tuning_predictions"] is not None:
-        result["tuning_predictions"].to_pickle(output / "tuning_predictions.pkl")
+        _write_pickle(output / "tuning_predictions.pkl", result["tuning_predictions"])
         files.append("tuning_predictions.pkl")
     if result["tuning_curve"] is not None:
         _write_json(output / "tuning_curve.json", result["tuning_curve"])

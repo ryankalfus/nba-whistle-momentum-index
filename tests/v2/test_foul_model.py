@@ -7,9 +7,11 @@ without an OpenMP runtime on the loader path).
 
 import copy
 import hashlib
+import io
 import json
 import math
 import os
+import pickle
 import subprocess
 import sys
 from pathlib import Path
@@ -251,6 +253,8 @@ def test_early_stop_uses_the_game_holdout(dev, monkeypatch):
     assert 1 <= result["best_iter"] <= result["stopped_at"] <= fm.MAX_ITER_TREES
     assert result["stopped_at"] == min(result["best_iter"] + fm.EARLY_STOP_PATIENCE, fm.MAX_ITER_TREES)
     assert result["holdout_games"] == foul_spec.holdout_size(data.frame["game_id"].nunique())
+    # Stage 4 review P1: the record is stored in models, sidecars and iterations.json, so it holds no wall time.
+    assert not any("second" in key or "time" in key for key in result)
 
 
 def test_best_iteration_is_first_minimum():
@@ -568,6 +572,35 @@ def test_save_load_roundtrip_and_tamper(dev, tmp_path):
     (tmp_path / record["file"]).write_bytes(bytes(data))
     with pytest.raises(fm.ModelError, match="sha256"):
         fm.load_model(tmp_path / record["file"])
+
+
+def test_canonical_pickle_ignores_string_identity():
+    """Stage 4 review P1: equal strings give the same bytes whether or not they are the same object (the C pickler
+    writes a shared object once and a non-shared equal one twice)."""
+    key = "".join(["random_", "state"])            # a fresh, non-interned str equal to "random_state"
+    shared = [{"random_state": 1}, {"random_state": 2}]
+    split = [{"random_state": 1}, {key: 2}]
+    assert pickle.dumps(shared, protocol=5) != pickle.dumps(split, protocol=5)
+    assert fm.canonical_pickle(shared) == fm.canonical_pickle(split)
+    assert pickle.loads(fm.canonical_pickle(split)) == split
+    frame = pd.DataFrame({"game_id": ["0022300001", "0022300001", "0022300002"], "p": [0.1, 0.2, 0.3]})
+    again = pickle.loads(pickle.dumps(frame, protocol=5))
+    assert fm.canonical_pickle(frame) == fm.canonical_pickle(again)
+    assert pd.read_pickle(io.BytesIO(fm.canonical_pickle(frame))).equals(frame)
+    data = fm.canonical_pickle(frame)
+    assert fm.canonical_pickle(pickle.loads(data)) == data       # a fixed point
+
+
+def test_saved_models_are_byte_identical_across_refits(dev, tmp_path):
+    """Stage 4 review P1: a refit of the same variant gives the same pickle and sidecar bytes (no wall-clock value in
+    the model, its iterations record or the sidecar), including a reselect variant whose n* comes from early
+    stopping."""
+    first = fm.fit_variant("drop:referee_crew", dev["tune_train"], selection(), tune_train=dev["tune_train"])
+    second = fm.fit_variant("drop:referee_crew", dev["tune_train"], selection(), tune_train=dev["tune_train"])
+    assert "early_stop" in first.iterations
+    a, b = fm.save_model(first, tmp_path / "a"), fm.save_model(pickle.loads(pickle.dumps(second)), tmp_path / "b")
+    assert a["sha256"] == b["sha256"] and a["sidecar_sha256"] == b["sidecar_sha256"]
+    assert (tmp_path / "a" / a["file"]).read_bytes() == fm.canonical_pickle(fm.load_model(tmp_path / "b" / b["file"]))
 
 
 def test_fit_all_oof_threshold_previews_and_tuning_curve(dev):
