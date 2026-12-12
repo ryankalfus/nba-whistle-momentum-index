@@ -220,11 +220,12 @@ game with both:
 - **The crew is measured differently in training and test seasons.**
   - 2020-21 to 2024-25 use the pre-game assignment. An assigned official who never made a call stays in the crew,
     and an alternate who worked is not added.
-  - All of 2025-26 and 16 late 2024-25 playoff games use the three officials who made a recorded call. An assigned
+  - All of 2025-26 and 18 late 2024-25 playoff games use the three officials who made a recorded call. An assigned
     official with no call would make the crew unknown.
   - The two methods agree on 99.6% of regular-season games but only 91–99% of playoff games.
-  - Crew-feature results on the test seasons therefore mix in this measurement change. The owner's choice of one
-    definition for all seasons is open (`docs/DECISIONS.md`).
+  - Crew-feature results on the test seasons therefore mix in this measurement change. The owner's crew rule
+    (assignment where it has a row, else the play-by-play set) is the v1 definition; the refit with play-by-play
+    crews everywhere is the declared sensitivity (spec analysis J, `docs/DECISIONS.md` Stage 3 entry).
 - **Play-by-play ids never listed in `assignments.csv`.**
   - 2022-23: `29012`, `29031`, `29032`. 2023-24: `1630929`. 2024-25: `11629177`, `196295108`. 2025-26: `623127`,
     `1629176`, `1630887`, `1641518`, `11629177`.

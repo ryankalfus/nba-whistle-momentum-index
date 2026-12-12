@@ -6,9 +6,9 @@ event-history store that later stages read, and how to rebuild them. The Stage 1
 `docs/FOUL_DATA.md`.
 
 **State (2026-12-11): implemented and automated-verified for 2020-21 to 2025-26; not frozen.** The feature
-list is pre-registered only when Stage 3 writes `docs/FOUL_PREDICTOR_SPEC.md`. No model has used these
-tables except the development-season sanity fit described in
-`research/foul_predictors_2026_12_11/stage2/README.md`.
+list is pre-registered by Stage 3 in `docs/FOUL_PREDICTOR_SPEC.md` (`foul-predictor-v1`), which binds this
+module and the committed Stage 2 report. No model has used these tables except the development-season sanity
+fit described in `research/foul_predictors_2026_12_11/stage2/README.md`.
 
 **Outcome lock, phase 1.** No target, foul count, foul-based rate, score or WMI is printed, summarized or
 committed for 2022-23 to 2025-26. Feature tables for every season are written to gitignored `output/`; prior
@@ -34,18 +34,27 @@ outcomes are not reported:
 | Step | Module (version) | Output (gitignored, `output/foul-study/stage2/`) |
 |---|---|---|
 | B1 in-game snapshot | `foul_state` (`foul-state-v3`) | `state_v3/`: `locked/{state,player_game,team_game,game}/<season>.pkl` + `manifest.json`, `targets/<season>.pkl` + `manifest.json`, `receipt.json` |
-| B2 prior rates and assembly | `foul_features` (`foul-features-v3`) | `features_v3/`: `locked/{features,lineups}/<season>.pkl` + `manifest.json`, `targets/<season>.pkl` + `manifest.json`, `data_dictionary.json`, `receipt.json` |
+| B2 prior rates and assembly | `foul_features` (`foul-features-v4`) | `features_v5/`: `locked/{features,lineups}/<season>.pkl` + `manifest.json`, `targets/<season>.pkl` + `manifest.json`, `data_dictionary.json`, `receipt.json` |
 | Event-history store | `foul_sequences` (`foul-sequences-v3`) | `sequences_v3/`: `locked/events/<season>.<archive>.npz` + `manifest.json`, `index.npz`, `vocabulary.json`, `receipt.json` |
 | Crowd subset | `foul_crowd` (`foul-crowd-v3`) | `crowd_v3/`: `locked/crowd/<season>.pkl` + `manifest.json`, `crowd_report.json` |
-| Integration report | `foul_stage2 report` (`foul-stage2-report-v3`) | `report_v3/`, copied to the committed `research/foul_predictors_2026_12_11/stage2/{alignment.json,lineup_audit.csv,feature_coverage.csv}` |
-| Development sanity fit | `foul_stage2 dev-sanity` (`foul-stage2-dev-sanity-v3`) | `dev_sanity_v3/result.json` |
+| Integration report | `foul_stage2 report` (`foul-stage2-report-v4`) | `report_v5/`, copied to the committed `research/foul_predictors_2026_12_11/stage2/{alignment.json,lineup_audit.csv,feature_coverage.csv}` |
+| Development sanity fit | `foul_stage2 dev-sanity` (`foul-stage2-dev-sanity-v3`) | `dev_sanity_v5/result.json` |
 
-The `_v3` directories are authoritative (second review, 2026-12-11). Their tables equal the `_v2` ones value for
-value; only storage changed (padded locked files, locked lineups, event positions moved into the locked event
-files) and the reports withhold more. The earlier `state/`, `features/`, `sequences/`, `crowd/`, `crowd_v1/`,
-`sequences_v1/`, `dev_sanity/` and all `_v2` runs, with their console logs, are superseded: `foul_guard`
-refuses every file in them (`SUPERSEDED_STAGE2_RUNS`) until the owner deletes them, and the v3 code also refuses
-their schema and manifest versions.
+The authoritative runs are `state_v3`, `sequences_v3`, `crowd_v3`, `features_v5`, `report_v5` and
+`dev_sanity_v5` (`foul_guard.CURRENT_STAGE2_RUNS`). `foul-features-v4` (Stage 3, 2026-12-11) applies the owner's
+crew rule to the current game and moves `recent_foul` into the history group; its targets are byte-identical to
+`features_v3`'s, and the report's alignment counts are unchanged. `features_v5` (Stage 3 review, 2026-12-11) is
+the same `foul-features-v4` table as `features_v4` (identical content digest, feature, lineup and target
+manifests), rebuilt so that its receipt binds the reviewed `foul_features`, `foul_lock` and `foul_guard` and its
+data dictionary carries the corrected crew availability text. `report_v5` (`foul-stage2-report-v4`) rounds the
+2022-23 to 2025-26 fouler/drawer rates of the lineup audit to 3 decimals: their denominators count fouls, and at
+6 decimals a playoff row gave its known-lineup foul count back by integer search. `dev_sanity_v5` equals
+`dev_sanity_v4` apart from its input hashes. The `_v3` tables equalled the
+`_v2` ones value for value (only storage changed: padded locked files, locked lineups, event positions moved into
+the locked event files). The earlier `state/`, `features/`, `sequences/`, `crowd/`, `crowd_v1/`,
+`sequences_v1/`, `dev_sanity/`, all `_v2` runs and the `_v3` and `_v4` feature, report and sanity runs, with
+their console logs, are superseded: `foul_guard` refuses every file in them (`SUPERSEDED_STAGE2_RUNS`) until the owner
+deletes them, and the current code also refuses the older schema and manifest versions.
 
 - **Keys.** Every table is keyed by `(game_id, possession_number)` and carries `season`, `game_type`, `date`
   (the actually-played date) and `archive`. Keys are never predictors.
@@ -80,7 +89,7 @@ information.
   processed one played date at a time; a date's counts are added to the history only after all its games are
   featurized, so same-date games never see each other. Postponed games count on the date they were played.
 - **Pre-game metadata** (schedule, eras, crews) comes from the outcome-free `games.csv` of Stage 1. The current
-  game's crew counts only when it is a pre-game assignment (see Crews).
+  game's crew identity is game metadata, like the date and home/away (owner crew rule; see Crews).
 - **Exclusions.** Game ids, dates and season labels are never predictors. Rule-era indicators are. Team identity
   (`team_identity`) is kept only for the logistic baseline and is refused in `MAIN_TREE_FEATURES`.
   `foul_guard.FORBIDDEN_PREDICTORS` and the `TARGET_LIKE` set refuse outcome columns, current-possession counts,
@@ -88,7 +97,9 @@ information.
 - **Tests.** Deleting the start event and everything after it (and mutating the start event or its counted-foul
   status) leaves every earlier possession's state unchanged, on a synthetic game and on a real 2020-21 game
   (`tests/v2/test_foul_state.py`). Deleting every game after a cut date leaves every earlier feature row
-  bit-identical on synthetic data (`tests/v2/test_foul_features.py`). The sequence store is checked the same way
+  bit-identical on synthetic data (`tests/v2/test_foul_features.py`); the test treats the current game's crew
+  identity as game metadata held fixed (its synthetic world includes play-by-play-sourced crews) and is strict for
+  every other feature. The sequence store is checked the same way
   for slices of 1, 5 and 200 events (`tests/v2/test_foul_sequences.py`). One-off checks during the build repeated
   the deletion test on 7,889 possessions of 40 sampled development games and the cut-date test at three dates of
   the real development seasons; a univariate screen on the development seasons found no single feature with ROC
@@ -101,7 +112,7 @@ information.
 
 ## Feature groups
 
-`foul_features.FEATURE_GROUPS` has 14 groups and 82 columns. `MAIN_TREE_FEATURES` is the 66 columns of the
+`foul_features.FEATURE_GROUPS` has 14 groups and 82 columns. `MAIN_TREE_FEATURES` is the 65 columns of the
 11 main groups.
 
 | Group | Columns | Main trees | Basis (plan §8) |
@@ -113,12 +124,12 @@ information.
 | `lineup_player_rates` | 4 | yes | sum and max of defenders' prior foul-commit and attackers' foul-draw rates |
 | `lineup_profiles` | 10 | yes | attackers' rim share, FT%, FTA rate, rebounding, usage; star indicators |
 | `player_foul_trouble` | 5 | yes | defenders' and attackers' personal fouls, players at or above period-based trouble |
-| `game_flow` | 6 | yes | possessions and counted fouls so far, foul differential, the Stage 5 recent-foul flag |
-| `referee_crew` | 4 | yes | mean, max, min prior foul rate of the 3 pre-game assigned officials; their home bias signed toward the defense |
+| `game_flow` | 5 | yes | possessions and counted fouls so far, foul differential |
+| `referee_crew` | 4 | yes | mean, max, min prior foul rate of the game's 3 officials (owner crew rule); their home bias signed toward the defense |
 | `team_prior_rates` | 2 | yes | defense's prior fouls per possession, offense's prior fouls drawn |
 | `schedule_setting` | 11 | yes | rest days (capped at 7), season opener, back-to-back, playoff and game number, rule eras |
 | `team_identity` | 2 | no | offense and defense team ids (logistic baseline only) |
-| `history_lags` | 10 | no | counted-foul indicators of the previous 1..10 possessions in the game |
+| `history_lags` | 11 | no | the Stage 5 recent-foul flag and counted-foul indicators of the previous 1..10 possessions in the game |
 | `crew_pbp_sensitivity` | 4 | no | crew rates with play-by-play crews everywhere (sensitivity analysis only) |
 
 The Stage 5 reference context (`plan_stage5.NUMERIC` plus the two team ids) is contained in the table and is
@@ -178,16 +189,26 @@ Every prior rate is shrunk toward the running league value: `(numerator + k * pr
 
 ## Crews
 
-- **Current game: pre-game assignment only.** The main crew features (`referee_crew`) use the current game's
-  crew only when the Stage 1 metadata takes it from `assignments.csv` (`crew_source == assignments`). Where the
-  metadata falls back to the officials with a recorded call (all of 2025-26 and 16 late 2024-25 playoff games),
-  that crew is a whole-game, call-derived quantity, the same construction the `crew_pbp_sensitivity` group is
-  labelled unavailable for, and its missingness depends on in-game calls (four officials calling makes it
-  unknown). The main crew features are therefore missing there (fail closed): 0% coverage in 2025-26 and 76.3%
-  of 2024-25 playoff possessions. They are also missing for the 15 unknown crews (5 included games).
-- **History: any source.** The officials of earlier games are known once those games are over, so the referee
-  history (rates of each official on strictly earlier dates) uses the metadata crew of every earlier game,
-  assignment or play-by-play.
+- **Owner crew rule (2026-12-11), current game and history.** The crew is the Stage 1 metadata crew: the official
+  pre-game assignment from the hashed `assignments.csv` where it has a row for the game; only where it has no row
+  (all of 2025-26 and 18 late 2024-25 playoff games), the play-by-play `officialId` set with exactly three
+  officials; otherwise unknown, never partial (fewer than three: unknown by the owner's rule; more than three:
+  unknown by the Stage 1 rule "crews have exactly three officials", applied with it). `box.csv` is never used. Crew identity is a pre-game fact
+  (assignments are published before tip-off); the play-by-play set is a measurement of it, with exact agreement
+  6,352 / 6,396 = 0.9931 where both exist. It is therefore treated as game metadata, like the date and home/away:
+  the deletion-invariance test holds it fixed and stays strict for everything else. In play-by-play games the
+  crew is measured from the whole game's recorded calls; the owner's rule accepts that measurement, and it is the
+  only exemption from the deletion-invariance test. No feature says which source a
+  game used (`crew_source`, `crew_known` are forbidden predictors). Coverage of the main crew features is complete
+  except the 5 included games with an unknown crew (97.4% of 2024-25 and 96.9% of 2025-26 playoff possessions).
+  In play-by-play games this missingness depends on recorded calls; the shares are published because they follow
+  from the committed Stage 1 metadata (`crew_known`) and ledger. The remaining limit: 15 of the 7,712 metadata
+  games have an unknown crew, 8 because their assignments row has fewer than three officials and 7 play-by-play
+  playoff games because a fourth official (the alternate) has a recorded call (2 of them included, one per test
+  season); no play-by-play game has fewer than three officials. Official ids are aliased only as
+  `foul_metadata.OFFICIAL_ID_ALIASES` (`26672` → `1630886`); a play-by-play id never seen before starts from the
+  league prior (22 of the 1,230 2025-26 regular-season games have such an id). `foul-features-v3` (superseded) left the current crew missing wherever it
+  was not an assignment.
 - **`crew_defense_bias`** is the officials' mean shrunk prior (home − away counted fouls) per possession, signed
   toward the current defense (× +1 when the defense is home, × −1 when it is away), so a positive value means the
   crew has called more fouls on the side the defense is on. It replaces the home-oriented `crew_home_bias`,
@@ -197,10 +218,8 @@ Every prior rate is shrunk toward the running league value: `(numerator + k * pr
   distinct non-replay `officialId` values, else unknown). `foul_guard.assert_no_forbidden_predictors` refuses
   every column named with a `pbp` word unless the caller opts into this analysis (`allow_pbp_sensitivity=True`),
   so a design matrix built from `FEATURE_COLUMNS` cannot include them by accident.
-- **Owner decision (open, and now a leakage question).** As built, any crew effect cannot be estimated on the
-  final test season, because no 2025-26 crew is a pre-game assignment. The alternatives are to source the
-  2025-26 pre-game assignments, or to accept the call-derived crew for 2025-26 knowing that it breaks the rule
-  that every feature is available before the possession starts.
+- **Sensitivity analysis.** The pre-registered analysis J(iv) refits the main model with the
+  `crew_pbp_sensitivity` columns in place of `referee_crew` (play-by-play crews everywhere).
 
 ## Lineups and the lineup audit
 
@@ -296,9 +315,14 @@ coverage and two checks of the prefix lineups, which are built only from events 
 - **Lock state** (`foul-outcome-lock-v1`) is derived from git on every check, never from a flag or variable.
   - Phase 1 (2022-23 to 2025-26 locked) lifts only when `main` fetched from the study repository has a
     `docs/FOUL_PREDICTOR_SPEC.md` with exactly one bare line `spec_sha256: <64 lowercase hex>` equal to
-    `foul_spec.specification_sha256()` computed locally.
-  - Phase 2 (2024-25 and 2025-26 locked) lifts only after phase 1, when the tag `foul-spec-v1-freeze` is on
-    origin and `foul_freeze.verify()` returns exactly `True`.
+    `foul_spec.specification_sha256()` computed locally and every bound repository file is identical there
+    (Stage 3), or when the freeze tag is verified (below).
+  - The freeze tag `foul-spec-v1-freeze` is verified by `foul_lock` itself (Stage 3 review): its commit is cloned
+    into a fresh repository and must be the commit `ls-remote` lists; its spec line must equal the local hash; and
+    every bound file, the gatekeepers `foul_freeze.py`, `foul_lock.py`, `foul_guard.py` and the freeze manifest
+    must be identical at the tag.
+  - Phase 2 (2024-25 and 2025-26 locked) lifts only after phase 1, when the freeze tag is verified and
+    `foul_freeze.verify()`, imported from this checkout's `foul_freeze.py`, returns exactly `True`.
   - A failed fetch, a missing module, a malformed spec line or any error keeps the lock on. `origin` must be
     `github.com/ryankalfus/nba-whistle-momentum-index`.
   - The fetch never runs in this checkout (second review): `main`'s tip is cloned bare (depth 1, no blobs but the
@@ -384,12 +408,13 @@ through the lock (`locked/crowd/<season>.pkl`), because `l2m_subset` is score-de
   the index alone. Slicing a row of a season that was not loaded is refused. The receipt gives file sizes only for
   the two unlocked files.
 
-## Known limits and open decisions
+## Known limits
 
 - **Lineup coverage.** About a quarter of possessions lack at least one prefix lineup, mostly early in periods,
   so every lineup feature is missing there. That is the price of strict availability.
-- **Crew definition.** Open owner decision (above and `docs/FOUL_DATA.md`); until it is made, the main crew
-  features are missing wherever the current crew is not a pre-game assignment, including all of 2025-26.
+- **Crews.** Owner crew rule (see Crews): 15 of the 7,712 metadata games have an unknown crew (8 incomplete
+  assignment rows; 7 play-by-play playoff games where the alternate, a fourth official, has a recorded call). In
+  play-by-play games (all of 2025-26 and 18 late 2024-25 playoff games) the crew is measured from recorded calls.
 - **`deficit_vs_time`** counts both terms in the defense's own possessions: `deficit_possessions` (scoring
   possessions it needs, ceil(margin / 3)) minus `possessions_left_est` (clock / 28; about one possession every
   14 s for both teams together, alternating). Positive means the trailing defense cannot expect enough possessions
@@ -405,8 +430,9 @@ through the lock (`locked/crowd/<season>.pkl`), because `l2m_subset` is score-de
   "quota − 1 − fouls" is the same quantity when the quota is read as the penalized (5th, or 4th in overtime) foul.
 - **scikit-learn 1.9.1** cannot bin a column with no observed value; `playoff_game_number` is entirely missing on
   regular-season-only training rows, so such fits must drop it (the dev sanity fit records this).
-- **LightGBM** (`foul` extra) fails to import on this Mac until the OpenMP runtime is installed
-  (`brew install libomp`), which needs the owner's approval; scikit-learn's HistGradientBoosting works without it.
+- **LightGBM** (`foul` extra) needs an OpenMP runtime on macOS. It uses scikit-learn's bundled `libomp` through
+  `DYLD_FALLBACK_LIBRARY_PATH=<site-packages>/sklearn/.dylibs` (Stage 3 decision); nothing is downloaded or
+  installed.
 
 ## Reproduce
 
@@ -419,28 +445,28 @@ M=output/foul-study/stage1/metadata_v2/games.csv
 .venv/bin/python -m whistle_research.foul_state --cohort output/foul-study/stage1/cohort_v8_r2 --metadata $M \
   --output $S/state_v3 --workers 12
 .venv/bin/python -m whistle_research.foul_features --state $S/state_v3 --metadata $M \
-  --pbp-officials output/foul-study/stage1/metadata_v2/pbp_officials_diagnostics.csv --output $S/features_v3
+  --pbp-officials output/foul-study/stage1/metadata_v2/pbp_officials_diagnostics.csv --output $S/features_v5
 .venv/bin/python -m whistle_research.foul_sequences --cohort output/foul-study/stage1/cohort_v8_r2 --metadata $M \
   --output $S/sequences_v3 --workers 10
 .venv/bin/python -m whistle_research.foul_crowd --metadata $M --output $S/crowd_v3
 .venv/bin/python -m whistle_research.foul_stage2 report --cohort output/foul-study/stage1/cohort_v8_r2 \
-  --state $S/state_v3 --features $S/features_v3 --sequences $S/sequences_v3 --crowd $S/crowd_v3 \
-  --output $S/report_v3   # then copy its three files to research/foul_predictors_2026_12_11/stage2/
-.venv/bin/python -m whistle_research.foul_stage2 dev-sanity --features $S/features_v3 --output $S/dev_sanity_v3
+  --state $S/state_v3 --features $S/features_v5 --sequences $S/sequences_v3 --crowd $S/crowd_v3 \
+  --output $S/report_v5   # then copy its three files to research/foul_predictors_2026_12_11/stage2/
+.venv/bin/python -m whistle_research.foul_stage2 dev-sanity --features $S/features_v5 --output $S/dev_sanity_v5
 .venv/bin/python -m whistle_research.foul_stage2 dictionary   # the data dictionary below
 ```
 
 - Every build, `report` included, refuses an existing output directory.
-- Runtimes (Apple M5 Pro): state 46 s on 12 workers; features, sequences (10 workers) and crowd run side by side in
-  33 s; report and dev sanity a few seconds each.
-- Sizes (padded): `state_v3/` 722 MB, `features_v3/` 1.1 GB, `sequences_v3/` 37 MB, `crowd_v3/` 1.2 MB.
+- Runtimes (Apple M5 Pro): state 46 s on 12 workers; features 15 s (`features_v5`); sequences (10 workers) and
+  crowd run side by side in about 33 s; report and dev sanity a few seconds each.
+- Sizes (padded): `state_v3/` 722 MB, `features_v5/` 1.1 GB, `sequences_v3/` 37 MB, `crowd_v3/` 1.2 MB.
 - `.venv/bin/python -m whistle_research.foul_lock` prints the lock state (it clones `main`'s tip from GitHub).
 - Optional extras: `.venv/bin/python -m pip install --only-binary=:all: -r requirements-foul.lock`
   (`lightgbm==4.7.0`, `shap==0.54.1`, `torch==2.15.0` and nine pinned new dependencies; core pins unchanged).
 
 ## Data dictionary
 
-Generated from `foul_features.data_dictionary()` (also written to `features_v3/data_dictionary.json`); a test keeps
+Generated from `foul_features.data_dictionary()` (also written to `features_v5/data_dictionary.json`); a test keeps
 this section in step with the code.
 
 <!-- data-dictionary:start (generated by `python -m whistle_research.foul_stage2 dictionary`) -->
@@ -543,16 +569,15 @@ this section in step with the code.
 | `def_committed_so_far` | numeric | Counted defensive fouls committed by the current defense so far this game. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
 | `off_committed_so_far` | numeric | Counted defensive fouls committed by the current offense (while defending) so far. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
 | `foul_differential` | numeric | def_committed_so_far - off_committed_so_far. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
-| `recent_foul` | numeric | Stage 5 rule on lag_1/lag_2: 1 if either is 1, 0 if both are observed and 0, else missing. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
 
 #### `referee_crew`: main tree model
 
 | Column | Type | Definition | Availability | Missing rule |
 |---|---|---|---|---|
-| `crew_rate_mean` | numeric | Mean over the crew's 3 officials of shrunk prior game fouls per possession (counted fouls of games they worked / possessions), k=2000 toward the league rate; first-date prior 0.17. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Current crew: the pre-game assignment only (metadata crew_source == assignments); history: the officials of each earlier game from the metadata crew (assignment, or the play-by-play fallback, known once that game is over). | NaN unless the current game's crew is a pre-game assignment: NaN for every 2025-26 game and the 16 late 2024-25 playoff games whose metadata crew comes from play-by-play calls (whole-game, call-derived; fail closed until the owner picks one crew definition) and for the 15 games with an unknown crew. |
-| `crew_rate_max` | numeric | Max over the 3 officials of the same shrunk rate. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Current crew: the pre-game assignment only (metadata crew_source == assignments); history: the officials of each earlier game from the metadata crew (assignment, or the play-by-play fallback, known once that game is over). | NaN unless the current game's crew is a pre-game assignment: NaN for every 2025-26 game and the 16 late 2024-25 playoff games whose metadata crew comes from play-by-play calls (whole-game, call-derived; fail closed until the owner picks one crew definition) and for the 15 games with an unknown crew. |
-| `crew_rate_min` | numeric | Min over the 3 officials of the same shrunk rate. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Current crew: the pre-game assignment only (metadata crew_source == assignments); history: the officials of each earlier game from the metadata crew (assignment, or the play-by-play fallback, known once that game is over). | NaN unless the current game's crew is a pre-game assignment: NaN for every 2025-26 game and the 16 late 2024-25 playoff games whose metadata crew comes from play-by-play calls (whole-game, call-derived; fail closed until the owner picks one crew definition) and for the 15 games with an unknown crew. |
-| `crew_defense_bias` | numeric | Mean over the 3 officials of shrunk prior (home counted fouls - away counted fouls) per possession, k=2000 toward the league value (first-date prior 0), signed toward the current defense: x(+1) when the defense is home, x(-1) when it is away. Positive: the crew has called more fouls on the side the defense is on. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Current crew: the pre-game assignment only (metadata crew_source == assignments); history: the officials of each earlier game from the metadata crew (assignment, or the play-by-play fallback, known once that game is over). | NaN unless the current game's crew is a pre-game assignment: NaN for every 2025-26 game and the 16 late 2024-25 playoff games whose metadata crew comes from play-by-play calls (whole-game, call-derived; fail closed until the owner picks one crew definition) and for the 15 games with an unknown crew. |
+| `crew_rate_mean` | numeric | Mean over the crew's 3 officials of shrunk prior game fouls per possession (counted fouls of games they worked / possessions), k=2000 toward the league rate; first-date prior 0.17. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Crew identity (current game and history): the metadata crew, game metadata like the date and home/away (owner rule, 2026-12-11): the pre-game assignment where assignments.csv has a row, otherwise the play-by-play officialId set when it has exactly 3 officials (all of 2025-26 and 18 late 2024-25 playoff games; 0.9931 exact agreement where both exist). In those play-by-play games the crew is measured from the whole game's recorded calls; the owner's rule accepts that measurement of a pre-game fact, and it is the only exemption from the deletion-invariance test. | NaN for the 15 metadata games with an unknown crew, never partial: 8 whose assignments row has fewer than 3 officials (3 included) and 7 play-by-play playoff games in which a 4th official (the alternate) has a recorded call (2 included, one each in the 2024-25 and 2025-26 playoffs). In play-by-play games missingness therefore depends on calls; it is reported because the committed Stage 1 game_metadata.csv already records crew_known per game. |
+| `crew_rate_max` | numeric | Max over the 3 officials of the same shrunk rate. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Crew identity (current game and history): the metadata crew, game metadata like the date and home/away (owner rule, 2026-12-11): the pre-game assignment where assignments.csv has a row, otherwise the play-by-play officialId set when it has exactly 3 officials (all of 2025-26 and 18 late 2024-25 playoff games; 0.9931 exact agreement where both exist). In those play-by-play games the crew is measured from the whole game's recorded calls; the owner's rule accepts that measurement of a pre-game fact, and it is the only exemption from the deletion-invariance test. | NaN for the 15 metadata games with an unknown crew, never partial: 8 whose assignments row has fewer than 3 officials (3 included) and 7 play-by-play playoff games in which a 4th official (the alternate) has a recorded call (2 included, one each in the 2024-25 and 2025-26 playoffs). In play-by-play games missingness therefore depends on calls; it is reported because the committed Stage 1 game_metadata.csv already records crew_known per game. |
+| `crew_rate_min` | numeric | Min over the 3 officials of the same shrunk rate. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Crew identity (current game and history): the metadata crew, game metadata like the date and home/away (owner rule, 2026-12-11): the pre-game assignment where assignments.csv has a row, otherwise the play-by-play officialId set when it has exactly 3 officials (all of 2025-26 and 18 late 2024-25 playoff games; 0.9931 exact agreement where both exist). In those play-by-play games the crew is measured from the whole game's recorded calls; the owner's rule accepts that measurement of a pre-game fact, and it is the only exemption from the deletion-invariance test. | NaN for the 15 metadata games with an unknown crew, never partial: 8 whose assignments row has fewer than 3 officials (3 included) and 7 play-by-play playoff games in which a 4th official (the alternate) has a recorded call (2 included, one each in the 2024-25 and 2025-26 playoffs). In play-by-play games missingness therefore depends on calls; it is reported because the committed Stage 1 game_metadata.csv already records crew_known per game. |
+| `crew_defense_bias` | numeric | Mean over the 3 officials of shrunk prior (home counted fouls - away counted fouls) per possession, k=2000 toward the league value (first-date prior 0), signed toward the current defense: x(+1) when the defense is home, x(-1) when it is away. Positive: the crew has called more fouls on the side the defense is on. | Prior-date: uses only games whose actually-played date (metadata `date`) is strictly earlier than this game's date; same-date games never see each other. Crew identity (current game and history): the metadata crew, game metadata like the date and home/away (owner rule, 2026-12-11): the pre-game assignment where assignments.csv has a row, otherwise the play-by-play officialId set when it has exactly 3 officials (all of 2025-26 and 18 late 2024-25 playoff games; 0.9931 exact agreement where both exist). In those play-by-play games the crew is measured from the whole game's recorded calls; the owner's rule accepts that measurement of a pre-game fact, and it is the only exemption from the deletion-invariance test. | NaN for the 15 metadata games with an unknown crew, never partial: 8 whose assignments row has fewer than 3 officials (3 included) and 7 play-by-play playoff games in which a 4th official (the alternate) has a recorded call (2 included, one each in the 2024-25 and 2025-26 playoffs). In play-by-play games missingness therefore depends on calls; it is reported because the committed Stage 1 game_metadata.csv already records crew_known per game. |
 
 #### `team_prior_rates`: main tree model
 
@@ -588,6 +613,7 @@ this section in step with the code.
 
 | Column | Type | Definition | Availability | Missing rule |
 |---|---|---|---|---|
+| `recent_foul` | numeric | Stage 5 rule on lag_1/lag_2: 1 if either is 1, 0 if both are observed and 0, else missing. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
 | `lag_1` | numeric | 1 if the 1-th previous possession of this game had a counted foul; missing if none. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
 | `lag_2` | numeric | 1 if the 2-th previous possession of this game had a counted foul; missing if none. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
 | `lag_3` | numeric | 1 if the 3-th previous possession of this game had a counted foul; missing if none. | Possession start: state snapshotted by foul_state immediately before the start event (excluded). | NaN where foul_state records the value as unknown (see definition) |
@@ -603,9 +629,9 @@ this section in step with the code.
 
 | Column | Type | Definition | Availability | Missing rule |
 |---|---|---|---|---|
-| `crew_rate_mean_pbp` | numeric | SENSITIVITY ONLY. crew_rate_mean with play-by-play crews everywhere (history and current game): exactly 3 distinct non-replay officialIds, else unknown. | NOT available at possession start: the play-by-play crew is the set of officials with a recorded call in the whole game. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when the play-by-play crew is not exactly 3 (an in-game fact) |
-| `crew_rate_max_pbp` | numeric | SENSITIVITY ONLY. crew_rate_max with play-by-play crews everywhere. | NOT available at possession start: the play-by-play crew is the set of officials with a recorded call in the whole game. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when not exactly 3 |
-| `crew_rate_min_pbp` | numeric | SENSITIVITY ONLY. crew_rate_min with play-by-play crews everywhere. | NOT available at possession start: the play-by-play crew is the set of officials with a recorded call in the whole game. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when not exactly 3 |
-| `crew_defense_bias_pbp` | numeric | SENSITIVITY ONLY. crew_defense_bias with play-by-play crews everywhere. | NOT available at possession start: the play-by-play crew is the set of officials with a recorded call in the whole game. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when not exactly 3 |
+| `crew_rate_mean_pbp` | numeric | SENSITIVITY ONLY. crew_rate_mean with play-by-play crews everywhere (history and current game): exactly 3 distinct non-replay officialIds, else unknown. | Sensitivity only (analysis J(iv)): the play-by-play officialId set in every game, current game and history, including games with a pre-game assignment (where the main crew uses the assignment). The set is observed from the whole game's recorded calls, so whether it has exactly 3 officials depends on the calls: its coverage is reported for 2020-21 and 2021-22 only. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when the play-by-play crew is not exactly 3 (an in-game fact) |
+| `crew_rate_max_pbp` | numeric | SENSITIVITY ONLY. crew_rate_max with play-by-play crews everywhere. | Sensitivity only (analysis J(iv)): the play-by-play officialId set in every game, current game and history, including games with a pre-game assignment (where the main crew uses the assignment). The set is observed from the whole game's recorded calls, so whether it has exactly 3 officials depends on the calls: its coverage is reported for 2020-21 and 2021-22 only. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when not exactly 3 |
+| `crew_rate_min_pbp` | numeric | SENSITIVITY ONLY. crew_rate_min with play-by-play crews everywhere. | Sensitivity only (analysis J(iv)): the play-by-play officialId set in every game, current game and history, including games with a pre-game assignment (where the main crew uses the assignment). The set is observed from the whole game's recorded calls, so whether it has exactly 3 officials depends on the calls: its coverage is reported for 2020-21 and 2021-22 only. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when not exactly 3 |
+| `crew_defense_bias_pbp` | numeric | SENSITIVITY ONLY. crew_defense_bias with play-by-play crews everywhere. | Sensitivity only (analysis J(iv)): the play-by-play officialId set in every game, current game and history, including games with a pre-game assignment (where the main crew uses the assignment). The set is observed from the whole game's recorded calls, so whether it has exactly 3 officials depends on the calls: its coverage is reported for 2020-21 and 2021-22 only. foul_guard refuses these columns unless the caller opts into the sensitivity analysis. | NaN when not exactly 3 |
 
 <!-- data-dictionary:end -->

@@ -14,6 +14,14 @@ The existing analyzed seasons cannot be relabeled as untouched confirmatory data
 | 2024–25 playoffs | All 84 games analyzed in the hypothesis and matched validation reports | Development |
 | 2025–26 stored regular-season snapshot | 1,034 games in expansion summary; game-level distribution artifacts recorded on 2026-06-20 | Development; partial snapshot, not a verified complete season |
 
+## Addendum 2026-12-11: foul-predictor Stage 2 lineup audit
+
+| Cohort | Recorded exposure | Evaluation status |
+| --- | --- | --- |
+| 2022–23, 2023–24, 2024–25 and 2025–26 playoffs | The Stage 2 `research/foul_predictors_2026_12_11/stage2/lineup_audit.csv`, committed to `origin/main` in 7724afb (PR #26), gave the prefix fouler-in-defensive-lineup and drawer-in-offensive-lineup rates to 6 decimals. For a playoff row their denominator, the number of counted defensive fouls in possessions with a known prefix lineup and a recorded fouler (or drawer), can be recovered by integer search (a single candidate for several rows), which also gives roughly that playoff foul rate. | Aggregate counts only, one per playoff season and side; no possession-level outcome and nothing a model could be tuned on. Found by the Stage 3 review; the file stays public and cannot be withdrawn. |
+
+The regular-season rows were not identifiable (hundreds of candidates), and the README's 2-decimal percentages leave dozens of candidates per row. The report was regenerated as `report_v5` (`foul-stage2-report-v4`), which publishes these rates to 3 decimals for 2022-23 to 2025-26; at least 481 integer denominators, spread over 94% of a narrow prior range, then fit every protected row, and a test keeps it so (`tests/v2/test_foul_stage2.py`). The foul-predictor spec (`docs/FOUL_PREDICTOR_SPEC.md`, Section 15) lists this exposure. Before this addendum the 2025-26 playoffs had no recorded exposure.
+
 ## Source evidence
 
 - [Hypothesis report](../research/hypotheses_2026_09_12/full_hypothesis_report.md), lines 11–20: inventory of five regular seasons and 84 playoff games. Line 11 also records stored 2019–20 and selected attendance-linked WMI exposure; this inventory does not certify those additional rows as unused.

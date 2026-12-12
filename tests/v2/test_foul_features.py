@@ -1,4 +1,4 @@
-"""Offline tests for the foul-predictor prior-rate and assembly pass (`foul-features-v3`).
+"""Offline tests for the foul-predictor prior-rate and assembly pass (`foul-features-v4`).
 
 Synthetic fixtures only: no archive, cohort or outcome file is read.
 """
@@ -279,14 +279,20 @@ def _invariance_world():
             gid += 1
             prefix = "00420" if post else ("00220" if season == "2020-21" else "00221")
             crew = (str(30 + (k + j) % 5), str(40 + (k * j) % 4), str(50 + k % 3))
+            known = (k, j) != (3, 2)
+            # Some current crews come from play-by-play (no assignments row): metadata, held fixed like the date.
+            source = ("pbp" if (k + j) % 3 == 1 else "assignments") if known else "unknown"
             specs.append(spec(f"{prefix}{gid:05d}", d, order[j], order[j + 1], season=season, postseason=post,
-                              crew=crew if (k, j) != (3, 2) else None, n_poss=4 + (k + j) % 3,
-                              lineup_known=(k, j) != (4, 0)))
+                              crew=crew if known else None, n_poss=4 + (k + j) % 3,
+                              lineup_known=(k, j) != (4, 0), crew_source=source))
     return specs
 
 
 def test_deleting_later_games_leaves_earlier_features_unchanged():
+    """Strict for every feature. The current game's crew identity is game metadata (like the date and home/away;
+    owner crew rule, 2026-12-11), so it is part of the fixed input even where it comes from play-by-play."""
     specs = _invariance_world()
+    assert {s["crew_source"] for s in specs} == {"assignments", "pbp", "unknown"}
     full, full_lineups = build(specs)
     for cut in sorted({s["date"] for s in specs})[:-1]:
         part, part_lineups = build([s for s in specs if s["date"] <= cut])
@@ -743,31 +749,47 @@ def test_cup_finals_count_for_rest_only():
     assert [c[0] for c in ff.CUP_FINALS] == ["2023-12-09", "2024-12-17", "2025-12-16"]
 
 
-def test_current_crew_must_be_a_pregame_assignment():
-    """Stage 2 review F2: a play-by-play (call-derived) current crew leaves the main crew features missing,
-    while the history still counts that game's officials for later dates."""
+def test_current_crew_is_the_metadata_crew():
+    """Owner crew rule (2026-12-11): the current game's crew is the metadata crew whatever its source (the
+    assignment, else exactly three play-by-play officials); an unknown crew leaves the crew features missing
+    (never partial). The source is never a feature."""
     specs = [spec("0022000001", "2020-12-22", 1, 2, crew=("11", "12", "13"), crew_source="pbp"),
              spec("0022000002", "2020-12-24", 1, 2, crew=("11", "12", "14")),
-             spec("0022000003", "2020-12-26", 1, 2, crew=("11", "12", "13"), crew_source="pbp")]
+             spec("0022000003", "2020-12-26", 1, 2, crew=("11", "12", "13"), crew_source="pbp"),
+             spec("0022000004", "2020-12-28", 1, 2, crew=None)]
     meta, state, pg, tg, gm, pbp = world(specs)
-    assert ff.pregame_crews(ff.prepare_metadata(meta)) == {"0022000001": None, "0022000002": ("11", "12", "14"),
-                                                           "0022000003": None}
+    assert ff.metadata_crews(ff.prepare_metadata(meta)) == {
+        "0022000001": ("11", "12", "13"), "0022000002": ("11", "12", "14"), "0022000003": ("11", "12", "13"),
+        "0022000004": None}
     features, _ = build(specs)
-    for gid in ("0022000001", "0022000003"):
-        part = rows_of(features, gid)
-        assert part[list(ff.FEATURE_GROUPS["referee_crew"])].isna().all().all(), gid
-        assert part[list(ff.FEATURE_GROUPS["crew_pbp_sensitivity"])].notna().all().all(), gid
+    crew_cols = list(ff.FEATURE_GROUPS["referee_crew"])
+    # The source does not matter: the same crews given as assignments give identical features.
+    as_assigned, _ = build([{**s, "crew_source": "assignments"} if s["crew_source"] == "pbp" else s for s in specs])
+    pd.testing.assert_frame_equal(features, as_assigned)
+    for gid in ("0022000001", "0022000002", "0022000003"):
+        assert rows_of(features, gid)[crew_cols].notna().all().all(), gid
+    assert rows_of(features, "0022000004")[crew_cols].isna().all().all()
+    assert (rows_of(features, "0022000001")["crew_rate_mean"] == ff.FIRST_DATE_FOUL_RATE).all()  # first date
     second = rows_of(features, "0022000002").iloc[0]
     g = gm.set_index("game_id").loc["0022000001"]
     league = g["counted_fouls"] / g["possessions"]
     worked = (g["counted_fouls"] + 2000 * league) / (g["possessions"] + 2000)
     assert second["crew_rate_mean"] == pytest.approx((2 * worked + league) / 3)  # 11 and 12 worked game 1
+    assert not {"crew", "crew_source", "crew_known"} & set(ff.FEATURE_COLUMNS)
     bad = meta.assign(crew_source="assignments")
     bad.loc[0, "crew"] = ""
     with pytest.raises(ff.FeatureError, match="unknown"):
         ff.prepare_metadata(bad)
     with pytest.raises(ff.FeatureError, match="crew_source"):
         ff.prepare_metadata(meta.assign(crew_source="x"))
+
+
+def test_recent_foul_is_history_not_main():
+    """Stage 3 (2026-12-11): recent_foul and lag_1..lag_10 form the history group, outside the main model."""
+    assert ff.FEATURE_GROUPS["history_lags"] == ("recent_foul", *(f"lag_{k}" for k in range(1, 11)))
+    assert "recent_foul" not in ff.FEATURE_GROUPS["game_flow"]
+    assert not set(ff.FEATURE_GROUPS["history_lags"]) & set(ff.MAIN_TREE_FEATURES)
+    assert ff.STATE_GROUPS["game_flow"][-1] == "recent_foul"  # foul_state's own grouping is unchanged
 
 
 def test_pbp_columns_are_refused_outside_the_sensitivity_group():

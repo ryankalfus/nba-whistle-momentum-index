@@ -113,12 +113,22 @@ COHORT_FILE_USERS = (("foul_cohort.py", "process_archive"), ("foul_cohort.py", "
 # Superseded Stage 2 runs (relative to the repository root), refused whole until the owner deletes them: their
 # receipts, reports and logs hold per-season file sizes, protected-season L2M counts, a pooled L2M agreement
 # rate, outcome-dependent missingness and event positions (``index.npz``), and their locked files are unpadded.
+# The ``features_v3``/``report_v3``/``dev_sanity_v3`` runs are superseded by the ``_v4`` runs (Stage 3,
+# 2026-12-11: the owner's crew rule and recent_foul in the history group), and those by the ``_v5`` runs (Stage 3
+# review, 2026-12-11: ``report_v4``'s lineup audit gives the protected playoffs' known-lineup foul counts back by
+# integer search; ``features_v5`` is the same ``foul-features-v4`` table, rebuilt so its receipt and data dictionary
+# match the reviewed modules); they are refused so no model is fitted on an old table. ``state_v3``,
+# ``sequences_v3`` and ``crowd_v3`` stay authoritative.
 SUPERSEDED_STAGE2_RUNS = tuple(f"output/foul-study/stage2/{name}" for name in (
     "state", "features", "sequences", "sequences_v1", "crowd", "crowd_v1", "dev_sanity", "state_v2", "features_v2",
     "sequences_v2", "crowd_v2", "report_v2", "dev_sanity_v2", "state.console.log", "features.console.log",
     "sequences.console.log", "crowd.console.log", "dev_sanity.console.log", "report.console.log",
     "state_v2.console.log", "features_v2.console.log", "sequences_v2.console.log", "crowd_v2.console.log",
-    "report_v2.console.log", "dev_sanity_v2.console.log"))
+    "report_v2.console.log", "dev_sanity_v2.console.log", "features_v3", "report_v3", "dev_sanity_v3",
+    "features_v3.console.log", "report_v3.console.log", "dev_sanity_v3.console.log", "features_v4", "report_v4",
+    "dev_sanity_v4", "features_v4.console.log", "report_v4.console.log", "dev_sanity_v4.console.log"))
+# The authoritative Stage 2 runs (named in refusals).
+CURRENT_STAGE2_RUNS = ("state_v3", "sequences_v3", "crowd_v3", "features_v5", "report_v5", "dev_sanity_v5")
 _HERE = pathlib.Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 _SUPERSEDED_RUN_PATHS = tuple(os.path.realpath(_REPO_ROOT / rel) for rel in SUPERSEDED_STAGE2_RUNS)
@@ -282,11 +292,11 @@ def check_path(path) -> None:
     if is_superseded_outcome_file(path):
         _state["violations"].append(os.fsdecode(os.fspath(path)))
         raise TargetFileAccess(f"pre-review Stage 2 outcome table (every season in one file); use foul_lock's "
-                               f"loaders on the _v3 runs: {path}")
+                               f"loaders on the current runs {CURRENT_STAGE2_RUNS}: {path}")
     if is_superseded_run_file(path):
         _state["violations"].append(os.fsdecode(os.fspath(path)))
-        raise TargetFileAccess(f"superseded Stage 2 run (refused until the owner deletes it); use the _v3 runs: "
-                               f"{path}")
+        raise TargetFileAccess(f"superseded Stage 2 run (refused until the owner deletes it); use the current runs "
+                               f"{CURRENT_STAGE2_RUNS}: {path}")
     legacy, target = is_forbidden(path), is_target_file(path)
     if not (legacy or target) and is_cohort_outcome_file(path):
         if _is_allowed(path) or _cohort_user_on_stack():

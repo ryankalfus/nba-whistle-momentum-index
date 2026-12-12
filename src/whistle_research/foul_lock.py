@@ -25,12 +25,30 @@ environment variable or argument:
 - Phase 1 (2022-23 to 2025-26 locked) lifts only when ``main`` fetched from the
   study repository contains ``docs/FOUL_PREDICTOR_SPEC.md`` with exactly one line
   ``spec_sha256: <64 hex>`` equal to
-  ``whistle_research.foul_spec.specification_sha256()`` computed locally. A
-  failed fetch, a missing or malformed spec, a missing ``foul_spec`` module or
-  any error keeps it locked.
-- Phase 2 (2024-25 and 2025-26 locked) lifts only after phase 1, when the tag
-  ``foul-spec-v1-freeze`` exists in the study repository (``git ls-remote``) and
-  ``whistle_research.foul_freeze.verify()`` returns exactly ``True``.
+  ``whistle_research.foul_spec.specification_sha256()`` computed locally, AND every
+  repository file the specification binds (``foul_spec.bound_repository_paths()``:
+  the document, the bar, the Stage 1 and Stage 2 artifacts, every bound module, both
+  lock files) is identical to its blob at that fetched tip (``unpublished_files`` is
+  empty; Stage 3, 2026-12-11). A hash line pushed without the code and data it binds
+  therefore lifts nothing. The comparison downloads no blob: it compares the object ids
+  that ``git ls-tree`` lists in the fetched tree with ``git hash-object --no-filters`` of
+  the local files. Gitignored data (archives, output tables) is bound only by the
+  hashes inside the specification. A failed fetch, a missing or malformed spec, a
+  missing ``foul_spec`` module or any error keeps it locked. Phase 1 also lifts through
+  the verified freeze tag (below), so a clean checkout of the tag stays self-sufficient
+  after later edits on ``main`` (Stage 3 review, 2026-12-11).
+- The freeze tag ``foul-spec-v1-freeze`` is verified here, not by the module it gates
+  (``_freeze_tag``): ``ls-remote`` lists it, the commit it names is cloned (bare, depth 1,
+  blobs on demand) into a fresh temporary directory and must be the listed commit; its
+  spec line must equal the local ``specification_sha256()``, and every bound repository
+  file, the gatekeepers ``foul_freeze``, ``foul_lock`` and ``foul_guard``
+  (``FREEZE_GATEKEEPER_PATHS``) and the freeze manifest (``FREEZE_MANIFEST``) must be
+  regular files identical to their blobs at the tag. A local edit to ``foul_freeze.py``,
+  a local manifest or a tag on a commit without a manifest verifies nothing.
+- Phase 2 (2024-25 and 2025-26 locked) lifts only after phase 1, when the freeze tag is
+  verified and ``whistle_research.foul_freeze.verify()``, imported from this checkout's
+  ``src/whistle_research/foul_freeze.py`` (the file compared with the tag), returns
+  exactly ``True``.
 - 2020-21 and 2021-22 (development seasons) are always readable, without git.
 
 ``origin`` must point at the study's GitHub repository (``EXPECTED_ORIGIN``). The fetch
@@ -107,6 +125,12 @@ SPEC_PATH = "docs/FOUL_PREDICTOR_SPEC.md"
 SPEC_MODULE = "whistle_research.foul_spec"
 FREEZE_TAG = "foul-spec-v1-freeze"
 FREEZE_MODULE = "whistle_research.foul_freeze"
+# Files the freeze tag must hold identically to this checkout before foul_freeze.verify() is even imported
+# (Stage 3 review, 2026-12-11): the gatekeepers (foul_freeze first: the module that runs must be this file) and
+# the freeze manifest. foul_spec declares the same paths (freeze_protocol()).
+FREEZE_GATEKEEPER_PATHS = tuple(f"src/whistle_research/{name}.py"
+                                for name in ("foul_freeze", "foul_lock", "foul_guard"))
+FREEZE_MANIFEST = "research/foul_predictors_2026_12_11/freeze/freeze_manifest.json"
 FETCH_TIMEOUT = 120
 GIT_TIMEOUT = 30
 SEASONS = tuple(sorted({entry["season"] for entry in foul_archives.ARCHIVES.values()}))
@@ -136,6 +160,11 @@ _PART = re.compile(r"^[A-Za-z0-9_-]+$")
 KEY_COLUMNS = ("game_id", "possession_number", "season", "game_type", "date")
 _SHA =re.compile(r"[0-9a-f]{64}")
 _SPEC_LINE = re.compile(r"spec_sha256:\s*([0-9a-f]{64})")
+_OID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# foul_spec function listing the repository paths the specification binds (phase 1 compares each with main).
+SPEC_BOUND_PATHS = "bound_repository_paths"
+# Modes of a regular file in a git tree (a symlink, submodule or tree never counts as a published file).
+_FILE_MODES = ("100644", "100755")
 
 assert not set(ALWAYS_READABLE) & set(foul_archives.PROTECTED_PHASE1)
 assert set(foul_archives.PROTECTED_PHASE2) <= set(foul_archives.PROTECTED_PHASE1)
@@ -291,58 +320,236 @@ def _local_spec_sha256() -> tuple[str | None, str]:
     return value, ""
 
 
-def _phase1() -> dict:
-    out = {"lifted": False, "reason": "", "origin_main": None, "spec_blob": None,
-           "spec_sha256_pushed": None, "spec_sha256_local": None, "fetched_from": None}
-    url, reason = _origin_url()
-    if url is None:
-        return {**out, "reason": reason}
-    out["fetched_from"] = url
-    with tempfile.TemporaryDirectory(prefix="foul-lock-") as scratch:
-        fresh = _clone_tip(url, Path(scratch))
-        if fresh is None:
-            return {**out, "reason": f"git fetch {REMOTE} {BRANCH} failed"}
-        commit = _git("rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}^{{commit}}", cwd=fresh)
-        if commit is None:
-            return {**out, "reason": f"{REMOTE}/{BRANCH} does not resolve"}
-        out["origin_main"] = commit.strip()
-        blob = _git("rev-parse", "--verify", "--quiet", f"{out['origin_main']}:{SPEC_PATH}", cwd=fresh)
-        text = _git("show", f"{out['origin_main']}:{SPEC_PATH}", cwd=fresh, timeout=FETCH_TIMEOUT)
+def _bound_paths() -> tuple[list[str] | None, str]:
+    """(sorted repository paths the local specification binds, "") or (None, why); fails closed."""
+    module, reason = _import_optional(SPEC_MODULE)
+    if module is None:
+        return None, reason
+    func = getattr(module, SPEC_BOUND_PATHS, None)
+    if not callable(func):
+        return None, f"{SPEC_MODULE}.{SPEC_BOUND_PATHS} is missing"
+    try:
+        paths = func()
+    except Exception as exc:
+        return None, f"{SPEC_MODULE}.{SPEC_BOUND_PATHS}() failed: {exc!r}"
+    if isinstance(paths, (str, bytes)) or not isinstance(paths, (list, tuple)):
+        return None, f"{SPEC_MODULE}.{SPEC_BOUND_PATHS}() did not return a list of paths"
+    bad = [p for p in paths if not _plain_relative_path(p)]
+    if bad or not paths or len(set(paths)) != len(paths) or SPEC_PATH not in paths:
+        return None, (f"{SPEC_MODULE}.{SPEC_BOUND_PATHS}() must return distinct plain relative paths including "
+                      f"{SPEC_PATH}; bad: {sorted(map(str, bad))[:5]}")
+    return sorted(paths), ""
+
+
+def _plain_relative_path(path) -> bool:
+    """A repository-relative POSIX path: no leading '/', no empty, '.' or '..' part, no backslash or control
+    character (``ls-tree`` runs with literal pathspecs)."""
+    if not isinstance(path, str) or not path or path.startswith("/") or "\\" in path:
+        return False
+    if any(ord(ch) < 32 or ch == "\x7f" for ch in path):
+        return False
+    return all(part not in ("", ".", "..") for part in path.split("/"))
+
+
+def _tree_entries(repository: Path, commit: str, paths: list[str]) -> dict | None:
+    """{path: (mode, type, object id)} of ``paths`` in ``commit``'s tree (trees only; no blob is fetched)."""
+    listing = _git("--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", commit, "--", *paths,
+                   cwd=repository)
+    if listing is None:
+        return None
+    entries = {}
+    for record in listing.split("\0"):
+        if not record:
+            continue
+        head, tab, name = record.partition("\t")
+        fields = head.split(" ")
+        if not tab or len(fields) != 3:
+            return None
+        entries[name] = tuple(fields)
+    return entries
+
+
+def _local_object_ids(repository: Path, paths: list[str]) -> tuple[dict | None, list[str]]:
+    """({path: blob id of the local file}, problems); ids from ``git hash-object --no-filters`` run in
+    ``repository`` (so the object format is the fetched repository's). Only regular files inside
+    ``REPO_ROOT`` are hashed; symlinks, directories and missing files are listed as problems."""
+    root = os.path.realpath(REPO_ROOT)
+    problems, files = [], []
+    for rel in paths:
+        path = os.path.join(root, rel)
+        if os.path.islink(path) or not os.path.isfile(path):
+            problems.append(f"{rel} (not a regular local file)")
+        elif not os.path.realpath(path).startswith(root + os.sep):
+            problems.append(f"{rel} (outside the repository)")
+        else:
+            files.append(rel)
+    if not files:
+        return {}, problems
+    out = _git("hash-object", "--no-filters", "--", *(os.path.join(root, rel) for rel in files), cwd=repository)
+    ids = None if out is None else out.split()
+    if ids is None or len(ids) != len(files) or not all(_OID.fullmatch(i) for i in ids):
+        return None, problems
+    return dict(zip(files, ids)), problems
+
+
+def unpublished_files(repository, commit: str, paths, where: str = f"{REMOTE}/{BRANCH}") -> list[str]:
+    """Bound ``paths`` whose local bytes differ from their blob at ``commit`` in ``repository`` (empty = all
+    published). Compares object ids only (``git ls-tree`` of the fetched tree with ``git hash-object
+    --no-filters`` of the local file), so no blob is downloaded. Any git failure lists every path. ``where``
+    names the fetched ref in the messages."""
+    paths = sorted(paths)
+    entries = _tree_entries(Path(repository), commit, paths)
+    local, problems = _local_object_ids(Path(repository), paths)
+    if entries is None or local is None:
+        return [f"{rel} (git could not compare it)" for rel in paths]
+    for rel in paths:
+        entry = entries.get(rel)
+        if entry is None:
+            problems.append(f"{rel} (not on {where})")
+        elif entry[0] not in _FILE_MODES or entry[1] != "blob":
+            problems.append(f"{rel} (not a regular file on {where})")
+        elif rel in local and local[rel] != entry[2]:
+            problems.append(f"{rel} (differs from {where})")
+    return sorted(set(problems))
+
+
+def _clone_tag(url: str, directory: Path) -> Path | None:
+    """Bare clone of the commit the freeze tag names (depth 1, blobs on demand) into ``directory``; same rules as
+    ``_clone_tip``. Returns the repository path, or None on any failure."""
+    target = Path(directory) / "tag.git"
+    done = _git("clone", "--quiet", "--bare", "--no-tags", "--single-branch", "--branch", FREEZE_TAG, "--depth", "1",
+                "--filter=blob:none", url, str(target), timeout=FETCH_TIMEOUT, cwd=directory)
+    return None if done is None else target
+
+
+def _published(fresh: Path, commit: str, where: str, extra=()) -> dict:
+    """Does ``commit`` (in the fresh clone ``fresh``) publish this checkout's specification?
+
+    True only when its ``SPEC_PATH`` holds exactly one ``spec_sha256: <64 hex>`` line equal to the local
+    ``specification_sha256()`` and every bound repository path (plus ``extra``) is identical to its blob there.
+    """
+    out = {"ok": False, "reason": "", "spec_blob": None, "spec_sha256_pushed": None, "spec_sha256_local": None,
+           "bound_files": None, "unpublished_bound_files": None}
+    blob = _git("rev-parse", "--verify", "--quiet", f"{commit}:{SPEC_PATH}", cwd=fresh)
+    text = _git("show", f"{commit}:{SPEC_PATH}", cwd=fresh, timeout=FETCH_TIMEOUT)
     if blob is None or text is None:
-        return {**out, "reason": f"{SPEC_PATH} is not on {REMOTE}/{BRANCH}"}
+        return {**out, "reason": f"{SPEC_PATH} is not on {where}"}
     out["spec_blob"] = blob.strip()
     lines = [line.strip() for line in text.splitlines() if line.strip().lower().startswith("spec_sha256")]
     matches = [_SPEC_LINE.fullmatch(line) for line in lines]
     if len(lines) != 1 or matches[0] is None:
-        return {**out, "reason": f"{SPEC_PATH} on {REMOTE}/{BRANCH} must hold exactly one "
-                                 "'spec_sha256: <64 hex>' line"}
+        return {**out, "reason": f"{SPEC_PATH} on {where} must hold exactly one 'spec_sha256: <64 hex>' line"}
     out["spec_sha256_pushed"] = matches[0].group(1)
     local, reason = _local_spec_sha256()
     out["spec_sha256_local"] = local
     if local is None:
         return {**out, "reason": reason}
     if local != out["spec_sha256_pushed"]:
-        return {**out, "reason": "pushed spec_sha256 differs from the local specification_sha256()"}
-    return {**out, "lifted": True, "reason": "pushed specification matches the local specification hash"}
+        return {**out, "reason": f"spec_sha256 on {where} differs from the local specification_sha256()"}
+    # The hash line alone lifts nothing: every bound repository file must be published there too.
+    paths, reason = _bound_paths()
+    if paths is None:
+        return {**out, "reason": reason}
+    paths = sorted({*paths, *extra})
+    out["bound_files"] = len(paths)
+    problems = unpublished_files(fresh, commit, paths, where=where)
+    out["unpublished_bound_files"] = problems
+    if problems:
+        return {**out, "reason": f"{len(problems)} bound file(s) are not identical on {where}: "
+                                 + "; ".join(problems[:5]) + (" ..." if len(problems) > 5 else "")}
+    return {**out, "ok": True}
 
 
-def _phase2() -> dict:
-    out = {"lifted": False, "reason": "", "tag": FREEZE_TAG, "tag_object": None, "verify": None}
+def _phase1() -> dict:
+    """Phase 1 against ``main``'s tip on the study repository (the verified freeze tag is the other route)."""
+    out = {"lifted": False, "via": None, "reason": "", "origin_main": None, "spec_blob": None,
+           "spec_sha256_pushed": None, "spec_sha256_local": None, "fetched_from": None,
+           "bound_files": None, "unpublished_bound_files": None}
+    url, reason = _origin_url()
+    if url is None:
+        return {**out, "reason": reason}
+    out["fetched_from"] = url
+    where = f"{REMOTE}/{BRANCH}"
+    with tempfile.TemporaryDirectory(prefix="foul-lock-") as scratch:
+        fresh = _clone_tip(url, Path(scratch))
+        if fresh is None:
+            return {**out, "reason": f"git fetch {REMOTE} {BRANCH} failed"}
+        commit = _git("rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}^{{commit}}", cwd=fresh)
+        if commit is None:
+            return {**out, "reason": f"{where} does not resolve"}
+        out["origin_main"] = commit.strip()
+        check = _published(fresh, out["origin_main"], where)
+    out.update({k: v for k, v in check.items() if k not in ("ok", "reason")})
+    if not check["ok"]:
+        return {**out, "reason": check["reason"]}
+    return {**out, "lifted": True, "via": where,
+            "reason": "pushed specification matches the local specification hash and every bound file is identical "
+                      f"on {where}"}
+
+
+def _freeze_tag() -> dict:
+    """The freeze tag on the study repository, verified by this module (Stage 3 review, 2026-12-11).
+
+    ``ls-remote`` finds the tag; the commit it names is cloned (bare, depth 1, blobs on demand) into a fresh
+    temporary directory with the hardened git and must be the commit ``ls-remote`` listed. Verified only when
+    that commit publishes this checkout's specification (``_published``: its spec line equals the local
+    ``specification_sha256()`` and every bound repository path is identical there) AND the gatekeepers
+    (``FREEZE_GATEKEEPER_PATHS``: ``foul_freeze``, ``foul_lock``, ``foul_guard``) and the freeze manifest are
+    regular files identical to their blobs at the tag. A local manifest, a local edit to a gatekeeper or a tag on
+    a commit without a manifest therefore verifies nothing.
+    """
+    out = {"verified": False, "reason": "", "tag": FREEZE_TAG, "tag_object": None, "tag_commit": None,
+           "spec_sha256_pushed": None, "spec_sha256_local": None, "bound_files": None,
+           "unpublished_bound_files": None}
     url, reason = _origin_url()
     if url is None:
         return {**out, "reason": reason}
     ref = f"refs/tags/{FREEZE_TAG}"
+    where = f"{REMOTE} tag {FREEZE_TAG}"
     with tempfile.TemporaryDirectory(prefix="foul-lock-") as scratch:  # outside this checkout and its config
-        listing = _git("ls-remote", "--tags", url, ref, timeout=FETCH_TIMEOUT, cwd=scratch)
-    if listing is None:
-        return {**out, "reason": f"git ls-remote {REMOTE} failed"}
-    found = [line.split("\t")[0] for line in listing.splitlines() if line.split("\t")[-1] == ref]
-    if len(found) != 1:
-        return {**out, "reason": f"tag {FREEZE_TAG} is not on {REMOTE}"}
-    out["tag_object"] = found[0]
+        listing = _git("ls-remote", "--tags", url, ref, f"{ref}^{{}}", timeout=FETCH_TIMEOUT, cwd=scratch)
+        if listing is None:
+            return {**out, "reason": f"git ls-remote {REMOTE} failed"}
+        refs: dict[str, list[str]] = {}
+        for line in listing.splitlines():
+            oid, tab, name = line.partition("\t")
+            if tab:
+                refs.setdefault(name, []).append(oid)
+        if len(refs.get(ref, ())) != 1:
+            return {**out, "reason": f"tag {FREEZE_TAG} is not on {REMOTE}"}
+        out["tag_object"] = refs[ref][0]
+        peeled = refs.get(f"{ref}^{{}}", [out["tag_object"]])
+        if len(peeled) != 1 or not all(_OID.fullmatch(o) for o in (out["tag_object"], peeled[0])):
+            return {**out, "reason": "ls-remote returned a malformed tag listing"}
+        fresh = _clone_tag(url, Path(scratch))
+        if fresh is None:
+            return {**out, "reason": f"git clone of {FREEZE_TAG} from {REMOTE} failed"}
+        commit = _git("rev-parse", "--verify", "--quiet", "HEAD^{commit}", cwd=fresh)
+        if commit is None or commit.strip() != peeled[0]:
+            return {**out, "reason": f"tag {FREEZE_TAG} on {REMOTE} does not resolve to the commit ls-remote listed"}
+        out["tag_commit"] = commit.strip()
+        check = _published(fresh, out["tag_commit"], where, extra=(*FREEZE_GATEKEEPER_PATHS, FREEZE_MANIFEST))
+    out.update({k: check[k] for k in ("spec_sha256_pushed", "spec_sha256_local", "bound_files",
+                                      "unpublished_bound_files")})
+    if not check["ok"]:
+        return {**out, "reason": check["reason"]}
+    return {**out, "verified": True,
+            "reason": f"{where} publishes the local specification, every bound file, the gatekeepers and the manifest"}
+
+
+def _phase2(tag: dict) -> dict:
+    out = {"lifted": False, "reason": "", "tag": FREEZE_TAG, "tag_object": tag.get("tag_object"),
+           "tag_commit": tag.get("tag_commit"), "verify": None}
+    if not tag.get("verified"):
+        return {**out, "reason": tag.get("reason") or f"tag {FREEZE_TAG} is not verified"}
     module, reason = _import_optional(FREEZE_MODULE)
     if module is None:
         return {**out, "reason": reason}
+    # The module that runs must be the file compared with the tag (never another copy on sys.path).
+    expected = os.path.realpath(os.path.join(REPO_ROOT, FREEZE_GATEKEEPER_PATHS[0]))
+    loaded = getattr(module, "__file__", None)
+    if not isinstance(loaded, str) or os.path.realpath(loaded) != expected:
+        return {**out, "reason": f"{FREEZE_MODULE} was not loaded from {FREEZE_GATEKEEPER_PATHS[0]} of this checkout"}
     func = getattr(module, "verify", None)
     if not callable(func):
         return {**out, "reason": f"{FREEZE_MODULE}.verify is missing"}
@@ -353,16 +560,28 @@ def _phase2() -> dict:
     out["verify"] = result is True
     if result is not True:
         return {**out, "reason": f"{FREEZE_MODULE}.verify() did not return True"}
-    return {**out, "lifted": True, "reason": "freeze tag on origin and foul_freeze.verify() is True"}
+    return {**out, "lifted": True, "reason": "verified freeze tag on origin and foul_freeze.verify() is True"}
 
 
 def lock_state() -> dict:
-    """The outcome lock now, derived from git (for receipts). Fails closed on any error."""
-    phase1 = _phase1()
+    """The outcome lock now, derived from git (for receipts). Fails closed on any error.
+
+    Phase 1 lifts through ``main``'s tip or through the verified freeze tag (``_freeze_tag``): after the freeze,
+    a clean checkout of the tag is self-sufficient, so later edits on ``main`` (including to bound files) do not
+    lock it again. Phase 2 needs the verified tag and ``foul_freeze.verify()``.
+    """
+    main = _phase1()
+    tag = _freeze_tag()
+    phase1 = dict(main)
+    if not main["lifted"] and tag["verified"]:
+        phase1.update(lifted=True, via=f"{REMOTE} tag {FREEZE_TAG}",
+                      reason=f"the verified freeze tag publishes the local specification and every bound file "
+                             f"({REMOTE}/{BRANCH}: {main['reason']})")
     if phase1["lifted"]:
-        phase2 = _phase2()
+        phase2 = _phase2(tag)
     else:
-        phase2 = {"lifted": False, "reason": "not evaluated: phase 1 is in force", "tag": FREEZE_TAG}
+        phase2 = {"lifted": False, "reason": "not evaluated: phase 1 is in force", "tag": FREEZE_TAG,
+                  "tag_object": tag.get("tag_object"), "tag_commit": tag.get("tag_commit"), "verify": None}
     if not phase1["lifted"]:
         phase, locked = 1, tuple(foul_archives.PROTECTED_PHASE1)
     elif not phase2["lifted"]:
@@ -373,7 +592,7 @@ def lock_state() -> dict:
     return {
         "lock_version": LOCK_VERSION, "phase_in_force": phase, "locked_seasons": list(locked),
         "readable_seasons": [s for s in SEASONS if s not in locked], "always_readable": list(ALWAYS_READABLE),
-        "phase1": phase1, "phase2": phase2, "repo_head": head.strip() if head else None,
+        "phase1": phase1, "phase2": phase2, "freeze_tag": tag, "repo_head": head.strip() if head else None,
         "git_executable": git_executable(),
         "checked_at_utc": _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }

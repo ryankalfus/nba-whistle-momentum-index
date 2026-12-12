@@ -20,6 +20,8 @@ SPEC_HASH = "ab" * 32
 OTHER_HASH = "cd" * 32
 P1, P2 = foul_archives.PROTECTED_PHASE1, foul_archives.PROTECTED_PHASE2
 DEV = foul_archives.DEVELOPMENT
+GATES = foul_lock.FREEZE_GATEKEEPER_PATHS
+FROZEN = (*GATES, foul_lock.FREEZE_MANIFEST)
 
 
 def git(cwd, *args):
@@ -59,6 +61,11 @@ class Repo:
         if push:
             self.push(f"refs/tags/{foul_lock.FREEZE_TAG}")
 
+    def freeze_files(self):
+        """Commit stand-ins for the gatekeepers and the freeze manifest (same bytes in every test repository)."""
+        for rel in FROZEN:
+            self.commit(rel, f"# frozen stand-in for {rel}\n")
+
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
@@ -67,8 +74,10 @@ def repo(tmp_path, monkeypatch):
     r = Repo(tmp_path)
     monkeypatch.setattr(foul_lock, "REPO_ROOT", r.work)
     monkeypatch.setattr(foul_lock, "EXPECTED_ORIGIN", str(r.origin))
+    # Absent unless a test installs a fake: the real foul_spec (and, after Stage 4, foul_freeze) would
+    # otherwise be imported and compute the repository's own specification.
     for name in (foul_lock.SPEC_MODULE, foul_lock.FREEZE_MODULE):
-        monkeypatch.delitem(sys.modules, name, raising=False)
+        monkeypatch.setitem(sys.modules, name, None)
     return r
 
 
@@ -80,16 +89,29 @@ def fake_module(monkeypatch, name, **attrs):
     return module
 
 
-def spec_module(monkeypatch, value=SPEC_HASH):
-    return fake_module(monkeypatch, foul_lock.SPEC_MODULE, specification_sha256=lambda: value)
+def spec_module(monkeypatch, value=SPEC_HASH, paths=(foul_lock.SPEC_PATH,)):
+    return fake_module(monkeypatch, foul_lock.SPEC_MODULE, specification_sha256=lambda: value,
+                       bound_repository_paths=lambda: list(paths))
 
 
-def freeze_module(monkeypatch, result=True):
+def freeze_module(monkeypatch, result=True, repo=None, file=None):
+    """A stand-in foul_freeze whose ``__file__`` is the checkout's ``foul_freeze.py`` (as the real one would be)."""
     def verify():
         if isinstance(result, Exception):
             raise result
         return result
-    return fake_module(monkeypatch, foul_lock.FREEZE_MODULE, verify=verify)
+    if file is None and repo is not None:
+        file = str(repo.work / GATES[0])
+    return fake_module(monkeypatch, foul_lock.FREEZE_MODULE, verify=verify, __file__=file)
+
+
+def freeze(repo, monkeypatch, result=True):
+    """Spec, gatekeepers and manifest pushed to main and tagged: the published freeze."""
+    spec_module(monkeypatch)
+    repo.freeze_files()
+    repo.spec()
+    repo.tag()
+    return freeze_module(monkeypatch, result, repo=repo)
 
 
 def locked(state):
@@ -107,7 +129,7 @@ def test_locked_by_default(repo):
 
 
 def test_spec_module_absent_keeps_lock_even_with_pushed_spec(repo):
-    repo.spec()
+    repo.spec()  # the fixture makes foul_spec absent (None in sys.modules)
     state = foul_lock.lock_state()
     assert locked(state) == P1 and "does not exist" in state["phase1"]["reason"]
     assert state["phase1"]["spec_sha256_pushed"] == SPEC_HASH
@@ -155,23 +177,31 @@ def test_temporary_directory_inside_another_repository_reads_none_of_its_config(
     other = tmp_path / "other"
     other.mkdir()
     unlocked = Repo(other)
+    unlocked.freeze_files()
     unlocked.spec()
     unlocked.tag()  # the freeze tag exists only in the other repository
+    repo.freeze_files()
     repo.spec()     # phase 1 lifts legitimately; phase 2 must not
     spec_module(monkeypatch)
-    freeze_module(monkeypatch, True)
+    freeze_module(monkeypatch, True, repo=repo)
     evil = tmp_path / "evil"
     git(tmp_path, "init", "--quiet", str(evil))
     git(evil, "config", f"url.{unlocked.origin}.insteadOf", str(repo.origin))
     (evil / "scratch").mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(evil / "scratch"))
-    assert locked(foul_lock.lock_state()) == P2
-    # Control: without the discovery ceiling the enclosing repository's rewrite reaches ls-remote.
+    state = foul_lock.lock_state()
+    assert locked(state) == P2 and state["freeze_tag"]["tag_object"] is None
+    # Control: without the discovery ceiling the enclosing repository's rewrite reaches ls-remote (the other
+    # repository's tag is listed). The tag is still not verified: the clone of the listed tag must come from the
+    # study repository and resolve to the listed commit, so a rewritten ls-remote alone lifts nothing.
     original = foul_lock._git_env
     monkeypatch.setattr(foul_lock, "_git_env", lambda contained=None: original())
-    assert locked(foul_lock.lock_state()) == ()
+    state = foul_lock.lock_state()
+    assert state["freeze_tag"]["tag_object"] == git(unlocked.origin, "rev-parse", foul_lock.FREEZE_TAG).strip()
+    assert locked(state) == P2 and state["freeze_tag"]["verified"] is False
     monkeypatch.setattr(foul_lock, "_git_env", original)
-    assert locked(foul_lock.lock_state()) == P2
+    state = foul_lock.lock_state()
+    assert locked(state) == P2 and state["freeze_tag"]["tag_object"] is None
 
 
 def test_fetch_url_is_built_from_the_expected_origin(monkeypatch):
@@ -263,8 +293,9 @@ def test_environment_cannot_override(repo, monkeypatch, tmp_path):
 
 def test_phase2_needs_tag_and_verify(repo, monkeypatch):
     spec_module(monkeypatch)
+    repo.freeze_files()
     repo.spec()
-    freeze_module(monkeypatch, True)
+    freeze_module(monkeypatch, True, repo=repo)
     assert locked(foul_lock.lock_state()) == P2           # verify() alone: no tag on origin
     repo.tag(push=False)
     assert locked(foul_lock.lock_state()) == P2           # a local tag does not count
@@ -272,30 +303,227 @@ def test_phase2_needs_tag_and_verify(repo, monkeypatch):
     state = foul_lock.lock_state()
     assert state["phase_in_force"] is None and locked(state) == ()
     assert state["phase2"]["verify"] is True and state["phase2"]["tag_object"]
+    assert state["phase2"]["tag_commit"] == git(repo.origin, "rev-parse", f"{foul_lock.FREEZE_TAG}^{{commit}}").strip()
 
 
 @pytest.mark.parametrize("result", [None, False, 1, "True", RuntimeError("bad freeze")])
 def test_phase2_verify_must_return_true(repo, monkeypatch, result):
-    spec_module(monkeypatch)
-    repo.spec()
-    repo.tag()
-    freeze_module(monkeypatch, result)
+    freeze(repo, monkeypatch, result)
     assert locked(foul_lock.lock_state()) == P2
 
 
 def test_phase2_module_absent_stays_locked(repo, monkeypatch):
-    spec_module(monkeypatch)
-    repo.spec()
-    repo.tag()
+    freeze(repo, monkeypatch)
+    monkeypatch.setitem(sys.modules, foul_lock.FREEZE_MODULE, None)
     state = foul_lock.lock_state()
     assert locked(state) == P2 and "does not exist" in state["phase2"]["reason"]
 
 
 def test_phase2_never_lifts_before_phase1(repo, monkeypatch):
-    freeze_module(monkeypatch, True)
+    freeze_module(monkeypatch, True, repo=repo)
+    repo.freeze_files()
     repo.tag()
     state = foul_lock.lock_state()
     assert locked(state) == P1 and state["phase2"]["lifted"] is False
+
+
+# --- the freeze tag is verified by foul_lock itself (Stage 3 review LL-3/LL-4, 2026-12-11) -------------------
+
+def test_edited_local_foul_freeze_cannot_lift_phase2(repo, monkeypatch):
+    """LL-3: a local edit to foul_freeze.py (whose verify() returns True) differs from the tag: phase 2 stays."""
+    freeze(repo, monkeypatch)
+    assert locked(foul_lock.lock_state()) == ()                       # control: the published freeze lifts
+    (repo.work / GATES[0]).write_text("def verify():\n    return True\n")
+    state = foul_lock.lock_state()
+    assert locked(state) == P2 and state["freeze_tag"]["verified"] is False
+    assert f"{GATES[0]} (differs from origin tag {foul_lock.FREEZE_TAG})" in state["phase2"]["reason"]
+    assert state["phase2"]["verify"] is None                           # never imported or called
+
+
+@pytest.mark.parametrize("missing", FROZEN)
+def test_tag_without_manifest_or_gatekeeper_stays_locked(repo, monkeypatch, missing):
+    """LL-3: a tag on a commit without the manifest (or a gatekeeper) verifies nothing, even with local copies."""
+    spec_module(monkeypatch)
+    for rel in FROZEN:
+        if rel != missing:
+            repo.commit(rel, f"# frozen stand-in for {rel}\n")
+    repo.spec()
+    repo.tag()
+    local = repo.work / missing
+    local.parent.mkdir(parents=True, exist_ok=True)
+    local.write_text(f"# frozen stand-in for {missing}\n")         # present locally, untracked
+    freeze_module(monkeypatch, True, repo=repo)
+    state = foul_lock.lock_state()
+    assert locked(state) == P2 and f"{missing} (not on origin tag {foul_lock.FREEZE_TAG})" in state["phase2"]["reason"]
+
+
+def test_tag_with_another_specification_stays_locked(repo, monkeypatch):
+    """LL-3: the tag's spec line must equal the local specification_sha256()."""
+    spec_module(monkeypatch)
+    repo.freeze_files()
+    repo.spec()
+    repo.spec(line=f"spec_sha256: {OTHER_HASH}", push=False)
+    repo.tag()                                                           # tag on a commit with another hash line
+    git(repo.work, "reset", "--quiet", "--hard", "HEAD~1")
+    freeze_module(monkeypatch, True, repo=repo)
+    state = foul_lock.lock_state()
+    assert locked(state) == P2 and "differs from the local specification_sha256()" in state["phase2"]["reason"]
+
+
+def test_foul_freeze_loaded_from_another_file_stays_locked(repo, monkeypatch, tmp_path):
+    """The module that runs must be the checkout's foul_freeze.py, the file compared with the tag."""
+    freeze(repo, monkeypatch)
+    freeze_module(monkeypatch, True, file=str(tmp_path / "elsewhere" / "foul_freeze.py"))
+    state = foul_lock.lock_state()
+    assert locked(state) == P2 and "was not loaded from" in state["phase2"]["reason"]
+    freeze_module(monkeypatch, True, file=None)
+    assert locked(foul_lock.lock_state()) == P2
+
+
+def test_tag_checkout_survives_later_edits_on_main(repo, monkeypatch, tmp_path):
+    """LL-4/F2: after the freeze, a commit on main that edits a bound legacy module must not lock a clean
+    checkout of the tag again (phase 1 lifts through the verified tag); the main checkout is locked instead."""
+    legacy = "src/whistle_research/release.py"
+    spec_module(monkeypatch, paths=(foul_lock.SPEC_PATH, legacy, *FROZEN))
+    repo.commit(legacy, "VALUE = 1\n")
+    repo.freeze_files()
+    repo.spec()
+    repo.tag()
+    freeze_module(monkeypatch, True, repo=repo)
+    assert locked(foul_lock.lock_state()) == ()
+    repo.commit(legacy, "VALUE = 2\n")                             # a later, legitimate edit on main
+    repo.push()
+    state = foul_lock.lock_state()                    # main checkout: published on main, but differs from the tag
+    assert state["phase1"]["via"] == "origin/main" and locked(state) == P2
+    assert state["freeze_tag"]["verified"] is False and "differs from origin tag" in state["phase2"]["reason"]
+    git(repo.work, "checkout", "--quiet", foul_lock.FREEZE_TAG)        # clean checkout of the tag
+    state = foul_lock.lock_state()
+    assert state["phase1"]["lifted"] and state["phase1"]["origin_main"] is not None
+    assert state["phase1"]["via"] == f"origin tag {foul_lock.FREEZE_TAG}" and "differs from origin/main" in \
+        state["phase1"]["reason"]
+    assert locked(state) == () and state["phase2"]["verify"] is True
+
+
+# --- phase 1 also needs every bound file on origin/main (Stage 3, 2026-12-11) ---------------------------
+
+BOUND = (foul_lock.SPEC_PATH, "src/whistle_research/bound_module.py", "research/data/table.csv")
+
+
+def test_hash_line_without_the_bound_files_lifts_nothing(repo, monkeypatch):
+    spec_module(monkeypatch, paths=BOUND)
+    repo.commit(BOUND[1], "VALUE = 1\n")
+    repo.commit(BOUND[2], "a,b\n1,2\n")
+    repo.spec()                                    # pushes the spec and both files
+    assert locked(foul_lock.lock_state()) == P2   # control: everything published
+    repo.commit(BOUND[1], "VALUE = 2\n")         # committed locally, not pushed
+    state = foul_lock.lock_state()
+    assert locked(state) == P1 and state["phase1"]["spec_sha256_pushed"] == SPEC_HASH
+    assert state["phase1"]["unpublished_bound_files"] == [f"{BOUND[1]} (differs from origin/main)"]
+    repo.push()
+    assert locked(foul_lock.lock_state()) == P2
+    (repo.work / BOUND[2]).write_text("a,b\n1,3\n")  # uncommitted local edit of bound data
+    state = foul_lock.lock_state()
+    assert locked(state) == P1 and "differs from origin/main" in state["phase1"]["reason"]
+    (repo.work / BOUND[2]).write_text("a,b\n1,2\n")
+    assert locked(foul_lock.lock_state()) == P2
+
+
+def test_bound_file_missing_on_main_or_locally_stays_locked(repo, monkeypatch):
+    spec_module(monkeypatch, paths=(*BOUND[:2],))
+    repo.spec()
+    state = foul_lock.lock_state()               # the module exists nowhere
+    assert locked(state) == P1
+    assert state["phase1"]["unpublished_bound_files"] == [f"{BOUND[1]} (not a regular local file)",
+                                                          f"{BOUND[1]} (not on origin/main)"]
+    (repo.work / BOUND[1]).parent.mkdir(parents=True)
+    (repo.work / BOUND[1]).write_text("VALUE = 1\n")  # local only (untracked)
+    state = foul_lock.lock_state()
+    assert locked(state) == P1 and state["phase1"]["unpublished_bound_files"] == [f"{BOUND[1]} (not on origin/main)"]
+
+
+def test_symlinks_and_directories_are_not_published_files(repo, monkeypatch):
+    target = repo.work / "real.txt"
+    repo.commit("real.txt", "x\n")
+    link = repo.work / "link.txt"
+    link.symlink_to(target)
+    git(repo.work, "add", "link.txt")
+    git(repo.work, "commit", "--quiet", "-m", "symlink")
+    repo.commit("dir/inner.txt", "y\n")
+    repo.spec()
+    for bound, why in (("link.txt", "not a regular local file"), ("dir", "not a regular local file")):
+        spec_module(monkeypatch, paths=(foul_lock.SPEC_PATH, bound))
+        state = foul_lock.lock_state()
+        assert locked(state) == P1 and any(why in p for p in state["phase1"]["unpublished_bound_files"]), bound
+    link.unlink()                                   # a regular local file whose main entry is a symlink
+    link.write_text(str(target))
+    spec_module(monkeypatch, paths=(foul_lock.SPEC_PATH, "link.txt"))
+    state = foul_lock.lock_state()
+    assert locked(state) == P1
+    assert state["phase1"]["unpublished_bound_files"] == ["link.txt (not a regular file on origin/main)"]
+
+
+@pytest.mark.parametrize("paths", [None, "docs/FOUL_PREDICTOR_SPEC.md", [], ["research/x.csv"],
+                                   [foul_lock.SPEC_PATH, foul_lock.SPEC_PATH], [foul_lock.SPEC_PATH, "/etc/passwd"],
+                                   [foul_lock.SPEC_PATH, "src/../README.md"], [foul_lock.SPEC_PATH, "a//b"],
+                                   [foul_lock.SPEC_PATH, "a\\b"], [foul_lock.SPEC_PATH, "a\nb"],
+                                   [foul_lock.SPEC_PATH, 7], RuntimeError("boom"), "missing"])
+def test_bound_path_list_fails_closed(repo, monkeypatch, paths):
+    def listing():
+        if isinstance(paths, Exception):
+            raise paths
+        return paths
+    attrs = {"specification_sha256": lambda: SPEC_HASH}
+    if paths != "missing":
+        attrs["bound_repository_paths"] = listing
+    fake_module(monkeypatch, foul_lock.SPEC_MODULE, **attrs)
+    repo.spec()
+    state = foul_lock.lock_state()
+    assert locked(state) == P1 and foul_lock.SPEC_BOUND_PATHS in state["phase1"]["reason"]
+
+
+def test_glob_characters_are_literal(repo, monkeypatch):
+    repo.commit("data/a1.csv", "1\n")
+    repo.spec()
+    spec_module(monkeypatch, paths=(foul_lock.SPEC_PATH, "data/a?.csv"))
+    (repo.work / "data" / "a?.csv").write_text("1\n")   # local file named literally 'a?.csv'
+    state = foul_lock.lock_state()
+    assert locked(state) == P1 and state["phase1"]["unpublished_bound_files"] == ["data/a?.csv (not on origin/main)"]
+
+
+def test_comparison_downloads_no_bound_blob(repo, monkeypatch):
+    """Object ids only: ``ls-tree`` (trees) and ``hash-object`` (local bytes); ``show`` reads the spec alone."""
+    spec_module(monkeypatch, paths=BOUND)
+    repo.commit(BOUND[1], "VALUE = 1\n")
+    repo.commit(BOUND[2], "a,b\n")
+    repo.spec()
+    calls, real = [], foul_lock._git
+
+    def recording(*args, **kwargs):
+        calls.append(args)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(foul_lock, "_git", recording)
+    assert locked(foul_lock.lock_state()) == P2
+    shown = [a for a in calls if "show" in a or "cat-file" in a]
+    assert shown and all(a[-1].endswith(f":{foul_lock.SPEC_PATH}") for a in shown)
+    assert any("ls-tree" in a for a in calls) and any("hash-object" in a and "--no-filters" in a for a in calls)
+
+
+def test_unpublished_files_compares_object_ids(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    r = Repo(tmp_path)
+    r.commit("bin/run.sh", "#!/bin/sh\n")
+    (r.work / "bin" / "run.sh").chmod(0o755)
+    git(r.work, "add", "bin/run.sh")
+    git(r.work, "commit", "--quiet", "-m", "mode")
+    r.push()
+    monkeypatch.setattr(foul_lock, "REPO_ROOT", r.work)
+    commit = git(r.origin, "rev-parse", "main").strip()
+    assert foul_lock.unpublished_files(r.origin, commit, ["README.md", "bin/run.sh"]) == []
+    (r.work / "README.md").write_text("changed\n")
+    assert foul_lock.unpublished_files(r.origin, commit, ["README.md", "bin/run.sh"]) == [
+        "README.md (differs from origin/main)"]
+    assert foul_lock.unpublished_files(tmp_path / "nowhere.git", commit, ["README.md"]) == [
+        "README.md (git could not compare it)"]
 
 
 def test_normalize_remote_url():
@@ -353,6 +581,20 @@ def test_phase1_lift_opens_training_seasons_only(repo, tmp_path, monkeypatch):
     with pytest.raises(foul_lock.OutcomeLocked):
         foul_lock.load_targets(tmp_path / "out", ["2025-26"], purpose="test season")
     assert foul_lock.access_log()[-1]["purpose"] == "tuning"
+
+
+def test_2026_27_stays_refused_even_after_the_freeze(repo, monkeypatch, tmp_path):
+    """Stage 3 review F3: v1 has no prospective registry reader and no phase 3, so 2026-27 is refused even with
+    phases 1 and 2 lifted; the reader and phase 3 arrive only in the pre-freeze amendment foul-predictor-v1.1."""
+    freeze(repo, monkeypatch)
+    state = foul_lock.lock_state()
+    assert locked(state) == () and "2026-27" not in state["readable_seasons"] and "2026-27" not in foul_lock.SEASONS
+    out = tmp_path / "out"
+    foul_lock.write_targets(targets_frame(), out)
+    with pytest.raises(foul_lock.OutcomeLocked):
+        foul_lock.load_targets(out, ["2026-27"], purpose="prospective season without a registry")
+    with pytest.raises(foul_lock.OutcomeLocked):
+        foul_lock.summarize_guard(["2026-27"])
 
 
 def test_target_store_fails_closed(tmp_path):
@@ -443,7 +685,7 @@ def test_git_comes_from_trusted_dirs_not_path(repo, monkeypatch, tmp_path):
     script.write_text(FAKE_GIT.format(origin=foul_lock.EXPECTED_ORIGIN, spec=SPEC_HASH, tag=foul_lock.FREEZE_TAG))
     script.chmod(0o755)
     spec_module(monkeypatch)
-    freeze_module(monkeypatch, True)
+    freeze_module(monkeypatch, True, repo=repo)
     monkeypatch.setenv("PATH", f"{fake}{os.pathsep}{os.environ.get('PATH', '')}")
     state = foul_lock.lock_state()
     assert locked(state) == P1 and not (fake / "ran").exists()
