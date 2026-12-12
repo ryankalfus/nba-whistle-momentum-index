@@ -23,7 +23,7 @@ def environment() -> dict:
         "system": platform.system(),
         "machine": platform.machine(),
         "dependencies": packages,
-        "research_status": "development; independent reconstruction audit pending",
+        "research_status": "development; reconstruction checked by automated parser, cross-feed and lineup audits",
     }
 
 
