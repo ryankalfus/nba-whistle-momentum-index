@@ -306,7 +306,11 @@ def test_spec_declares_the_stage2_copy_rule_and_fails_closed_on_a_mismatch(monke
     assert rule["allowed_files"] == [f"{foul_spec.STAGE2_RUN_DIR}/{run}.console.log"
                                      for run in foul_guard.CURRENT_STAGE2_RUNS]
     assert foul_spec.STAGE2_DIR in rule["allowed_dirs"] and foul_spec.STAGE1_DIR in rule["allowed_dirs"]
-    assert set(rule["names"]) >= {"index.npz", "lineups.pkl", "crowd_report.json", "alignment.json"}
+    assert set(rule["names"]) >= {"index*.npz*", "lineups*.pkl*", "crowd_report*.json*", "alignment*.json*"}
+    assert rule["allowed_layouts"][foul_spec.STAGE1_DIR] == "source"
+    assert rule["prospective_receipts"] == ["foul_prospective.py:verify_stage2", "foul_sequences.py:load_index"]
+    review = foul_spec.amendment_rule()["amendments"][0]["additions"][1]
+    assert review["date"] == "2026-12-12" and "location" in " ".join(review["changes"])
     text = (foul_spec.ROOT / foul_spec.SPEC_DOC).read_text(encoding="utf-8")
     log = text.split("## Amendment log")[1]
     assert "2026-12-12" in log and "output/foul-study/stage4dev" in log and "Stage2CopyAccess" in log
@@ -320,11 +324,18 @@ def test_spec_declares_the_stage2_copy_rule_and_fails_closed_on_a_mismatch(monke
                         ("PROSPECTIVE_STAGE2_DIRS", ("state", "features")),
                         ("PROSPECTIVE_BUILD_SCHEMA", "other"),
                         ("STAGE2_BUILDERS", (*guard.STAGE2_BUILDERS, ("foul_lock.py", "load_targets"))),
-                        ("STAGE2_BUILDERS", (*guard.STAGE2_BUILDERS, ("foul_state.py", "absent")))):
+                        ("STAGE2_BUILDERS", (*guard.STAGE2_BUILDERS, ("foul_state.py", "absent"))),
+                        ("STAGE2_ALLOWED_LAYOUTS", {**guard.STAGE2_ALLOWED_LAYOUTS, foul_spec.STAGE1_DIR: "run"}),
+                        ("PROSPECTIVE_RECEIPT_READERS", (*guard.PROSPECTIVE_RECEIPT_READERS,
+                                                         ("foul_lock.py", "load_targets")))):
         with monkeypatch.context() as patch:
             patch.setattr(guard, name, value)
             with pytest.raises(foul_spec.SpecError):
                 foul_spec._check_stage2_copy_rule(guard, prospective)
+    with monkeypatch.context() as patch:   # the build record must carry its location
+        patch.setattr(prospective, "BUILD_KEYS", tuple(k for k in prospective.BUILD_KEYS if k != "location"))
+        with pytest.raises(foul_spec.SpecError):
+            foul_spec._check_stage2_copy_rule(guard, prospective)
 
 
 def test_2026_27_is_protected_before_phase_3_in_the_guard_and_the_report():
@@ -658,7 +669,9 @@ def test_build_stage1_record_build_stage2_and_verify_end_to_end(prospective_worl
         assert fp.main(["--root", str(root), "--build-stage2", str(root / "s1"), str(out)]) == 0
         record = json.loads(capsys.readouterr().out)
         assert record["seasons"] == ["2020-21", "2026-27"] and record["stage1"] == block
+        foul_guard.uninstall()   # the test inspects its synthetic receipt (foul_guard admits only registered readers)
         features_receipt = json.loads((out / "features" / "receipt.json").read_text())
+        foul_guard.install()
         assert ["2026-12-15", HOME, AWAY] in features_receipt["constants"]["cup_finals"]
         source = features_receipt["constants"]["cup_finals_source"]
         assert source.startswith(bound_source) and source.endswith(CUP_SOURCE) and "2026-27" in source
@@ -727,22 +740,35 @@ def test_stage2_copy_guard_lets_the_frozen_builders_build_and_refuses_copies(pro
                               root / "bound_reference" / "metadata" / foul_metadata.PBP_DIAGNOSTICS_FILE,
                               root / "output" / "features_from_unbound_state")
         assert not (root / "output" / "features_from_unbound_state").exists()
+        # v1.1 guard review (COV-6): the record binds the build's place, and its receipts are read only by the
+        # registered readers (verify_stage2 above, SequenceStore.load_index here, the builders while writing).
+        assert record["location"] == "output/foul-study/prospective/s2" == foul_guard.checkout_location(out)
+        assert len(foul_sequences.SequenceStore.load_index(out / "sequences", verify=True)) > 0
+        for rel in ("state/receipt.json", "features/receipt.json"):
+            with pytest.raises(foul_guard.Stage2CopyAccess, match="read only by"):
+                (out / rel).read_bytes()
         foul_guard.uninstall()
         copy = root / "output" / "copied_build"
         shutil.copytree(out / "state", copy / "state")
         shutil.copytree(out / "sequences", copy / "sequences")
+        whole = root / "output" / "foul-study" / "prospective" / "s2_copy"
+        shutil.copytree(out, whole)                     # the record comes along
         foul_guard.install()
         for rel in ("state/receipt.json", "sequences/receipt.json", "sequences/index.npz"):
-            with pytest.raises(foul_guard.Stage2CopyAccess):
-                (copy / rel).read_bytes()
-        # A record that is not a build record does not make a directory a prospective build.
-        foul_guard.uninstall()
-        (copy / fp.BUILD_FILE).write_text(json.dumps({"schema": "other", "season": fp.SEASON,
-                                                      "registry_dir": fp.REGISTRY_DIR}))
-        foul_guard.install()
-        with pytest.raises(foul_guard.Stage2CopyAccess):
-            (copy / "state" / "receipt.json").read_bytes()
-        assert len(foul_guard.violations()) == 6
+            for build in (copy, whole):
+                with pytest.raises(foul_guard.Stage2CopyAccess, match="outside the bound"):
+                    (build / rel).read_bytes()
+        with pytest.raises(fp.ProspectiveError, match="copied or moved"):
+            fp.verify_stage2(root, whole)
+        # A record that is not a build record, or a forged one without location and receipts, binds nothing.
+        for forged in ({"schema": "other", "season": fp.SEASON, "registry_dir": fp.REGISTRY_DIR},
+                       {"schema": fp.BUILD_SCHEMA, "season": fp.SEASON, "registry_dir": fp.REGISTRY_DIR}):
+            foul_guard.uninstall()
+            (copy / fp.BUILD_FILE).write_text(json.dumps(forged))
+            foul_guard.install()
+            with pytest.raises(foul_guard.Stage2CopyAccess, match="outside the bound"):
+                (copy / "sequences" / "index.npz").read_bytes()
+        assert len(foul_guard.violations()) == 2 + 2 + 6 + 2
     finally:
         foul_guard.uninstall()
         foul_guard.reset_violations()

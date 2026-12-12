@@ -925,30 +925,48 @@ def _check_lock_seasons() -> None:
 
 
 def _stage2_copy_rule() -> dict:
-    """foul_guard's refusal of copies of Stage 2 outputs outside the bound runs (foul-predictor-v1.1, 2026-12-12)."""
+    """foul_guard's refusal of copies of Stage 2 outputs outside the bound runs (foul-predictor-v1.1, 2026-12-12, with
+    the guard review fixes of the same day)."""
     guard = foul_guard
     return {
-        "rule": "foul_guard refuses every outcome-bearing file a Stage 2 build writes anywhere under the repository "
+        "rule": "foul_guard refuses every outcome-bearing file a Stage 2 build writes in any checkout of this project "
                 "(stage2_artifact_kind; nothing is opened to decide) outside the allowed places, by name and "
                 "context so that Stage 4 model, runner, replay and freeze outputs are never refused; the "
                 "targets/<season>.pkl and locked/<table>/ rules, the superseded runs and the Stage 1 cohort rules "
-                "stay as they were",
+                "stay as they were, extended as below",
+        "checkouts": f"this module's own repository (compared by device and inode, so other spellings of it match) "
+                     f"or any directory holding {list(guard.CHECKOUT_MARKERS)} (lstat only) outside the system "
+                     f"temporary directory; superseded runs are refused relative to every checkout above a path, the "
+                     f"allowed places are judged relative to the innermost one",
         "names": list(guard.STAGE2_ARTIFACT_PATTERNS),
-        "receipts": f"{guard.STAGE2_RECEIPT_NAME} in a directory holding any of {list(guard.STAGE2_RUN_MARKERS)}",
-        "sanity_results": f"{guard.STAGE2_SANITY_RESULT} in a dev_sanity[_<suffix>] directory",
-        "build_logs": "<run>.console.log and s<N>_<run>.log, <run> one of state, features, sequences, crowd, "
-                      "dev_sanity (any _ or . suffix) or stage2*, and <builder>[_v<N>].log; report[_<suffix>] logs "
-                      "only beside a Stage 2 run directory or another Stage 2 build log",
+        "receipts": f"{guard.STAGE2_RECEIPT_PATTERN} in a directory holding any of {list(guard.STAGE2_RUN_MARKERS)} "
+                    f"or an entry matching {list(guard.STAGE2_MARKER_PATTERNS)}",
+        "sanity_results": f"{guard.STAGE2_SANITY_PATTERN} in a dev_sanity[_<suffix>] directory",
+        "build_logs": "<run>.console.<ext> and s<N>_<run>.<ext>, <run> one of state, features, sequences, crowd, "
+                      "dev_sanity (any _ or . suffix) or stage2*, and <builder>[_v<N>].<ext>, <ext> one of log, out, "
+                      "stdout, stderr, err (compressed or not); report[_<suffix>] logs only beside a Stage 2 run "
+                      "directory or another Stage 2 build log",
+        "archives": f"*.tar*, *.tgz, *.tbz, *.txz, *.zip and *.7z under {guard.STAGE2_ARCHIVE_SCOPE}/",
+        "season_tables": "any .pkl or .npz file (compressed or not) whose name holds a season label, wherever it "
+                         "lies, outside foul_lock's allow_target_files (foul_guard.is_season_table_file)",
         "allowed_dirs": list(guard.STAGE2_ALLOWED_DIRS),
+        "allowed_layouts": dict(guard.STAGE2_ALLOWED_LAYOUTS),
         "allowed_files": list(guard.STAGE2_ALLOWED_FILES),
-        "prospective_builds": f"the {list(guard.PROSPECTIVE_STAGE2_DIRS)} directories of a prospective Stage 2 "
-                              f"build (the nearest directory above holding a regular "
+        "allowance": "decided on the resolved path alone, in the innermost checkout above it, by exact path "
+                     "components: run = <file>, targets/<store file>, locked/<table>/<store file>; flat = <file>; "
+                     "source = <file>, cache/<file>",
+        "prospective_builds": f"the {list(guard.PROSPECTIVE_STAGE2_DIRS)} directories (run layout) of a prospective "
+                              f"Stage 2 build: the nearest directory above holds a regular "
                               f"{guard.PROSPECTIVE_BUILD_FILE} of schema {guard.PROSPECTIVE_BUILD_SCHEMA} for "
-                              f"{guard.PROSPECTIVE_SEASON} and {guard.PROSPECTIVE_REGISTRY_DIR})",
+                              f"{guard.PROSPECTIVE_SEASON} and {guard.PROSPECTIVE_REGISTRY_DIR} whose location is the "
+                              f"build directory's path in its checkout (foul_guard.checkout_location) and whose "
+                              f"receipts sha256 for that directory is the receipt's",
+        "prospective_receipts": [f"{name}:{function}" for name, function in guard.PROSPECTIVE_RECEIPT_READERS],
         "builders": [f"{name}:{function}" for name, function in guard.STAGE2_BUILDERS],
         "builder_rule": f"a registered builder on the call stack may open the files under the "
                         f"'{guard.STAGE2_BUILDER_OUTPUT_ARG}' directory it is writing (its own new run)",
         "not_inspected": list(guard.STAGE2_COPY_EXEMPT_DIRS),
+        "special_paths": [f"/{prefix}/" for prefix in guard.SPECIAL_PATH_PREFIXES],
     }
 
 
@@ -957,12 +975,17 @@ def _check_stage2_copy_rule(guard, prospective) -> None:
     declared_dirs = (*(f"{STAGE2_RUN_DIR}/{name}" for name in guard.CURRENT_STAGE2_RUNS), STAGE2_DIR,
                      stage1.METADATA_DIR.as_posix(), stage1.COHORT_DIR.as_posix(), STAGE1_DIR)
     declared_logs = tuple(f"{STAGE2_RUN_DIR}/{name}.console.log" for name in guard.CURRENT_STAGE2_RUNS)
+    declared_layouts = {**{f"{STAGE2_RUN_DIR}/{name}": "run" for name in guard.CURRENT_STAGE2_RUNS},
+                        STAGE2_DIR: "flat", stage1.METADATA_DIR.as_posix(): "flat",
+                        stage1.COHORT_DIR.as_posix(): "flat", STAGE1_DIR: "source"}
     if (guard.STAGE2_RUN_DIR != STAGE2_RUN_DIR or tuple(guard.STAGE2_ALLOWED_DIRS) != declared_dirs
             or tuple(guard.STAGE2_ALLOWED_FILES) != declared_logs or guard.STAGE2_REPORT_DIR != STAGE2_DIR
+            or dict(guard.STAGE2_ALLOWED_LAYOUTS) != declared_layouts
             or (guard.PROSPECTIVE_BUILD_FILE, guard.PROSPECTIVE_BUILD_SCHEMA) != PROSPECTIVE_BUILD
             or (prospective.BUILD_FILE, prospective.BUILD_SCHEMA) != PROSPECTIVE_BUILD
             or guard.PROSPECTIVE_REGISTRY_DIR != PROSPECTIVE_DIR
-            or tuple(guard.PROSPECTIVE_STAGE2_DIRS) != tuple(prospective.STAGE2_DIRS)):
+            or tuple(guard.PROSPECTIVE_STAGE2_DIRS) != tuple(prospective.STAGE2_DIRS)
+            or "location" not in prospective.BUILD_KEYS):
         raise SpecError("foul_guard's allowed places for Stage 2 outputs differ from the bound runs, the committed "
                         "report, the bound Stage 1 outputs or the prospective build layout")
     for name, function in guard.STAGE2_BUILDERS:
@@ -970,6 +993,13 @@ def _check_stage2_copy_rule(guard, prospective) -> None:
         if not callable(builder) or guard.STAGE2_BUILDER_OUTPUT_ARG not in inspect.signature(builder).parameters:
             raise SpecError(f"foul_guard's registered Stage 2 builder {name}:{function} does not take "
                             f"'{guard.STAGE2_BUILDER_OUTPUT_ARG}'")
+    sequences = _import("foul_sequences")
+    readers = {("foul_prospective.py", "verify_stage2"): getattr(prospective, "verify_stage2", None),
+               ("foul_sequences.py", "load_index"): getattr(getattr(sequences, "SequenceStore", None), "load_index",
+                                                            None)}
+    if set(guard.PROSPECTIVE_RECEIPT_READERS) != set(readers) or not all(callable(f) for f in readers.values()):
+        raise SpecError("foul_guard's readers of prospective build receipts are not foul_prospective.verify_stage2 "
+                        "and foul_sequences.SequenceStore.load_index")
 
 
 def _features_used(analyses: dict) -> set[str]:
@@ -1790,10 +1820,12 @@ def prospective_protocol() -> dict:
                       "season's pickle and padding budget depend on the other seasons written with it); "
                       "foul_prospective.bound_features_problems. Otherwise the build stops before "
                       "prospective_build.json is written, so no 2026-27 table of it can be read. "
-                      "prospective_build.json (foul-prospective-build-v1) records the registry, Stage 1 and "
-                      "builder hashes and the sha256 of every Stage 2 receipt and foul_lock manifest. verify_stage2 "
-                      "re-checks a build: those sha256s, every receipt ok and built by the module bytes on disk, and "
-                      "the chain registry -> state and sequences inputs -> features inputs",
+                      "prospective_build.json (foul-prospective-build-v1) records the build's location in its "
+                      "checkout (foul_guard.checkout_location; null outside every checkout), the registry, Stage 1 "
+                      "and builder hashes and the sha256 of every Stage 2 receipt and foul_lock manifest. "
+                      "verify_stage2 re-checks a build: its location (a copied or moved build does not verify), those "
+                      "sha256s, every receipt ok and built by the module bytes on disk, and the chain registry -> "
+                      "state and sequences inputs -> features inputs",
         "stage2_binding": "even after phase 3 lifts, foul_lock reads 2026-27 (load_targets, load_locked_frame, "
                           "load_locked_arrays) only from a directory of a prospective Stage 2 build that "
                           "foul_prospective.verify_stage2 accepts against the verified registry; the access record "
@@ -1962,7 +1994,41 @@ AMENDMENTS = (
               "layout, and every registered builder takes an output argument"],
           "unchanged": "every bound data file, the bytes of the Stage 1 and Stage 2 builders, and everything listed "
                        "as unchanged above; no protected outcome was read (the check over output/ and research/ "
-                       "used paths only)"}]},
+                       "used paths only)"},
+         {"date": "2026-12-12",
+          "reason": "a review of the first addition found that its rules held only inside the checkout foul_guard "
+                    "was imported from and only for one spelling of its path, that moved, renamed or compressed "
+                    "target and Stage 2 files, links out of allowed places, copies nested in them and forged or "
+                    "copied prospective build records were not refused, and that bz2, tokenize, posix.open, "
+                    "descriptor-relative opens and /.vol paths bypassed the guard",
+          "changes": [
+              "foul_guard: checkout_roots and checkout_location. The superseded-run and copy rules apply under every "
+              "checkout of this project above a path (the guard's own repository by device and inode, or a directory "
+              "with .git and src/whistle_research/foul_guard.py outside the system temporary directory), "
+              "superseded runs relative to each, allowed places relative to the innermost",
+              "foul_guard: is_season_table_file. Any .pkl or .npz file (compressed or not) whose name holds a season "
+              "label is refused wherever it lies, outside foul_lock's allow_target_files",
+              "foul_guard: the allowance is decided on the resolved path alone, by exact components, and only for "
+              "the entries each place holds (STAGE2_ALLOWED_LAYOUTS), so a link out of an allowed place or a copy "
+              "nested in one is refused",
+              "foul_guard: Stage 2 names match version infixes and compression suffixes (index*.npz*, "
+              "lineups*.pkl*, state*.pkl*, crowd_report*.json*, alignment*.json*, lineup_audit*.csv*, "
+              "feature_coverage*.csv*), receipt*.json* and result*.json* in context, build logs with the log, out, "
+              "stdout, stderr and err extensions, compressed or not, and archives under output/foul-study/; a run "
+              "directory is recognised by these names and the pre-review table names too",
+              "foul_guard and foul_prospective: prospective_build.json records the build's location in its "
+              "checkout; the guard allows a build only there and only while the record's receipt sha256 for that "
+              "Stage 2 directory is the receipt's; verify_stage2 refuses a copied or moved build; a build's "
+              "receipts are read only by foul_prospective.verify_stage2, foul_sequences.SequenceStore.load_index "
+              "and the builder writing it",
+              "foul_guard: install also wraps posix.open and the open that bz2 and tokenize (so linecache) capture at "
+              "import; os.open resolves a dir_fd to its directory before the check and refuses when it cannot; "
+              "paths under /.vol, /.nofollow and /.resolve are refused",
+              "foul_spec: specification()['stage2_binding']['unbound_copies'] declares all of this and the "
+              "specification fails closed unless the layouts, the build record's location key and the receipt "
+              "readers are as declared"],
+          "unchanged": "every bound data file and the bytes of the Stage 1 and Stage 2 builders; no protected outcome "
+                       "was read (path-only checks over the main checkout's output/ and research/)"}]},
 )
 
 

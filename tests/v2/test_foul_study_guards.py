@@ -11,6 +11,7 @@ root seeded with decoy legacy files.
 """
 import _io
 import ast
+import contextlib
 from concurrent.futures import ProcessPoolExecutor
 import fnmatch
 import hashlib
@@ -25,6 +26,7 @@ import pathlib
 import socket
 import sys
 import tarfile
+import types
 import urllib.request
 
 import pytest
@@ -854,13 +856,14 @@ def test_superseded_stage2_runs_are_refused_whole(tmp_path, guard, monkeypatch):
         assert not foul_guard.is_superseded_run_file(stage2 / rel), rel
     assert set(foul_guard.CURRENT_STAGE2_RUNS).isdisjoint(
         {rel.rsplit("/", 1)[-1] for rel in foul_guard.SUPERSEDED_STAGE2_RUNS})
-    # Runtime: point the registry at a scratch run and open its files every way.
-    run = tmp_path / "crowd_v2"
-    run.mkdir()
+    # Runtime: a scratch checkout (the guard's own root) with a superseded run and log; open its files every way.
+    root = pathlib.Path(os.path.realpath(tmp_path)) / "repo"
+    run = root / "output" / "foul-study" / "stage2" / "crowd_v2"
+    run.mkdir(parents=True)
     (run / "crowd_report.json").write_text("{}")
-    log = tmp_path / "crowd_v2.console.log"
+    log = run.parent / "crowd_v2.console.log"
     log.write_text("x")
-    monkeypatch.setattr(foul_guard, "_SUPERSEDED_RUN_PATHS", (os.path.realpath(run), os.path.realpath(log)))
+    monkeypatch.setattr(foul_guard, "_REPO_ROOT", root)
     for path in (run / "crowd_report.json", log):
         for read in (lambda: open(path).close(), lambda: path.read_text(), lambda: json.loads(path.read_bytes())):
             with pytest.raises(foul_guard.TargetFileAccess):
@@ -875,7 +878,9 @@ DEV_COPY = "output/foul-study/stage4dev/run1/stage2dev"   # the layout of the re
 DEV_LOGS = "output/foul-study/stage4dev/run1/logs"
 BUILD = "output/foul-study/prospective/stage2_build"
 BUILD_RECORD = {"schema": "foul-prospective-build-v1", "season": "2026-27",
-                "registry_dir": "research/foul_prospective_2026_27"}
+                "registry_dir": "research/foul_prospective_2026_27", "location": BUILD,
+                "receipts": {f"{d}/receipt.json": hashlib.sha256(b"x").hexdigest()
+                             for d in ("state", "sequences", "features")}}
 # Context entries (created first; never asserted on): run markers that make a directory a Stage 2 run.
 STAGE2_CONTEXT = (
     f"{DEV_COPY}/state/targets/manifest.json", f"{DEV_COPY}/features/data_dictionary.json",
@@ -985,9 +990,10 @@ def stage2_repo(tmp_path, monkeypatch):
         if not (root / rel).exists():
             _touch(root / rel)
     for build in (BUILD, "output/foul-study/prospective/bad_schema"):
-        record = dict(BUILD_RECORD, schema="other") if "bad_schema" in build else BUILD_RECORD
+        record = dict(BUILD_RECORD, schema="other", location=build) if "bad_schema" in build else BUILD_RECORD
         (root / build / "prospective_build.json").write_text(json.dumps(record))
-    real_record = _touch(tmp_path / "elsewhere" / "record.json", json.dumps(BUILD_RECORD).encode())
+    linked = dict(BUILD_RECORD, location="output/foul-study/prospective/linked_record")
+    real_record = _touch(tmp_path / "elsewhere" / "record.json", json.dumps(linked).encode())
     (root / "output/foul-study/prospective/linked_record/prospective_build.json").symlink_to(real_record)
     monkeypatch.setattr(foul_guard, "_REPO_ROOT", root)
     return root
@@ -1039,12 +1045,25 @@ def test_stage2_copy_refusal_follows_links(stage2_repo, guard, tmp_path):
     open(root / "output" / "bound_link.npz", "rb").close()
 
 
-def test_stage2_outputs_in_the_allowed_places_open(stage2_repo, guard):
+def read_as_prospective_reader(path):
+    """Stands in for a registered reader of a prospective build's receipts (the tests register this code)."""
+    return pathlib.Path(path).read_bytes()
+
+
+def test_stage2_outputs_in_the_allowed_places_open(stage2_repo, guard, monkeypatch):
     import pandas
     root = stage2_repo
+    monkeypatch.setattr(foul_guard, "_PROSPECTIVE_READER_CODES",
+                        frozenset({(os.path.realpath(__file__), "read_as_prospective_reader")}))
     for rel in ALLOWED_STAGE2:
         assert foul_guard.stage2_location_allowed(root / rel), rel
         assert not foul_guard.is_unbound_stage2_artifact(root / rel), rel
+        if rel.startswith(BUILD) and rel.endswith("/receipt.json"):
+            # a prospective build's receipts: only for the registered readers (v1.1 guard review, COV-6)
+            with pytest.raises(foul_guard.Stage2CopyAccess, match="read only by"):
+                (root / rel).read_bytes()
+            assert read_as_prospective_reader(root / rel) == b"x"
+            continue
         assert (root / rel).read_bytes() == b"x"
         if rel.endswith(".csv"):
             pandas.read_csv(root / rel)
@@ -1052,7 +1071,8 @@ def test_stage2_outputs_in_the_allowed_places_open(stage2_repo, guard):
     for rel in ALLOWED_STAGE2:
         if "stage1" not in rel and "foul_sources" not in rel:
             assert foul_guard.stage2_artifact_kind(root / rel) is not None, rel
-    assert guard.violations() == []
+    assert len(guard.violations()) == sum(rel.startswith(BUILD) and rel.endswith("/receipt.json")
+                                          for rel in ALLOWED_STAGE2)
 
 
 def test_stage4_and_other_outputs_are_never_matched(stage2_repo, guard):
@@ -1129,3 +1149,354 @@ def test_real_bound_stage2_runs_are_allowed_by_path_only():
             assert not foul_guard.is_unbound_stage2_artifact(path), path
     assert foul_guard.stage2_artifact_kind(stage2 / "features_v5" / "receipt.json") is not None
     assert foul_guard.stage2_artifact_kind(stage2 / "sequences_v3" / "index.npz") is not None
+
+
+# --- v1.1 guard review fixes (2026-12-12) ---------------------------------------------------------------------------
+
+@contextlib.contextmanager
+def unguarded():
+    """Write test files with the guard off (it refuses writing Stage 2 names too), then install it again."""
+    foul_guard.uninstall()
+    try:
+        yield
+    finally:
+        foul_guard.install()
+
+
+def _fake_checkout(root: pathlib.Path) -> pathlib.Path:
+    """A directory the guard recognises as a checkout of this project (``.git`` and a regular foul_guard.py)."""
+    (root / ".git").mkdir(parents=True)
+    _touch(root / "src" / "whistle_research" / "foul_guard.py", b"# stand-in\n")
+    return root
+
+
+@pytest.fixture
+def checkouts(tmp_path, monkeypatch):
+    """A main checkout ``main`` and a worktree ``wt`` (the guard's own root), outside the temporary directory as far as
+    the guard can tell (``_temp_dirs`` patched), plus a scratch clone nested in the main checkout's output/."""
+    base = pathlib.Path(os.path.realpath(tmp_path))
+    main, wt = _fake_checkout(base / "main"), _fake_checkout(base / "wt")
+    clone = _fake_checkout(main / "output" / "foul-study" / "stage4" / "prefreeze" / "x" / "clone")
+    for root in (main, clone):
+        for rel in (f"{S2}/report_v4/lineup_audit.csv", f"{S2}/state_v2/receipt.json", f"{S2}/state_v2/targets/x.json",
+                    f"{S2}/features_v4/receipt.json", f"{S2}/report_v4.console.log", f"{S2}/sequences_v2/index.npz",
+                    f"{S2}/crowd_v2/crowd_report.json", f"{S2}/state_v3/receipt.json", f"{S2}/state_v3/targets/x.json",
+                    f"{S2}/sequences_v3/index.npz", f"{DEV_COPY}/sequences/index.npz",
+                    f"{DEV_COPY}/state/receipt.json", f"{DEV_COPY}/state/targets/manifest.json"):
+            _touch(root / rel)
+    monkeypatch.setattr(foul_guard, "_temp_dirs", lambda: ("/nonexistent-temp-dir/",))
+    monkeypatch.setattr(foul_guard, "_REPO_ROOT", wt)
+    return types.SimpleNamespace(base=base, main=main, wt=wt, clone=clone)
+
+
+SUPERSEDED_IN_CHECKOUT = (f"{S2}/report_v4/lineup_audit.csv", f"{S2}/state_v2/receipt.json",
+                          f"{S2}/features_v4/receipt.json", f"{S2}/report_v4.console.log",
+                          f"{S2}/sequences_v2/index.npz", f"{S2}/crowd_v2/crowd_report.json")
+
+
+def test_a_worktree_guard_refuses_the_main_checkouts_superseded_runs_and_copies(checkouts, guard):
+    """COV-1: the rules hold under every checkout above a path, not only under the guard's own root."""
+    main, clone = checkouts.main, checkouts.clone
+    assert [root for root, _ in foul_guard.checkout_roots(str(clone / S2 / "state_v3" / "receipt.json"))] == [
+        str(clone), str(main)]
+    for root in (main, clone):
+        for rel in SUPERSEDED_IN_CHECKOUT:
+            assert foul_guard.is_superseded_run_file(root / rel), (root, rel)
+            with pytest.raises(foul_guard.TargetFileAccess, match="superseded"):
+                open(root / rel, "rb")
+        for rel in (f"{DEV_COPY}/sequences/index.npz", f"{DEV_COPY}/state/receipt.json"):
+            with pytest.raises(foul_guard.Stage2CopyAccess):
+                (root / rel).read_bytes()
+        # Each checkout's own bound runs are allowed, judged in the innermost checkout (a clone's are its own).
+        for rel in (f"{S2}/state_v3/receipt.json", f"{S2}/sequences_v3/index.npz"):
+            assert (root / rel).read_bytes() == b"x"
+    # The same files seen from inside the clone (the clone is the guard's root) behave the same way.
+    foul_guard._REPO_ROOT = clone
+    with pytest.raises(foul_guard.TargetFileAccess, match="superseded"):
+        open(main / SUPERSEDED_IN_CHECKOUT[0], "rb")
+    assert (clone / S2 / "state_v3" / "receipt.json").read_bytes() == b"x"
+    # A directory that only looks half like a checkout is not one: no rule applies outside every checkout.
+    half = checkouts.base / "half"
+    _touch(half / "src" / "whistle_research" / "foul_guard.py")
+    _touch(half / S2 / "report_v4" / "lineup_audit.csv")
+    assert foul_guard.checkout_roots(str(half / S2 / "report_v4" / "lineup_audit.csv")) == []
+    assert (half / S2 / "report_v4" / "lineup_audit.csv").read_bytes() == b"x"
+    assert len(guard.violations()) == 2 * (len(SUPERSEDED_IN_CHECKOUT) + 2) + 1
+
+
+def test_checkouts_in_the_temporary_directory_are_not_inspected_unless_they_are_the_guards_own(tmp_path, guard,
+                                                                                               monkeypatch):
+    """Tests build synthetic study repositories (with .git and the package) in the temporary directory."""
+    world = _fake_checkout(pathlib.Path(os.path.realpath(tmp_path)) / "world")
+    path = _touch(world / S2 / "features" / "receipt.json")
+    assert foul_guard.checkout_roots(str(path)) == []
+    assert path.read_bytes() == b"x"
+    monkeypatch.setattr(foul_guard, "_REPO_ROOT", world)
+    with pytest.raises(foul_guard.TargetFileAccess, match="superseded"):
+        path.read_bytes()
+
+
+def _aliases(path: pathlib.Path) -> list[str]:
+    """Other spellings of ``path`` that reach the same file on this machine (case, the macOS data-volume prefix)."""
+    text, out = str(path), []
+    upper = "/" + text.split("/")[1].upper() + text[len(text.split("/")[1]) + 1:]
+    if upper != text and os.path.exists(upper) and os.path.samefile(upper, text):
+        out.append(upper)
+    data = "/System/Volumes/Data" + text
+    if os.path.exists(data) and os.path.samefile(data, text):
+        out.append(data)
+    return out
+
+
+def test_aliases_of_a_checkout_reach_the_same_rules(tmp_path, guard, monkeypatch):
+    """COV-1: a case-changed or /System/Volumes/Data spelling of the checkout is the same checkout."""
+    root = pathlib.Path(os.path.realpath(tmp_path)) / "repo"
+    for rel in (f"{S2}/features_v4/receipt.json", f"{DEV_COPY}/sequences/index.npz",
+                f"{DEV_COPY}/state/receipt.json", f"{DEV_COPY}/state/targets/manifest.json",
+                f"{S2}/sequences_v3/index.npz"):
+        _touch(root / rel)
+    monkeypatch.setattr(foul_guard, "_REPO_ROOT", root)
+    aliases = _aliases(root)
+    if not aliases:
+        pytest.skip("no alias spelling of the temporary directory on this file system")
+    for alias in aliases:
+        assert foul_guard.is_superseded_run_file(f"{alias}/{S2}/features_v4/receipt.json"), alias
+        with pytest.raises(foul_guard.TargetFileAccess, match="superseded"):
+            open(f"{alias}/{S2}/features_v4/receipt.json", "rb")
+        for rel in (f"{DEV_COPY}/sequences/index.npz", f"{DEV_COPY}/state/receipt.json"):
+            with pytest.raises(foul_guard.Stage2CopyAccess):
+                open(f"{alias}/{rel}", "rb")
+        # The bound place is judged by exact components: a changed-case spelling below the root is refused.
+        upper = f"{alias}/{S2}/SEQUENCES_V3/index.npz"
+        if os.path.exists(upper):
+            with pytest.raises(foul_guard.Stage2CopyAccess):
+                open(upper, "rb")
+        assert open(f"{alias}/{S2}/sequences_v3/index.npz", "rb").read() == b"x"
+
+
+SEASON_TABLE_COPIES = ("output/x/2024-25.pkl", "output/x/targets_bak/2024-25.pkl",
+                       "output/x/locked_bak/features/2024-25.pkl", "output/x/feat/2024-25.pkl",
+                       "output/y/targets/2024-25.pkl.gz", "output/y/locked/events/2024-25.cdnnba_2024.npz.xz",
+                       "output/z/2025-26_old.pkl", "output/z/copy-of-2025-26.PKL", "elsewhere/2024-25.npz.bz2")
+
+
+def test_season_tables_are_refused_wherever_they_lie(tmp_path, guard):
+    """COV-2: a target or locked file moved up a level, under a renamed directory, renamed or compressed."""
+    with unguarded():
+        for rel in SEASON_TABLE_COPIES:
+            _touch(tmp_path / rel)
+    for rel in SEASON_TABLE_COPIES:
+        path = tmp_path / rel
+        assert foul_guard.is_season_table_file(path), rel
+        for read in (lambda: open(path, "rb"), lambda: path.read_bytes(), lambda: os.open(path, os.O_RDONLY)):
+            with pytest.raises(foul_guard.TargetFileAccess, match="season-labelled"):
+                read()
+    for name in ("2024-25.json", "manifest.json", "2024-2025.pkl", "12024-25.pkl", "season.pkl", "2024-25.csv"):
+        path = _touch(tmp_path / "ok" / name)
+        assert not foul_guard.is_season_table_file(path), name
+        assert path.read_bytes() == b"x"
+    assert len(guard.violations()) == 3 * len(SEASON_TABLE_COPIES)
+
+
+def test_allowance_is_decided_on_the_resolved_path_and_the_layout_of_the_place(stage2_repo, guard):
+    """COV-3: a link out of an allowed place allows nothing, and a copy nested in an allowed place is refused."""
+    root = stage2_repo
+    copy = root / "output" / "foul-study" / "stage4dev" / "copy"
+    link = root / S2 / "features_v5" / "devlink"
+    nested = (f"{S2}/state_v3/devcopy/sequences/index.npz", f"{S2}/state_v3/locked/devcopy/index.npz",
+              f"{S2}/state_v3/targets/sub/index.npz", f"{S2}/report_v5/old/lineup_audit.csv",
+              "research/foul_sources_2026_12_11/tmp/lineups.pkl", "research/foul_sources_2026_12_11/cache/x/index.npz",
+              "research/foul_predictors_2026_12_11/stage2/v4/lineup_audit.csv")
+    with unguarded():
+        for rel in ("sequences/index.npz", "state/receipt.json", "state/targets/manifest.json",
+                    "report/lineup_audit.csv"):
+            _touch(copy / rel)
+        link.symlink_to(os.path.relpath(copy, link.parent))
+        for rel in nested:
+            _touch(root / rel)
+    for path in [link / "sequences" / "index.npz", link / "state" / "receipt.json",
+                 link / "report" / "lineup_audit.csv", *(root / rel for rel in nested)]:
+        assert not foul_guard.stage2_location_allowed(path), path
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            open(path, "rb")
+    # The entries the bound places hold stay allowed (top level, targets/<store file>, locked/<table>/<store file>).
+    for rel in (f"{S2}/state_v3/receipt.json", f"{S2}/state_v3/targets/manifest.json",
+                f"{S2}/sequences_v3/locked/events/manifest.json", f"{S2}/features_v5/locked/features/2020-21.pkl",
+                "research/foul_sources_2026_12_11/cache/cdnnba_2020.tar.xz"):
+        assert foul_guard.stage2_location_allowed(root / rel), rel
+    assert len(guard.violations()) == 3 + len(nested)
+
+
+RENAMED_COPIES = (
+    ("lineups_v2.pkl", "lineups"), ("lineups.pkl.gz", "lineups"), ("index_old.npz", "index"),
+    ("index.npz.gz", "index"), ("alignment_v5.json", "alignment"), ("alignment.json.gz", "alignment"),
+    ("lineup_audit_v4.csv", "lineup_audit"), ("lineup_audit.csv.gz", "lineup_audit"),
+    ("crowd_report.dev.json", "crowd_report"), ("feature_coverage (1).csv", "feature_coverage"),
+    ("state_v9.pkl.xz", "state"), ("features_v6.out", "build log"), ("sequences_v4.stdout", "build log"),
+    ("s2_state.log.gz", "build log"), ("state_v3.console.log.gz", "build log"), ("crowd.err", "build log"))
+
+
+def test_renamed_compressed_and_archived_copies_are_refused(stage2_repo, guard):
+    """COV-5: version infixes, compression suffixes, log extensions and archives under output/foul-study."""
+    import zipfile
+    root = stage2_repo
+    where = root / "output" / "foul-study" / "stage4dev" / "renamed"
+    contexts = (f"{DEV_COPY}/state/receipt.json.gz", f"{DEV_COPY}/state/receipt_old.json",
+                f"{DEV_COPY}/dev_sanity_v5/result.json.bz2")
+    member = _touch(root.parent / "member" / "index.npz")
+    archives = ("run.tar", "run.tar.xz", "run.tgz", "run.zip")
+    with unguarded():
+        for name, _ in RENAMED_COPIES:
+            _touch(where / name)
+        for rel in contexts:
+            _touch(root / rel)
+        for name in archives:
+            if name.endswith(".zip"):
+                with zipfile.ZipFile(where / name, "w") as handle:
+                    handle.write(member, "sequences/index.npz")
+            else:
+                mode = "w:xz" if name.endswith(".xz") else "w:gz" if name.endswith(".tgz") else "w"
+                with tarfile.open(where / name, mode) as handle:
+                    handle.add(member, arcname="sequences/index.npz")
+    for name, words in RENAMED_COPIES:
+        path = where / name
+        kind = foul_guard.stage2_artifact_kind(path)
+        assert kind is not None and words in kind, (name, kind)
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            open(path, "rb")
+    # A compressed or renamed receipt in a Stage 2 run directory and a compressed sanity result.
+    for rel in contexts:
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            open(root / rel, "rb")
+    # Archives under output/foul-study/ are refused (a member would be read in memory otherwise), elsewhere not.
+    for name in archives:
+        assert "archive" in foul_guard.stage2_artifact_kind(where / name)
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            if name.endswith(".zip"):
+                zipfile.ZipFile(where / name).read("sequences/index.npz")
+            else:
+                tarfile.open(where / name).extractfile("sequences/index.npz").read()
+    for rel in ("research/foul_sources_2026_12_11/cache/cdnnba_2020.tar.xz", "output/v2/inputs/datanba_2020.tar.xz",
+                "output/foul-study/stage1/review/cdnnba_2025.tar.xz.heave_games.json"):
+        assert foul_guard.stage2_artifact_kind(_touch(root / rel)) is None, rel
+    # Free-named logs are not matched by name (a stated limit).
+    for name in ("state_build.log", "build_features_v6.log", "nohup.out", "crowd-v3.log", "notes.txt"):
+        assert foul_guard.stage2_artifact_kind(_touch(where / "free" / name)) is None, name
+    assert len(guard.violations()) == len(RENAMED_COPIES) + len(contexts) + len(archives)
+
+
+def test_a_receipt_beside_only_a_state_or_pre_review_table_is_a_stage2_receipt(stage2_repo, guard):
+    """COV-8: the run-directory markers include the state*.pkl and pre-review table names, as the text says."""
+    root = stage2_repo
+    tables = ("state_v9.pkl", "game.pkl", "team_game.pkl", "2024-25.targets_raw.pkl", "index_v2.npz")
+    with unguarded():
+        for table in tables:
+            _touch(root / "output" / "oldcopy" / table.replace(".", "_") / table)
+            _touch(root / "output" / "oldcopy" / table.replace(".", "_") / "receipt.json")
+    for table in tables:
+        receipt = root / "output" / "oldcopy" / table.replace(".", "_") / "receipt.json"
+        assert "Stage 2 receipt" in (foul_guard.stage2_artifact_kind(receipt) or ""), table
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            open(receipt, "rb")
+    lone = _touch(root / "output" / "foul-study" / "stage4" / "model" / "receipt.json")
+    _touch(lone.parent / "oof_predictions.pkl")
+    assert foul_guard.stage2_artifact_kind(lone) is None
+    assert len(guard.violations()) == 5
+
+
+def _write_build(root: pathlib.Path, rel: str, record: dict | None = None) -> pathlib.Path:
+    build = root / rel
+    for name in ("state", "sequences", "features"):
+        _touch(build / name / "receipt.json", f"{name} receipt".encode())
+        _touch(build / name / "targets" / "manifest.json")
+    _touch(build / "sequences" / "index.npz")
+    receipts = {f"{n}/receipt.json": hashlib.sha256(f"{n} receipt".encode()).hexdigest()
+                for n in ("state", "sequences", "features")}
+    record = {**BUILD_RECORD, "location": rel, "receipts": receipts, **(record or {})}
+    (build / "prospective_build.json").write_text(json.dumps(record))
+    return build
+
+
+def test_a_prospective_build_is_allowed_only_where_its_record_binds_it(stage2_repo, guard, monkeypatch):
+    """COV-6: a forged three-field record, a whole-directory copy (record included) and files rebuilt under an old
+    record allow nothing; a genuine build's receipts are read only by the registered readers."""
+    import shutil
+    root = stage2_repo
+    monkeypatch.setattr(foul_guard, "_PROSPECTIVE_READER_CODES",
+                        frozenset({(os.path.realpath(__file__), "read_as_prospective_reader")}))
+    with unguarded():
+        genuine = _write_build(root, "output/foul-study/prospective/genuine")
+    assert foul_guard.checkout_location(genuine) == "output/foul-study/prospective/genuine"
+    assert (genuine / "sequences" / "index.npz").read_bytes() == b"x"
+    assert read_as_prospective_reader(genuine / "state" / "receipt.json") == b"state receipt"
+    for name in ("state", "sequences", "features"):
+        with pytest.raises(foul_guard.Stage2CopyAccess, match="read only by"):
+            (genuine / name / "receipt.json").read_bytes()
+    foul_guard.uninstall()
+    copy = root / "output" / "foul-study" / "prospective" / "genuine_copy"
+    shutil.copytree(genuine, copy)
+    forged = root / "output" / "forged"
+    for name in ("features", "sequences"):
+        _touch(forged / name / "receipt.json")
+        _touch(forged / name / "data_dictionary.json")
+    _touch(forged / "sequences" / "index.npz")
+    _touch(forged / "features" / "lineups.pkl")
+    (forged / "prospective_build.json").write_text(json.dumps({k: BUILD_RECORD[k] for k in
+                                                               ("schema", "season", "registry_dir")}))
+    stale = _write_build(root, "output/foul-study/prospective/stale")
+    (stale / "state" / "receipt.json").write_bytes(b"rebuilt state receipt")
+    foul_guard.install()
+    refused = [copy / "sequences" / "index.npz", copy / "state" / "receipt.json", forged / "sequences" / "index.npz",
+               forged / "features" / "receipt.json", forged / "features" / "lineups.pkl", stale / "state" / "receipt.json"]
+    for path in refused:
+        assert not foul_guard.stage2_location_allowed(path), path
+        with pytest.raises(foul_guard.Stage2CopyAccess, match="outside the bound"):
+            read_as_prospective_reader(path)
+    # The stale record still binds the directories whose receipts it records.
+    assert foul_guard.stage2_location_allowed(stale / "sequences" / "index.npz")
+    assert len(guard.violations()) == 3 + len(refused)
+
+
+def test_openers_bound_at_import_and_descriptor_relative_opens_are_guarded(tmp_path, guard):
+    """COV-7: bz2 and tokenize (so linecache) keep the open they imported; posix.open; os.open with dir_fd;
+    /.vol and /.nofollow paths."""
+    import bz2
+    import linecache
+    import posix
+    import shutil
+    import tokenize
+    legacy = tmp_path / "wmi_synthetic.csv.bz2"
+    with unguarded():
+        target = _touch(tmp_path / "out" / "targets" / "2024-25.pkl", b"line one\n")
+        with bz2.open(legacy, "wt") as handle:
+            handle.write("game_id,wmi\n")
+    with pytest.raises(foul_guard.LegacyOutcomeAccess):
+        bz2.open(legacy, "rt").read()
+    with pytest.raises(foul_guard.TargetFileAccess):
+        tokenize.open(target)
+    linecache.clearcache()
+    assert linecache.getlines(str(target)) == []          # linecache swallows the refusal; it is still recorded
+    assert str(target) in guard.violations()
+    with pytest.raises(foul_guard.TargetFileAccess):
+        posix.open(target, os.O_RDONLY)
+    directory = os.open(tmp_path / "out" / "targets", os.O_RDONLY)
+    try:
+        for opener in (os.open, posix.open):
+            with pytest.raises(foul_guard.TargetFileAccess):
+                opener("2024-25.pkl", os.O_RDONLY, dir_fd=directory)
+        handle = os.open("manifest_free.txt", os.O_WRONLY | os.O_CREAT, dir_fd=directory)  # resolved, then allowed
+        os.close(handle)
+    finally:
+        os.close(directory)
+    special = []
+    if sys.platform == "darwin":
+        info = os.stat(target)
+        special = [f"/.vol/{info.st_dev}/{info.st_ino}", f"/.nofollow{target}", f"/.resolve/1{target}"]
+    for path in special:
+        with pytest.raises(foul_guard.TargetFileAccess, match="special"):
+            open(path, "rb")
+    # A descriptor-relative tree walk (shutil.rmtree) still works under the guard.
+    _touch(tmp_path / "tree" / "a" / "b.txt")
+    shutil.rmtree(tmp_path / "tree")
+    assert not (tmp_path / "tree").exists()
+    assert len(guard.violations()) == 1 + 1 + 1 + 1 + 2 + len(special)
