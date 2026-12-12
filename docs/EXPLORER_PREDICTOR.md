@@ -4,8 +4,7 @@ A self-contained third page for the foul-predictor study (`docs/FOUL_PREDICTOR_P
 model metrics, drop-group importance, calibration, and a per-game chart of foul probability through the game with the
 recorded fouls marked. It is built like `v2/`: plain HTML/CSS/JavaScript, every external string rendered with
 `textContent`, and a `validate()` that throws on an unknown schema, an unknown key or an impossible value instead of
-showing a fallback. Residual WMI was dropped from the study by the owner on 2026-12-11; the page and the exporter
-refuse any `wmi`, `residual` or `residual_wmi` key, as `build_artifact.py` does.
+showing a fallback.
 
 The committed `predictor/data.json` and `predictor/data/games/` are a **synthetic development sample**. They are
 produced by a seeded generator that reads no file and no NBA outcome. Its season label is `Sample`, never a real
@@ -141,7 +140,7 @@ these generated possessions. They show the page working; they say nothing about 
 `node --test tests/test_predictor_site.cjs` (also run by `scripts/check.py`). It covers:
 
 - missing-value formatting;
-- schema rejection (unknown schema or keys, out-of-range probabilities and metrics, any residual-WMI key, a bar
+- schema rejection (unknown schema or keys, out-of-range probabilities and metrics, a bar
   outside a test or prospective evaluation, a bar over other seasons, a decision that does not follow, a synthetic
   payload with a bar or a real season label, a missing 2025-26 coverage note);
 - timeline rejection;
@@ -158,7 +157,7 @@ The exporter tests run the script with `.venv/bin/python`, or `PREDICTOR_PYTHON`
 - that the committed sample is reproducible;
 - that an existing output directory is refused;
 - a study export the page accepts, with hashed inputs, and a bundle whose every link resolves inside it;
-- refusal of NaN values, unknown keys, residual-WMI keys and a bar on development seasons;
+- refusal of NaN values, unknown keys and a bar on development seasons;
 - refusal of seasons outside the allowlist, including a protected label hidden in a free-text field;
 - the lock logic, with stub lock modules, so the test needs no git or network.
 

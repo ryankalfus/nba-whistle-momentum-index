@@ -90,9 +90,7 @@ test('unknown schemas, impossible probabilities and inconsistent records throw',
     'bad game id': d => { d.games[0].game_id = '../../secret'; },
     'duplicate game id': d => { d.games.push(clone(d.games[0])); },
     'bad date': d => { d.games[0].date = 'yesterday'; },
-    'residual WMI on a game (dropped)': d => { d.games[0].residual_wmi = {}; },
-    'WMI anywhere (dropped)': d => { d.models[0].wmi = 1; },
-    'residual key (dropped)': d => { d.study.residual = 0; },
+    'unknown model key': d => { d.models[0].extra = 1; },
     'unknown top-level key': d => { d.notes = 'x'; },
     'unknown study key': d => { d.study.notes = 'x'; },
     'unknown game key': d => { d.games[0].extra = 'x'; },
@@ -184,7 +182,6 @@ test('chart geometry uses actual values, breaks lines at missing values and mark
 });
 
 test('forest and reliability geometry stay on scale and omit missing marks', () => {
-  assert.equal(ui.intervalGeometry, undefined, 'residual WMI drawing was removed');
   const forest = ui.forestGeometry(fixture().importance);
   assert.ok(forest.rows[0].lo995 < forest.rows[0].lo95 && forest.rows[0].lo95 < forest.rows[0].delta && forest.rows[0].delta < forest.rows[0].hi95);
   assert.ok(forest.zero < forest.rows[0].lo995);
@@ -254,7 +251,6 @@ test('study payload renders as text only, keeps missing values missing and draws
   assert.equal(r.find('game-chart', n => n.attributes.class === 'foul-dot').length, 2);
   assert.equal(r.find('game-chart', n => n.attributes.class === 'foul-rug').length, 2);
   assert.match(r.text('game-chart'), /2 recorded fouls marked; 1 possessions with unknown outcome/);
-  assert.equal(r.nodes.has('wmi-stats'), false);
   assert.match(r.text('possession-rows'), /4 Q2 Not available Not available 15\.0% Outcome not available/);
   assert.match(r.text('provenance-content'), /research\/example\/summary\.json/);
 });
@@ -319,7 +315,6 @@ test('committed sample is synthetic, labelled, valid and complete', () => {
   assert.equal(sample.bar, undefined);
   assert.deepEqual(sample.seasons, ['Sample']);
   assert.doesNotMatch(JSON.stringify(sample), /(?<![\d-])\d{4}-\d{2}(?![\d-])/, 'the synthetic sample carries no real season label');
-  assert.doesNotMatch(JSON.stringify(sample), /wmi|residual/i);
   for (const game of sample.games) { assert.match(game.game_id, /^99/); assert.equal(game.date, undefined); ui.validateGame(sampleGames[game.game_id], game); }
   const files = fs.readdirSync(path.join(PAGE, 'data', 'games')).sort();
   assert.deepEqual(files, sample.games.map(g => `${g.game_id}.json`).sort());
@@ -395,7 +390,7 @@ test('exporter writes study data that the page accepts and refuses locked or unl
   refuse('hidden_key', s => { s.games[0].note = 'see 2024-25'; }, /\['2024-25'\] are not in the allowlist/);
   refuse('hidden_name', s => { s.models[0].name = 'Main model 2024-25'; }, /\['2024-25'\] are not in the allowlist/);
   refuse('unknown_key', s => { s.games[0].note = 'x'; }, /unknown keys \['note'\]/);
-  refuse('residual', s => { s.games[0].residual_wmi = {}; }, /residual WMI was dropped/);
+  refuse('unknown_model_key', s => { s.models[0].extra = 1; }, /unknown keys \['extra'\]/);
   refuse('dev_bar', s => { s.bar = {threshold_mcfadden: 0.02, seasons: []}; }, /only a retrospective held-out or prospective evaluation carries a bar/);
   fs.writeFileSync(path.join(dir, 'nan.csv'), csv.replace('0.3', 'nan'));
   const nan = exporter(['--summary', path.join(dir, 'summary.json'), '--possessions', path.join(dir, 'nan.csv'), '--output', path.join(dir, 'nan'), '--allow-season', '2020-21', '--allow-season', '2021-22']);

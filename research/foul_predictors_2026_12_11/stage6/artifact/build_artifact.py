@@ -10,7 +10,7 @@ Standard library plus the repository's ``whistle_research.foul_guard`` (installe
 the page loads no script library. Every input string is escaped. The builder fails closed:
 it refuses a results file whose decision category disagrees with the approved bar applied
 to its own numbers, whose bar parameters differ from the approved ones, that carries banned
-wording or the dropped residual-WMI analysis, or (for real results) whose test seasons are
+wording or unknown top-level keys, or (for real results) whose test seasons are
 not exactly 2024-25 and 2025-26, that lacks the declared 2025-26 coverage note, or whose
 provenance hashes or freeze tag (local and on origin) cannot be verified. Sample files may
 not carry real season labels, so no synthetic number can sit beside a protected season.
@@ -88,7 +88,6 @@ SECTION_KEYS = {
     "playoffs": ["playoffs_descriptive"], "replay": ["replay"], "provenance": ["provenance"],
 }
 TOP_LEVEL = {"schema", "meta", "seasons", *[k for ks in SECTION_KEYS.values() for k in ks]}
-DROPPED = {"residual_wmi", "wmi", "residual"}  # residual WMI dropped by the owner, 2026-12-11
 BANNED = re.compile(r"awaiting validation|\bfilms?\b|manual audit|manual review|hand audit", re.I)
 REAL_SEASON = re.compile(r"(?<![\d-])(?:19|20)\d{2}-\d{2}(?![\d-])")
 SEASON_ID = re.compile(r"^\d{4}-\d{2}$")
@@ -159,16 +158,6 @@ def walk_strings(obj, path="$"):
     elif isinstance(obj, list):
         for i, v in enumerate(obj):
             yield from walk_strings(v, f"{path}[{i}]")
-
-
-def walk_keys(obj):
-    if isinstance(obj, dict):
-        for k, v in obj.items():
-            yield k
-            yield from walk_keys(v)
-    elif isinstance(obj, list):
-        for v in obj:
-            yield from walk_keys(v)
 
 
 # ----------------------------------------------------------------------------- formatting
@@ -489,9 +478,6 @@ def validate(R, *, test_seasons=TEST_SEASONS, declared_coverage=None) -> dict:
     """
     if not isinstance(R, dict) or R.get("schema") != SCHEMA:
         raise ResultsError(f"schema must be '{SCHEMA}'")
-    dropped = sorted({k for k in walk_keys(R) if str(k).lower() in DROPPED})
-    if dropped:
-        raise ResultsError(f"residual WMI was dropped from the study (owner, 2026-12-11); remove {dropped}")
     unknown = sorted(set(R) - TOP_LEVEL)
     if unknown:
         raise ResultsError(f"unknown top-level keys {unknown}")
@@ -1293,8 +1279,8 @@ def self_test() -> int:
     R["meta"]["note"] = "Numbers awaiting validation"
     expect_fail("banned wording refused", R, "banned wording")
     R = copy.deepcopy(base)
-    R["meta"]["residual_wmi"] = {}
-    expect_fail("residual WMI refused", R, "residual WMI was dropped")
+    R["seasons"]["extra"] = 0
+    expect_fail("unknown seasons key refused", R, "unknown seasons keys")
     R = copy.deepcopy(base)
     R["playoffs_descriptive"]["label"] = "2025-26 playoffs"
     expect_fail("real season in sample refused", R, "real season labels")

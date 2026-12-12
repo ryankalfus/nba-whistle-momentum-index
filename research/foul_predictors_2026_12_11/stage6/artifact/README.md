@@ -25,7 +25,6 @@ An existing output file is never overwritten. The one exception is `--force` on 
 - `schema` other than `foul-predictor-results-v1`, unknown top-level keys, NaN/Infinity, reversed intervals, missing required fields.
 - A bar that differs from the approved one: threshold 0.02, a 95% interval, 2,000 resamples.
 - A `bar.decision` that disagrees with the approved rule applied to the file's own numbers. Statistical condition: the upper end of the 95% interval is below 0. Practical condition: McFadden is at least 0.02. Both are checked per test season, and the four categories follow `PROPOSED_BAR.md`.
-- Any key named `residual_wmi`, `wmi` or `residual`. The owner dropped residual WMI on 2026-12-11.
 - Banned wording anywhere in the input or output: "awaiting validation", film, manual or hand audit/review.
 - **Sample files** (`meta.sample: true`) that contain any real season label such as `2024-25`. A synthetic number therefore never appears beside a protected season.
 - **Real files** (`meta.sample: false`) that fail any of these checks:

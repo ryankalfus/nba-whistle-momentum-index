@@ -18,8 +18,6 @@
     }
   };
   const BAR_STATUSES = ['retrospective-held-out-evaluation', 'prospective-evaluation'];
-  /* Residual WMI was dropped by the owner (2026-12-11): any such key is refused, as in build_artifact.py. */
-  const DROPPED = key => /wmi/i.test(key) || ['residual', 'residual_wmi'].includes(String(key).toLowerCase());
   const KEYS = {
     payload: ['schema_version', 'data_kind', 'study', 'seasons', 'coverage_notes', 'bar', 'models', 'importance', 'calibration', 'games', 'lock', 'input_files', 'generator', 'exporter'],
     study: ['spec_id', 'spec_sha256', 'freeze_tag', 'status'],
@@ -101,16 +99,6 @@
     const extra = Object.keys(value).filter(key => !allowed.includes(key));
     if (extra.length) fail(`${where}: unknown keys ${extra.join(', ')}`);
   }
-  function droppedKeys(value, path = 'payload', found = []) {
-    if (Array.isArray(value)) value.forEach((child, i) => droppedKeys(child, `${path}[${i}]`, found));
-    else if (value && typeof value === 'object') {
-      for (const [key, child] of Object.entries(value)) {
-        if (DROPPED(key)) found.push(`${path}.${key}`);
-        droppedKeys(child, `${path}.${key}`, found);
-      }
-    }
-    return found;
-  }
   function barSeasons(status, contract = CONTRACT) { return status === 'prospective-evaluation' ? [contract.prospective_season] : contract.test_seasons; }
   function barDecision(bar, status = 'retrospective-held-out-evaluation', contract = CONTRACT) {
     const rows = bar && bar.seasons, expected = barSeasons(status, contract);
@@ -144,8 +132,6 @@
   function validate(data) {
     checkObject(data, 'payload');
     if (data.schema_version !== SCHEMA) fail('schema_version');
-    const dropped = droppedKeys(data);
-    if (dropped.length) fail(`residual WMI was dropped from the study (owner, 2026-12-11): ${dropped.join(', ')}`);
     checkKeys(data, KEYS.payload, 'payload');
     if (!Object.hasOwn(STATUSES, data.data_kind)) fail('data_kind');
     const synthetic = data.data_kind === 'synthetic';

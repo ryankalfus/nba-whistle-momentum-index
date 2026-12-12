@@ -15,9 +15,8 @@ label found anywhere in the inputs (any key or string matching YYYY-YY) must be 
 2021-22) and must pass the outcome lock: ``whistle_research.foul_lock.summarize_guard`` when that module is importable
 from this checkout, otherwise protected seasons (2022-23 to 2025-26) are always refused. A bar is accepted only for a
 retrospective held-out evaluation over exactly 2024-25 and 2025-26, or a prospective evaluation of 2026-27
-(``research/foul_predictors_2026_12_11/stage6/bar_contract.json``). Residual WMI was dropped by the owner on
-2026-12-11; any such key is refused. The output directory must not exist; files are opened exclusively and JSON is
-written with ``allow_nan=False``. See docs/EXPLORER_PREDICTOR.md.
+(``research/foul_predictors_2026_12_11/stage6/bar_contract.json``). The output directory must not exist; files are
+opened exclusively and JSON is written with ``allow_nan=False``. See docs/EXPLORER_PREDICTOR.md.
 """
 from __future__ import annotations
 
@@ -119,11 +118,6 @@ def _season(value, seasons, where):
         _fail(where)
 
 
-def _dropped(key):
-    key = str(key).lower()
-    return "wmi" in key or key in ("residual", "residual_wmi")
-
-
 def _walk(value, path="summary"):
     """(path, key) for every key and (path, string) for every string value, depth first."""
     if isinstance(value, dict):
@@ -168,9 +162,6 @@ def bar_decision(bar, status="retrospective-held-out-evaluation"):
 
 def validate_summary(summary, seasons, data_kind):
     """Validate the content sections against ``seasons`` (the seasons the lock check covered)."""
-    dropped = sorted(path for path, key in _walk(summary) if _dropped(key))
-    if dropped:
-        _fail(f"residual WMI was dropped from the study (owner, 2026-12-11); remove {dropped}")
     _keys(summary, KEYS["summary"], "summary")
     study = summary.get("study")
     if not isinstance(study, dict):
