@@ -1543,8 +1543,8 @@ def lock_phases() -> dict:
 
 def freeze_protocol() -> dict:
     return {
-        "when": "end of Stage 4, before any 2024-25 or 2025-26 outcome is read, and only after the owner's "
-                "go-ahead (freeze_timing())",
+        "when": "end of Stage 4, before any 2024-25 or 2025-26 outcome is read, and not before the time or "
+                "go-ahead in freeze_timing()",
         "pre_freeze_requirements": [
             "a full dry run of the Stage 5 runner and of the replay script, from a clean checkout of the candidate "
             "freeze commit, on the development seasons and on synthetic test-season tables (no protected target "
@@ -1681,8 +1681,10 @@ def amendment_rule() -> dict:
 
 
 def freeze_timing() -> str:
-    return ("Owner, 2026-12-11: the freeze commit and the foul-spec-v1-freeze tag are held until Ryan gives the "
-            "go-ahead after his call with his tutor Joe Xiao. 2024-25 and 2025-26 stay locked until the tag.")
+    return ("Owner, 2026-12-11: the freeze commit and the foul-spec-v1-freeze tag are held until after Ryan's call "
+            "with his tutor Joe Xiao (10-11 PM ET): they are not pushed before about 11:15 PM ET on 2026-12-11 "
+            "unless Ryan gives the go-ahead earlier, and any amendment from that call is pushed first. 2024-25 and "
+            "2025-26 stay locked until the tag.")
 
 
 # ---------------------------------------------------------------------------------------------

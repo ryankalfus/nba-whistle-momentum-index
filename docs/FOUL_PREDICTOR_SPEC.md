@@ -2,7 +2,7 @@
 
 Date: 2026-12-11. Stage 3 of the [foul-predictor plan](FOUL_PREDICTOR_PLAN.html). Status: **final pre-registration** (written on branch `codex/foul-stage3-spec`). Outcome-lock phase 1 lifts only once this document and every bound repository file are on `main` (Section 0). Nothing in it is left to decide.
 
-spec_sha256: 69f23b48a9bae7688ded8de41ac7cffd7c423d9f5c87579a0d3ba16b7c715463
+spec_sha256: cf3a680e7c9e5237be14ff6156dda9a4d6ee305d6cf93f5122abcb56ba487819
 
 Within `foul-predictor-v1`, no multi-feature model has been fitted on or scored against 2022-23, 2023-24, 2024-25 or 2025-26; Stage 0 used only the development seasons 2020-21 and 2021-22. Those four seasons stay under the outcome lock (Section 11) until the declared conditions hold. Earlier project analyses did see some of their outcomes; Section 15 lists that prior exposure. The approved bar is copied verbatim in Section 1 and never changes. Where this prose and `specification()` differ, `specification()` governs; `--check` verifies the key constants in the prose. Stage 4 and 5 code imports every constant from `whistle_research.foul_spec` (seeds and random streams, grids, fixed learner settings, threads, sequence-model settings, subsets, analysis constants, replay tolerances) and never copies them.
 
@@ -320,7 +320,7 @@ A separate script, `research/foul_predictors_2026_12_11/stage5/independent_repla
 - A full dry run of the Stage 5 runner and of the replay script, from a clean checkout of the candidate freeze commit, on the development seasons and on synthetic test-season tables (no protected target is read), completes with every output written. Runner defects are found and fixed here.
 - The prospective path exists: outcome-lock phase 3 in `foul_lock` (exactly the conditions under *Lock* below), the reader of the prospective registry, and a registry-driven Stage 1 and Stage 2 build path for 2026-27, with tests that the code refuses 2026-27 without a verified registry and accepts a synthetic verified one. These touch bound modules, so they arrive in the dated amendment `foul-predictor-v1.1`, pushed before the freeze (Section 13).
 
-**Freeze commit.** At the end of Stage 4, before any 2024-25 or 2025-26 outcome is read and only after the owner's go-ahead (Section 14), a freeze commit contains: the final model file(s); every variant model file (or their sha256 if they exceed 50 MB in total, with the files deterministically reproducible); the freeze manifest `research/foul_predictors_2026_12_11/freeze/freeze_manifest.json` with the sha256 of every bound path; the specification hash; the feature-table digest; and this secondary-analysis list. It is tagged `foul-spec-v1-freeze` and pushed. That is the only freeze tag; there is no re-freeze.
+**Freeze commit.** At the end of Stage 4, before any 2024-25 or 2025-26 outcome is read and not before the time or go-ahead in Section 14, a freeze commit contains: the final model file(s); every variant model file (or their sha256 if they exceed 50 MB in total, with the files deterministically reproducible); the freeze manifest `research/foul_predictors_2026_12_11/freeze/freeze_manifest.json` with the sha256 of every bound path; the specification hash; the feature-table digest; and this secondary-analysis list. It is tagged `foul-spec-v1-freeze` and pushed. That is the only freeze tag; there is no re-freeze.
 
 **What the freeze binds.** The `whistle_research` import closure of `foul_state`, `foul_features`, `foul_sequences`, `foul_model`, `foul_seqmodel`, `foul_eval`, `foul_analysis`, `foul_runner` and `foul_spec`; the gatekeepers `foul_freeze`, `foul_lock` and `foul_guard`; the replay script `research/foul_predictors_2026_12_11/stage5/independent_replay.py` with its import closure; and the `features_v5` receipt, data dictionary and locked-table manifests.
 
@@ -342,7 +342,7 @@ Any later change to a bound repository file is a dated, versioned amendment sect
 
 ## 14. Freeze timing
 
-Owner instruction, 2026-12-11: the freeze commit and the `foul-spec-v1-freeze` tag are held until Ryan gives the go-ahead after his call with his tutor, Joe Xiao. 2024-25 and 2025-26 stay locked until the tag. Joe's input may only add declared secondary metrics or analyses through a dated amendment pushed before the freeze (Section 13); the bar never changes.
+Owner instruction, 2026-12-11: the freeze commit and the `foul-spec-v1-freeze` tag are held until after Ryan's call with his tutor, Joe Xiao (10–11 PM ET): they are not pushed before about 11:15 PM ET on 2026-12-11 unless Ryan gives the go-ahead earlier, and any amendment from that call is pushed first. 2024-25 and 2025-26 stay locked until the tag. Joe's input may only add declared secondary metrics or analyses through a dated amendment pushed before the freeze (Section 13); the bar never changes.
 
 ## 15. Limits stated in advance
 
