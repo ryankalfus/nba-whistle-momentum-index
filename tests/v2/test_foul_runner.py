@@ -1297,6 +1297,27 @@ def test_verify_requires_the_model_files_the_commit_policy_names(study):
     assert any("lacks model file" in p and "main.pkl" in p for p in report["checks"]["tagged_tree"]["problems"])
 
 
+def test_required_policy_needs_the_sha_only_model_files_ignored_and_verifies(study, monkeypatch):
+    """Freeze-prep dry run (2026-12-12): over the size limit, the files bound by sha256 only are not committed and are
+    restored into the tag checkout before scoring, so the freeze refuses unless git ignores them (the runner's clean
+    checkout check would refuse them otherwise); with them ignored, the freeze verifies against its tag."""
+    monkeypatch.setattr(foul_freeze, "MODEL_COMMIT_LIMIT_BYTES", 10)
+    sha_only = f"{MODELS_REL}/models/drop_referee_crew.bin"
+    with pytest.raises(foul_freeze.FreezeError, match="bound by sha256 only must be ignored") as refused:
+        study.build()
+    assert sha_only in str(refused.value)
+    assert not study.manifest.exists()
+    (study.work / ".gitignore").write_text(f"output/\n/{sha_only}\n")
+    git(study.work, "rm", "--quiet", "--cached", sha_only)  # the study fixture committed it; a new model dir is not
+    manifest = study.freeze()
+    commit = manifest["model_commit"]
+    assert commit["policy"] == "required" and "models/drop_referee_crew.bin" not in commit["committed"]
+    assert set(manifest["models"]["files"]) - set(commit["committed"]) == {"models/drop_referee_crew.bin"}
+    assert git(study.work, "ls-files", "--", sha_only).strip() == ""
+    assert foul_freeze.verify_report()["ok"] is True
+    assert foul_freeze.clean_tag_checkout_problems() == []
+
+
 def test_model_commit_policy_over_the_limit_keeps_the_irreproducible_files(study, monkeypatch):
     monkeypatch.setattr(foul_freeze, "MODEL_COMMIT_LIMIT_BYTES", 10)
     files = {**foul_freeze.hash_tree(study.models), "seqmodel/nn_features/model.json": {"bytes": 5, "sha256": "0"}}

@@ -39,7 +39,9 @@ and fails closed on any missing or inconsistent input, on inputs not bound to th
 committed Stage 1/Stage 2 hashes or models not fitted under split ``real`` on the
 training seasons (``foul_runner.freeze_binding_problems``), and on model files the
 commit policy (``model_commit_block``: every file up to 50 MB in total, otherwise the
-run metadata, the main and reference models and the sequence networks) requires but git ignores. ``verify()`` recomputes
+run metadata, the main and reference models and the sequence networks) requires but git ignores, or, under
+the "required" policy, on model files bound by sha256 only that git does not ignore (``sha_only_not_ignored``: they
+are restored into the clean tag checkout before scoring, which must stay clean). ``verify()`` recomputes
 every hash from disk, re-runs those binding checks, and returns ``True`` only if all of
 them pass AND the tag
 ``foul-spec-v1-freeze`` on ``origin``, fetched into a fresh temporary repository,
@@ -692,6 +694,17 @@ def _ignored_paths(relpaths) -> list[str]:
     return sorted(filter(None, (listed or "").splitlines()))
 
 
+def sha_only_not_ignored(model_dir_rel: str, files: Mapping, commit: Mapping) -> list[str]:
+    """Policy "required": model files bound by sha256 only that git would NOT ignore (fail closed: a git failure
+    lists them all). Those files are never committed; before scoring they are restored byte for byte into the clean
+    checkout of the tag, where the runner's ``clean_tag_checkout_problems`` refuses any untracked file git does not
+    ignore. So the freeze commit itself must make git ignore them (freeze-prep dry run, 2026-12-12)."""
+    rest = sorted(set(files) - set(commit.get("committed") or ()))
+    paths = [f"{model_dir_rel}/{rel}" for rel in rest]
+    ignored = set(_ignored_paths(paths))
+    return [path for path in paths if path not in ignored]
+
+
 def build_manifest(model_dir, features_dir, spec=None, *, inputs: Mapping | None = None) -> dict:
     """Write the freeze manifest once; refuse an existing one. Returns the manifest.
 
@@ -699,7 +712,8 @@ def build_manifest(model_dir, features_dir, spec=None, *, inputs: Mapping | None
     ``inputs`` names further files or directories to bind (for example ``{"sequences": ...}``). Before anything is
     written it refuses incomplete inputs (``foul_runner.frozen_inputs_problems``), unbound inputs or models not
     fitted under split ``real`` on the training seasons (``foul_runner.freeze_binding_problems``), and model files
-    the commit policy (``model_commit_block``) requires but git would ignore.
+    the commit policy (``model_commit_block``) requires but git would ignore, or that it binds by sha256 only but
+    git would not ignore (``sha_only_not_ignored``).
     """
     foul_guard.install()
     target = manifest_path()
@@ -717,6 +731,10 @@ def build_manifest(model_dir, features_dir, spec=None, *, inputs: Mapping | None
     ignored = _ignored_paths(f"{bound['models']['dir']}/{rel}" for rel in commit["committed"])
     if ignored:
         raise FreezeError(f"model files the freeze commit must hold are ignored by git: {ignored[:5]}")
+    unignored = sha_only_not_ignored(bound["models"]["dir"], bound["models"]["files"], commit)
+    if unignored:
+        raise FreezeError(f"model files bound by sha256 only must be ignored by git (they are restored into the tag "
+                          f"checkout, which must stay clean): {unignored[:5]}")
     manifest = {
         "freeze_version": FREEZE_VERSION, "study": STUDY, "freeze_tag": FREEZE_TAG,
         "created_at_utc": _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
