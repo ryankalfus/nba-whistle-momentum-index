@@ -95,10 +95,11 @@ def _audit_receipt(seasons, rate=0.98765432):
 
 
 def test_protected_fouler_drawer_rates_are_coarse():
-    """Stage 3 review LL-1: rates over a foul count are rounded for 2022-23..2025-26 only; nothing else changes."""
-    seasons = ("2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26")
+    """Stage 3 review LL-1: rates over a foul count are rounded for 2022-23..2025-26 and (amendment
+    foul-predictor-v1.1) the prospective 2026-27 only; nothing else changes."""
+    seasons = ("2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26", "2026-27")
     table = foul_stage2.lineup_audit_table(_audit_receipt(seasons)).set_index("season")
-    assert set(foul_stage2.PROTECTED_AUDIT_SEASONS) == {"2022-23", "2023-24", "2024-25", "2025-26"}
+    assert set(foul_stage2.PROTECTED_AUDIT_SEASONS) == {"2022-23", "2023-24", "2024-25", "2025-26", "2026-27"}
     for column in foul_stage2.AUDIT_FOUL_DENOMINATOR:
         assert table.loc[["2020-21", "2021-22"], column].tolist() == [0.98765432, 0.98765432]
         assert set(table.loc[list(foul_stage2.PROTECTED_AUDIT_SEASONS), column]) == {0.988}
@@ -162,7 +163,9 @@ def test_committed_lineup_audit_does_not_identify_protected_foul_counts():
 
     root = Path(__file__).resolve().parents[2] / "research" / "foul_predictors_2026_12_11" / "stage2"
     rows = list(csv.DictReader((root / "lineup_audit.csv").open(encoding="utf-8")))
-    assert {r["season"] for r in rows} >= set(foul_stage2.PROTECTED_AUDIT_SEASONS)
+    # Every protected archived season has rows; 2026-27 (also coarsened, amendment foul-predictor-v1.1) has none yet.
+    assert {r["season"] for r in rows} >= set(foul_stage2.PROTECTED_AUDIT_SEASONS) - {"2026-27"}
+    assert "2026-27" not in {r["season"] for r in rows}
     assert list(rows[0]) == list(foul_stage2.LINEUP_AUDIT_COLUMNS)
     problems = _identifiability_problems(rows, lambda row, column: row[column] or None,
                                          lambda row, column: float(row[column]))

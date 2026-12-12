@@ -3,10 +3,12 @@
 Targets (per-possession outcomes) are stored one season per file,
 ``<outdir>/targets/<season>.pkl``, by ``write_targets`` and read only through
 ``load_targets``, which raises ``OutcomeLocked`` for any season locked at that
-moment. ``foul_guard`` refuses every other open of those files. Two helpers read every
+moment. ``foul_guard`` refuses every other open of those files. Three helpers read every
 season whatever the lock state because they return no outcome value: ``target_keys``
-(identifying columns only, for alignment audits) and ``copy_targets`` (re-stores a target
-directory row-aligned to a key frame and returns only the new manifest).
+(identifying columns only, for alignment audits), ``copy_targets`` (re-stores a target
+directory row-aligned to a key frame and returns only the new manifest) and
+``stored_content_sha256`` (one canonical content sha256 per bound season of a stored table or
+of the targets, for ``foul_prospective``'s Stage 2 reproduction gate).
 
 Every other outcome-bearing table is locked the same way (Stage 2 review, 2026-12-11): the
 feature table reproduces the targets (``lag_1`` of the next possession is ``y_any``; the
@@ -49,6 +51,29 @@ environment variable or argument:
   verified and ``whistle_research.foul_freeze.verify()``, imported from this checkout's
   ``src/whistle_research/foul_freeze.py`` (the file compared with the tag), returns
   exactly ``True``.
+- Phase 3 (2026-27 locked; foul-predictor-v1.1, 2026-12-11). 2026-27 is not a study season at all
+  (refused as unknown everywhere: reads, writes, manifests) unless this checkout holds a complete,
+  verified prospective registry (``foul_prospective.read_registry(REPO_ROOT, require_stage1=True)``;
+  ``study_seasons``). With one, it is a locked season until phase 3 lifts (``_phase3``): only after
+  phase 2 (the verified freeze tag and ``foul_freeze.verify()``), when every file of the registry
+  directory on ``main``'s tip (cloned fresh, as for phase 1) is identical to the local file and the
+  local registry verifies against its sha256s (receipt -> registry -> source manifest), AND this checkout
+  is a clean checkout of the verified freeze tag with only the registry directory added
+  (``_tag_checkout_problems``: git is asked about ``REPO_ROOT`` itself (``--work-tree``; its top level must
+  be ``REPO_ROOT``), never a work tree this checkout's configuration names; ``HEAD`` is the tag commit;
+  every file of the tag's tree, cloned fresh, is identical locally; every index entry is in the tag or the
+  registry directory on ``main``; every untracked file not ignored by the per-directory ``.gitignore``
+  files is in the registry directory on ``main``; no ignored ``.gitignore`` hides files; no ignored file
+  under ``src/`` other than ``__pycache__/``, ``*.egg-info/`` and ``.DS_Store``, and no ignored sourceless module
+  (``*.pyc``, ``*.pyo``, ``*.pyd``) outside ``__pycache__/`` and ``.venv/``, could shadow the tag's code).
+  The run's own single-scoring records are the one exception (``phase3_record``): the results ledger
+  (``RESULTS_LEDGER``) may differ from the tag and attempt markers ``RESULTS_ATTEMPTS/<season>.json`` may
+  exist, because the frozen single-scoring rule writes them before ``load_targets``. The run's output
+  belongs outside the checkout or under the gitignored ``output/`` (``prospective_output_problems``).
+  ``phase_in_force`` keeps describing phases 1 and 2; phase 3 is reported in ``lock_state()['phase3']`` and
+  through ``locked_seasons``. Even after it lifts, 2026-27 is read only from a prospective Stage 2 build
+  that ``foul_prospective.verify_stage2`` accepts (``load_targets``, ``load_locked_frame``,
+  ``load_locked_arrays``).
 - 2020-21 and 2021-22 (development seasons) are always readable, without git.
 
 ``origin`` must point at the study's GitHub repository (``EXPECTED_ORIGIN``). The fetch
@@ -77,8 +102,9 @@ write. The manifests record ``base`` and ``per_row``; loaders check the exact pa
 
 Stage 1 cohort inputs. ``rows.selected.jsonl``, ``rows_<archive>.jsonl`` and ``team_foul_states.jsonl``
 hold every season's targets and foul counts; ``foul_guard`` refuses them by name. Stage 2 reads them
-only here: ``cohort_file_sha256`` (hash only), ``cohort_identity_rows`` (identity fields only, any
-caller) and ``open_cohort_file_for_build`` (full rows, only for ``COHORT_BUILD_READERS``).
+only here: ``cohort_file_sha256`` (hash only), ``cohort_selected_subset_sha256`` (hashes of some archives'
+selected rows and states only; ``foul_prospective``'s bound reproduction), ``cohort_identity_rows`` (identity
+fields only, any caller) and ``open_cohort_file_for_build`` (full rows, only for ``COHORT_BUILD_READERS``).
 
 ``lock_state()`` returns the full state for receipts. ``summarize_guard`` is the
 check analysis code calls (or uses as a decorator) before printing, plotting,
@@ -106,7 +132,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from whistle_research import foul_archives, foul_guard
+from whistle_research import foul_archives, foul_guard, foul_prospective
 
 LOCK_VERSION = "foul-outcome-lock-v1"
 # v2 (Stage 2 review): manifests hold sha256 and rows only (no file sizes). v3 (second review): padded files.
@@ -135,6 +161,20 @@ FETCH_TIMEOUT = 120
 GIT_TIMEOUT = 30
 SEASONS = tuple(sorted({entry["season"] for entry in foul_archives.ARCHIVES.values()}))
 ALWAYS_READABLE = tuple(foul_archives.DEVELOPMENT)
+# Outcome-lock phase 3 (foul-predictor-v1.1): the prospective season exists only through a verified registry.
+PROSPECTIVE_SEASON = foul_prospective.SEASON
+PROSPECTIVE_DIR = foul_prospective.REGISTRY_DIR
+# The single-scoring records (spec Section 12): the runner appends to the ledger and writes its attempt marker
+# before load_targets, so a phase-3 checkout may differ from the tag there and nowhere else (``phase3_record``;
+# foul_spec.RESULTS_LEDGER and RESULTS_ATTEMPTS, checked).
+RESULTS_LEDGER = "research/foul_predictors_2026_12_11/results/scoring_ledger.json"
+RESULTS_ATTEMPTS = "research/foul_predictors_2026_12_11/results/attempts"
+# The gitignored directory where an in-checkout run writes its output (or anywhere outside the checkout).
+OUTPUT_DIR = "output"
+# Ignored paths that may exist in a phase-3 checkout without shadowing the tag's code.
+_IGNORED_CODE_ALLOWED = ("__pycache__",)
+_IGNORED_HARMLESS_NAMES = (".DS_Store",)   # Finder metadata, never importable
+_SOURCELESS_SUFFIXES = (".pyc", ".pyo", ".pyd")
 TARGET_SUBDIR = foul_guard.TARGET_DIR_NAME
 LOCKED_SUBDIR = foul_guard.LOCKED_DIR_NAME
 MANIFEST = "manifest.json"
@@ -168,6 +208,7 @@ _FILE_MODES = ("100644", "100755")
 
 assert not set(ALWAYS_READABLE) & set(foul_archives.PROTECTED_PHASE1)
 assert set(foul_archives.PROTECTED_PHASE2) <= set(foul_archives.PROTECTED_PHASE1)
+assert PROSPECTIVE_SEASON not in SEASONS
 
 _ACCESS_LOG: list[dict] = []
 
@@ -209,20 +250,21 @@ def _git_settings() -> list[str]:
     return [arg for setting in settings for arg in ("-c", setting)]
 
 
-def _git(*args: str, timeout: int = GIT_TIMEOUT, cwd=None) -> str | None:
+def _git(*args: str, timeout: int = GIT_TIMEOUT, cwd=None, stdin_text: str | None = None) -> str | None:
     """Run the trusted git in ``cwd`` (default ``REPO_ROOT``) with a fixed environment; stdout, or None.
 
     Outside ``REPO_ROOT`` repository discovery stops at ``cwd``, so no enclosing repository's configuration
-    is read.
+    is read. ``stdin_text`` (default: no input) feeds ``--stdin-paths`` style commands.
     """
     executable = git_executable()
     if executable is None:
         return None
     where = str(REPO_ROOT if cwd is None else cwd)
     env = _git_env() if cwd is None else _git_env(contained=where)
+    stdin = {"stdin": subprocess.DEVNULL} if stdin_text is None else {"input": stdin_text}
     try:
         done = subprocess.run([executable, *_git_settings(), "-C", where, *args], capture_output=True,
-                              text=True, timeout=timeout, env=env, check=False, stdin=subprocess.DEVNULL)
+                              text=True, timeout=timeout, env=env, check=False, **stdin)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None
@@ -563,12 +605,243 @@ def _phase2(tag: dict) -> dict:
     return {**out, "lifted": True, "reason": "verified freeze tag on origin and foul_freeze.verify() is True"}
 
 
+# --- phase 3: the prospective season (foul-predictor-v1.1) ------------------------------------------
+
+def _local_registry() -> tuple[dict | None, str]:
+    """(the complete, verified prospective registry of this checkout, "") or (None, why); fails closed."""
+    try:
+        info = foul_prospective.read_registry(REPO_ROOT, require_stage1=True)
+    except foul_prospective.ProspectiveError as exc:
+        return None, f"the prospective registry in {PROSPECTIVE_DIR} is not verified: {exc}"
+    except Exception as exc:  # any error keeps 2026-27 out of the study
+        return None, f"the prospective registry in {PROSPECTIVE_DIR} could not be read: {exc!r}"
+    if info is None:
+        return None, f"no prospective registry in {PROSPECTIVE_DIR} (no prospective season)"
+    return info, ""
+
+
+def study_seasons() -> tuple[str, ...]:
+    """``SEASONS``, plus 2026-27 only while this checkout holds a complete, verified prospective registry."""
+    info, _ = _local_registry()
+    return (*SEASONS, PROSPECTIVE_SEASON) if info is not None else tuple(SEASONS)
+
+
+def _under(path: str, directory: str) -> bool:
+    return path == directory or path.startswith(directory + "/")
+
+
+def _full_tree(repository: Path, commit: str) -> dict | None:
+    """{path: (mode, type, object id)} of every entry of ``commit``'s tree (trees only; no blob is fetched)."""
+    listing = _git("ls-tree", "-r", "-z", "--full-tree", commit, cwd=repository, timeout=FETCH_TIMEOUT)
+    if listing is None:
+        return None
+    entries = {}
+    for record in listing.split("\0"):
+        if not record:
+            continue
+        head, tab, name = record.partition("\t")
+        fields = head.split(" ")
+        if not tab or len(fields) != 3:
+            return None
+        entries[name] = tuple(fields)
+    return entries
+
+
+def _tree_differences(repository: Path, tree: dict, where: str) -> list[str]:
+    """Paths of ``tree`` that are not regular files there or whose local bytes differ (object ids only; local ids
+    from ``git hash-object --no-filters --stdin-paths``, so any number of files is compared)."""
+    root = os.path.realpath(REPO_ROOT)
+    problems, files = [], []
+    for rel, (mode, kind, _oid) in sorted(tree.items()):
+        path = os.path.join(root, rel)
+        if mode not in _FILE_MODES or kind != "blob":
+            problems.append(f"{rel} (not a regular file on {where})")
+        elif not _plain_relative_path(rel):
+            problems.append(f"{rel} (not a plain path)")
+        elif os.path.islink(path) or not os.path.isfile(path):
+            problems.append(f"{rel} (not a regular local file)")
+        elif not os.path.realpath(path).startswith(root + os.sep):
+            problems.append(f"{rel} (outside the repository)")
+        else:
+            files.append(rel)
+    if files:
+        out = _git("hash-object", "--no-filters", "--stdin-paths", cwd=repository, timeout=FETCH_TIMEOUT,
+                   stdin_text="".join(os.path.join(root, rel) + "\n" for rel in files))
+        ids = None if out is None else out.split()
+        if ids is None or len(ids) != len(files) or not all(_OID.fullmatch(i) for i in ids):
+            return sorted({*problems, f"the files of {where} (git could not compare them)"})
+        problems += [f"{rel} (differs from {where})" for rel, oid in zip(files, ids) if oid != tree[rel][2]]
+    return sorted(set(problems))
+
+
+def _ls_files(*args: str) -> list[str] | None:
+    """Paths ``git ls-files -z <args>`` lists for ``REPO_ROOT`` itself, or None on failure.
+
+    ``--work-tree`` names ``REPO_ROOT``, so a ``core.worktree`` (or ``config.worktree``) setting of this checkout
+    can never point git at another directory; the untracked cache is off.
+    """
+    work_tree = os.path.realpath(REPO_ROOT)
+    out = _git(f"--work-tree={work_tree}", "-c", "core.untrackedCache=false", "ls-files", "-z", *args,
+               timeout=FETCH_TIMEOUT)
+    return None if out is None else [p for p in out.split("\0") if p]
+
+
+def phase3_record(rel: str) -> bool:
+    """True for the run's own single-scoring records, the one allowed difference of a phase-3 checkout from the
+    freeze tag: the results ledger (``RESULTS_LEDGER``) and an attempt marker ``RESULTS_ATTEMPTS/<season>.json``
+    of a study season. The Stage 5 runner uses this definition (spec ``prospective_protocol()['runner']``)."""
+    if rel == RESULTS_LEDGER:
+        return True
+    folder, _, name = rel.rpartition("/")
+    stem, dot, suffix = name.rpartition(".")
+    return folder == RESULTS_ATTEMPTS and (dot, suffix) == (".", "json") and stem in (*SEASONS, PROSPECTIVE_SEASON)
+
+
+def prospective_output_problems(output) -> list[str]:
+    """Why ``output`` may not hold a prospective run's output (empty = it may): its real path must lie outside
+    the checkout or under the checkout's gitignored ``OUTPUT_DIR``. The runner checks this before its attempt
+    marker, because a file written anywhere else in the checkout makes phase 3 lock again after the season
+    counts as scored."""
+    root = os.path.realpath(REPO_ROOT)
+    target = os.path.realpath(output)
+    problems = []
+    if target == root or target.startswith(root + os.sep):
+        rel = os.path.relpath(target, root).replace(os.sep, "/")
+        if not _under(rel, OUTPUT_DIR) or rel == OUTPUT_DIR:
+            problems.append(f"{output} is inside the checkout but not under its gitignored {OUTPUT_DIR}/ "
+                            "(phase 3 refuses any other new file)")
+    return problems
+
+
+def _ignored_code_problems() -> list[str] | None:
+    """Ignored files that could replace the tag's code: anything under ``src/`` but ``__pycache__/``,
+    ``*.egg-info/`` and ``.DS_Store``, and sourceless modules (``*.pyc``, ``*.pyo``, ``*.pyd``) outside ``__pycache__/`` anywhere
+    but ``.venv/`` (Python imports ``pkg/<module>/__init__.pyc`` or ``<module>.pyc`` ahead of a tracked module).
+    None if git cannot list them."""
+    ignored = ("--others", "--ignored", "--exclude-per-directory=.gitignore", "--")
+    under_src = _ls_files(*ignored, "src")
+    sourceless = _ls_files(*ignored, *(f":(glob)**/*{s}" for s in _SOURCELESS_SUFFIXES), ":(exclude).venv")
+    if under_src is None or sourceless is None:
+        return None
+
+    def in_pycache(rel):
+        return any(part in _IGNORED_CODE_ALLOWED for part in rel.rstrip("/").split("/")[:-1])
+
+    problems = [f"{rel} (an ignored file under src/)" for rel in under_src
+                if not in_pycache(rel) and rel.rsplit("/", 1)[-1] not in _IGNORED_HARMLESS_NAMES
+                and not any(p.endswith(".egg-info") for p in rel.split("/")[1:-1])]
+    problems += [f"{rel} (an ignored sourceless module)" for rel in sourceless
+                 if rel.endswith(_SOURCELESS_SUFFIXES) and not in_pycache(rel)]
+    return problems
+
+
+def _tag_checkout_problems(url: str, tag_commit: str, registry_paths) -> list[str]:
+    """Why this checkout is not a clean checkout of the freeze tag with only the registry directory added
+    (empty = it is). The tag's tree is listed from a fresh clone; local files are compared by object id; git is
+    asked about ``REPO_ROOT`` itself (``--work-tree``) and the checkout's top level must be ``REPO_ROOT``; ignore
+    rules are the per-directory ``.gitignore`` files only (never this checkout's info/exclude or configuration),
+    and no ignored file may shadow the tag's code (``_ignored_code_problems``). The run's single-scoring records
+    are allowed (``phase3_record``: the ledger may differ from the tag, attempt markers may exist; spec Section 12
+    writes them before ``load_targets``).
+    """
+    where = f"{REMOTE} tag {FREEZE_TAG}"
+    problems = []
+    top = _git("rev-parse", "--show-toplevel")
+    if top is None or os.path.realpath(top.strip()) != os.path.realpath(REPO_ROOT):
+        problems.append("git's work tree for this checkout is not REPO_ROOT (core.worktree or another "
+                        "configuration redirects it)")
+    head = _git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if head is None or head.strip() != tag_commit:
+        problems.append(f"HEAD is not the commit of {where}")
+    with tempfile.TemporaryDirectory(prefix="foul-lock-") as scratch:
+        fresh = _clone_tag(url, Path(scratch))
+        if fresh is None:
+            return [*problems, f"git clone of {FREEZE_TAG} from {REMOTE} failed"]
+        commit = _git("rev-parse", "--verify", "--quiet", "HEAD^{commit}", cwd=fresh)
+        if commit is None or commit.strip() != tag_commit:
+            return [*problems, f"{where} no longer resolves to the verified commit"]
+        tree = _full_tree(fresh, tag_commit)
+        if tree is None:
+            return [*problems, f"git could not list the tree of {where}"]
+        if any(_under(rel, PROSPECTIVE_DIR) for rel in tree):
+            problems.append(f"{where} holds {PROSPECTIVE_DIR} (the registry lies outside the freeze)")
+        tree = {rel: entry for rel, entry in tree.items() if not _under(rel, PROSPECTIVE_DIR)}
+        problems += _tree_differences(fresh, {r: e for r, e in tree.items() if r != RESULTS_LEDGER}, where)
+    registry = set(registry_paths)
+    allowed = set(tree) | registry
+    cached = _ls_files("--cached")
+    others = _ls_files("--others", "--exclude-per-directory=.gitignore")
+    ignored = _ls_files("--others", "--ignored", "--exclude-per-directory=.gitignore", "--directory")
+    code = _ignored_code_problems()
+    if cached is None or others is None or ignored is None or code is None:
+        return sorted({*problems, "git could not list this checkout's files"})
+    problems += [f"{rel} (in the index, not in {where})" for rel in cached
+                 if rel not in allowed and not phase3_record(rel)]
+    problems += [f"{rel} (untracked, outside the registry directory on {REMOTE}/{BRANCH})"
+                 for rel in others if rel not in registry and not phase3_record(rel)]
+    problems += [f"{rel} (an ignored .gitignore)" for rel in ignored if rel.rsplit("/", 1)[-1] == ".gitignore"]
+    problems += code
+    return sorted(set(problems))
+
+
+def _phase3(tag: dict, phase2: dict) -> dict:
+    """Outcome-lock phase 3 (2026-27), exactly ``foul_spec.prospective_protocol()['lock']``; fails closed."""
+    out = {"lifted": False, "reason": "", "season": PROSPECTIVE_SEASON, "registry_dir": PROSPECTIVE_DIR,
+           "registry_verified_locally": False, "registry_sha256": None, "receipt_sha256": None, "origin_main": None,
+           "registry_files_on_main": None, "unpublished_registry_files": None, "tag": FREEZE_TAG,
+           "tag_commit": tag.get("tag_commit"), "checkout_problems": None}
+    info, reason = _local_registry()
+    if info is None:
+        return {**out, "reason": reason}
+    out.update(registry_verified_locally=True, registry_sha256=info["registry_sha256"],
+               receipt_sha256=info["receipt_sha256"])
+    if not phase2.get("lifted") or not tag.get("verified") or not tag.get("tag_commit"):
+        return {**out, "reason": "needs phase 2 lifted (the verified freeze tag and foul_freeze.verify()): "
+                                 + str(phase2.get("reason"))}
+    url, reason = _origin_url()
+    if url is None:
+        return {**out, "reason": reason}
+    where = f"{REMOTE}/{BRANCH}"
+    with tempfile.TemporaryDirectory(prefix="foul-lock-") as scratch:
+        fresh = _clone_tip(url, Path(scratch))
+        if fresh is None:
+            return {**out, "reason": f"git fetch {REMOTE} {BRANCH} failed"}
+        commit = _git("rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}^{{commit}}", cwd=fresh)
+        if commit is None:
+            return {**out, "reason": f"{where} does not resolve"}
+        out["origin_main"] = commit.strip()
+        listing = _tree_entries(fresh, out["origin_main"], [PROSPECTIVE_DIR])
+        if listing is None:
+            return {**out, "reason": f"git could not list {PROSPECTIVE_DIR} on {where}"}
+        on_main = sorted(listing)
+        out["registry_files_on_main"] = on_main
+        missing = sorted(set(info["files"]) - set(on_main))
+        if missing:
+            return {**out, "reason": f"the prospective registry is not on {where}: {missing}"}
+        problems = unpublished_files(fresh, out["origin_main"], on_main, where=where)
+        out["unpublished_registry_files"] = problems
+        if problems:
+            return {**out, "reason": f"{len(problems)} registry file(s) are not identical on {where}: "
+                                     + "; ".join(problems[:5])}
+    problems = _tag_checkout_problems(url, out["tag_commit"], on_main)
+    out["checkout_problems"] = problems
+    if problems:
+        return {**out, "reason": f"not a clean checkout of {REMOTE} tag {FREEZE_TAG} with only {PROSPECTIVE_DIR} "
+                                 f"added: " + "; ".join(problems[:5]) + (" ..." if len(problems) > 5 else "")}
+    return {**out, "lifted": True,
+            "reason": f"the verified prospective registry is on {where} and this is a clean checkout of {REMOTE} tag "
+                      f"{FREEZE_TAG} with only {PROSPECTIVE_DIR} added"}
+
+
 def lock_state() -> dict:
     """The outcome lock now, derived from git (for receipts). Fails closed on any error.
 
     Phase 1 lifts through ``main``'s tip or through the verified freeze tag (``_freeze_tag``): after the freeze,
     a clean checkout of the tag is self-sufficient, so later edits on ``main`` (including to bound files) do not
-    lock it again. Phase 2 needs the verified tag and ``foul_freeze.verify()``.
+    lock it again. Phase 2 needs the verified tag and ``foul_freeze.verify()``. ``phase_in_force`` describes
+    phases 1 and 2 (the archived seasons); phase 3 (``_phase3``) is reported under ``phase3``, and 2026-27 is
+    listed in ``locked_seasons`` / ``readable_seasons`` only while a verified local registry makes it a study
+    season (``study_seasons``).
     """
     main = _phase1()
     tag = _freeze_tag()
@@ -588,11 +861,16 @@ def lock_state() -> dict:
         phase, locked = 2, tuple(foul_archives.PROTECTED_PHASE2)
     else:
         phase, locked = None, ()
+    phase3 = _phase3(tag, phase2)
+    known = (*SEASONS, PROSPECTIVE_SEASON) if phase3["registry_verified_locally"] else tuple(SEASONS)
+    if phase3["registry_verified_locally"] and not phase3["lifted"]:
+        locked = (*locked, PROSPECTIVE_SEASON)
     head = _git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     return {
         "lock_version": LOCK_VERSION, "phase_in_force": phase, "locked_seasons": list(locked),
-        "readable_seasons": [s for s in SEASONS if s not in locked], "always_readable": list(ALWAYS_READABLE),
-        "phase1": phase1, "phase2": phase2, "freeze_tag": tag, "repo_head": head.strip() if head else None,
+        "readable_seasons": [s for s in known if s not in locked], "always_readable": list(ALWAYS_READABLE),
+        "phase1": phase1, "phase2": phase2, "phase3": phase3, "prospective_season": PROSPECTIVE_SEASON,
+        "freeze_tag": tag, "repo_head": head.strip() if head else None,
         "git_executable": git_executable(),
         "checked_at_utc": _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -624,9 +902,13 @@ def _season_labels(seasons) -> list[str]:
             found = {str(item) for item in items}
     if not found:
         raise OutcomeLocked("no seasons declared; refusing")
-    unknown = sorted(s for s in found if s not in SEASONS)
+    known = study_seasons()
+    unknown = sorted(s for s in found if s not in known)
     if unknown:
-        raise OutcomeLocked(f"unknown seasons {unknown}; the study has {list(SEASONS)}")
+        hint = ""
+        if PROSPECTIVE_SEASON in unknown:
+            hint = f"; {PROSPECTIVE_SEASON} needs a verified prospective registry ({_local_registry()[1]})"
+        raise OutcomeLocked(f"unknown seasons {unknown}; the study has {list(known)}{hint}")
     return sorted(found)
 
 
@@ -637,7 +919,11 @@ def _check(seasons: list[str]) -> dict:
                 "reason": "development seasons are always readable"}
     state = lock_state()
     locked = sorted(set(seasons) & set(state["locked_seasons"]))
+    if PROSPECTIVE_SEASON in seasons and not state["phase3"]["lifted"]:
+        locked = sorted({*locked, PROSPECTIVE_SEASON})  # never readable before phase 3 lifts
     if locked:
+        if set(locked) == {PROSPECTIVE_SEASON}:
+            raise OutcomeLocked(f"outcome lock phase 3: {locked} are locked ({state['phase3']['reason']})")
         reason = state["phase1"]["reason"] if state["phase_in_force"] == 1 else state["phase2"]["reason"]
         raise OutcomeLocked(f"outcome lock phase {state['phase_in_force']}: {locked} are locked ({reason})")
     if state["phase_in_force"] is not None:
@@ -759,7 +1045,8 @@ def write_targets(frame, outdir, *, pad_per_row: int | None = None) -> dict:
         raise TargetsError("targets have rows without a season")
     labels = labels.astype(str)
     seasons = sorted(set(labels))
-    unknown = [s for s in seasons if s not in SEASONS]
+    known = study_seasons()  # 2026-27 only with a verified prospective registry
+    unknown = [s for s in seasons if s not in known]
     if not seasons or unknown:
         raise TargetsError(f"unknown or no seasons in targets: {unknown}")
     payloads = {}
@@ -824,6 +1111,20 @@ def _target_frames(directory: Path, manifest: dict, seasons: list[str]):
     return pandas.concat(parts, ignore_index=True)
 
 
+def _prospective_source(seasons, manifest_path: Path) -> str | None:
+    """sha256 of the verified prospective build that holds ``manifest_path`` when ``seasons`` include 2026-27
+    (``foul_prospective.verify_stage2``); None otherwise. Any other 2026-27 table is refused before a file is read."""
+    if PROSPECTIVE_SEASON not in seasons:
+        return None
+    try:
+        return foul_prospective.verify_stage2_manifest(REPO_ROOT, manifest_path)["build_sha256"]
+    except foul_prospective.ProspectiveError as exc:
+        raise TargetsError(f"{PROSPECTIVE_SEASON} is read only from the verified prospective Stage 2 build: "
+                           f"{exc}") from None
+    except Exception as exc:  # any error keeps 2026-27 unread
+        raise TargetsError(f"{PROSPECTIVE_SEASON} build could not be verified: {exc!r}") from None
+
+
 def load_targets(target_dir, seasons, purpose: str):
     """Targets for ``seasons``; ``OutcomeLocked`` before any file is touched if one is locked.
 
@@ -837,10 +1138,12 @@ def load_targets(target_dir, seasons, purpose: str):
     requested = _season_labels(seasons)
     state = _check(requested)
     directory = _targets_dir(target_dir)
+    build = _prospective_source(requested, directory / MANIFEST)
     manifest = _load_manifest(directory)
     frame = _target_frames(directory, manifest, requested)
     record = {"purpose": purpose.strip(), "seasons": requested, "target_dir": str(directory),
               "files_sha256": {s: manifest["files"][s]["sha256"] for s in requested},
+              "prospective_build_sha256": build,
               "lock_version": LOCK_VERSION, "lock_evaluated": state.get("lock_evaluated"),
               "phase_in_force": state.get("phase_in_force"), "locked_seasons": state.get("locked_seasons"),
               "origin_main": state.get("phase1", {}).get("origin_main"), "repo_head": state.get("repo_head"),
@@ -974,7 +1277,8 @@ def write_locked_frame(frame, outdir, table: str, *, pad_per_row: int | None = N
         raise TargetsError(f"locked table {table} has rows without a season")
     labels = labels.astype(str)
     seasons = sorted(set(labels))
-    unknown = [s for s in seasons if s not in SEASONS]
+    known = study_seasons()  # 2026-27 only with a verified prospective registry
+    unknown = [s for s in seasons if s not in known]
     if not seasons or unknown:
         raise TargetsError(f"unknown or no seasons in locked table {table}: {unknown}")
     blobs = {}
@@ -993,12 +1297,12 @@ def write_locked_arrays(outdir, table: str, files: dict, *, pad_per_row: int | N
     ``rows`` sizes the padding and must not depend on an outcome (the event store passes the archive's
     selected possessions).
     """
-    blobs = {}
+    blobs, known = {}, study_seasons()  # 2026-27 only with a verified prospective registry
     for part, entry in files.items():
         if not isinstance(entry, tuple) or len(entry) != 3:
             raise TargetsError(f"locked array part {part!r} needs (season, bytes, rows)")
         season, data, rows = entry
-        if season not in SEASONS or not isinstance(part, str) or not _PART.fullmatch(part):
+        if season not in known or not isinstance(part, str) or not _PART.fullmatch(part):
             raise TargetsError(f"locked array part {part!r} needs a known season and a plain name")
         if not isinstance(data, (bytes, bytearray)):
             raise TargetsError("locked array payloads must be bytes")
@@ -1020,9 +1324,10 @@ def locked_manifest(outdir, table: str) -> dict:
     if manifest.get("version") != LOCKED_VERSION or manifest.get("table") != table:
         raise TargetsError(f"{directory / MANIFEST} is not a {LOCKED_VERSION} manifest of {table}")
     _padding(manifest, f"locked table {table}")
+    known = study_seasons()  # 2026-27 only with a verified prospective registry
     for name, entry in manifest.get("files", {}).items():
         season = entry.get("season")
-        if season not in SEASONS or not name.startswith(f"{season}.") or not foul_guard.is_target_file(
+        if season not in known or not name.startswith(f"{season}.") or not foul_guard.is_target_file(
                 directory / name):
             raise TargetsError(f"locked table {table} lists a file that is not <season>[.<part>]: {name}")
     return manifest
@@ -1073,8 +1378,60 @@ def _frames(manifest: dict, blobs: dict, table: str):
     return pandas.concat(parts, ignore_index=True)
 
 
-def _record(table, outdir, seasons, purpose, state, manifest, names) -> dict:
+def _content_sha256(frame) -> str:
+    """``foul_features.content_digest`` of ``frame``, restated here so this gatekeeper imports no feature module:
+    rows sorted by (game_id, possession_number), columns by name, numbers as little-endian float64 with one NaN,
+    everything else as text. Internal; only the digest leaves."""
+    import numpy as np
+    import pandas
+
+    frame = frame.sort_values(["game_id", "possession_number"], kind="mergesort").reset_index(drop=True)
+    digest = hashlib.sha256()
+    for col in sorted(frame.columns):
+        digest.update(col.encode() + b"\x00")
+        series = frame[col]
+        if pandas.api.types.is_numeric_dtype(series) and not isinstance(series.dtype, pandas.CategoricalDtype):
+            values = series.to_numpy(dtype=float, na_value=np.nan)
+            values = np.where(np.isnan(values), np.nan, values)  # canonical NaN
+            digest.update(np.ascontiguousarray(values, dtype="<f8").tobytes())
+        else:
+            digest.update("\x1f".join("\x00" if v is None or v is pandas.NA or (isinstance(v, float) and np.isnan(v))
+                                      else str(v) for v in series.tolist()).encode())
+        digest.update(b"\x1e")
+    return digest.hexdigest()
+
+
+def stored_content_sha256(outdir, table: str, seasons) -> dict:
+    """{season: content sha256} of the stored rows of ``seasons`` of a locked frame table, or of the targets
+    (``table`` = ``"targets"``), whatever the lock state; no other value leaves this function.
+
+    Every file is checked against its manifest (sha256, padded size, its own season, row count) before it is used,
+    one season at a time. The digest is ``foul_features.content_digest``'s canonical form (``_content_sha256``):
+    stored bytes are not comparable across builds, because a season's pickle (numpy dtype objects shared with
+    other columns are memoized) and its padding budget (the targets inherit the state build's) depend on the
+    other seasons written with it; its content is. 2026-27 is refused: this is for
+    ``foul_prospective.bound_features_problems``, which compares the bound seasons of a prospective build with the
+    bound feature run.
+    """
+    requested = _season_labels(seasons)
+    if PROSPECTIVE_SEASON in requested:
+        raise TargetsError(f"stored_content_sha256 hashes bound seasons only, not {PROSPECTIVE_SEASON}")
+    out = {}
+    if table == TARGET_SUBDIR:
+        directory = _targets_dir(outdir)
+        manifest = _load_manifest(directory)
+        for season in requested:
+            out[season] = _content_sha256(_target_frames(directory, manifest, [season]))
+        return out
+    for season in requested:
+        manifest, blobs = _read_locked(outdir, table, [season], "frame")
+        out[season] = _content_sha256(_frames(manifest, blobs, table))
+    return out
+
+
+def _record(table, outdir, seasons, purpose, state, manifest, names, build=None) -> dict:
     record = {"table": table, "purpose": purpose.strip(), "seasons": seasons, "dir": str(Path(outdir)),
+              "prospective_build_sha256": build,
               "files_sha256": {n: manifest["files"][n]["sha256"] for n in names}, "lock_version": LOCK_VERSION,
               "lock_evaluated": state.get("lock_evaluated"), "phase_in_force": state.get("phase_in_force"),
               "locked_seasons": state.get("locked_seasons"),
@@ -1090,9 +1447,10 @@ def load_locked_frame(outdir, table: str, seasons, purpose: str):
         raise ValueError("load_locked_frame needs a non-empty purpose")
     requested = _season_labels(seasons)
     state = _check(requested)
+    build = _prospective_source(requested, _table_dir(outdir, table) / MANIFEST)
     manifest, blobs = _read_locked(outdir, table, set(requested), "frame")
     frame = _frames(manifest, blobs, table)
-    frame.attrs["foul_lock"] = _record(table, outdir, requested, purpose, state, manifest, sorted(blobs))
+    frame.attrs["foul_lock"] = _record(table, outdir, requested, purpose, state, manifest, sorted(blobs), build)
     return frame
 
 
@@ -1102,8 +1460,9 @@ def load_locked_arrays(outdir, table: str, seasons, purpose: str) -> dict:
         raise ValueError("load_locked_arrays needs a non-empty purpose")
     requested = _season_labels(seasons)
     state = _check(requested)
+    build = _prospective_source(requested, _table_dir(outdir, table) / MANIFEST)
     manifest, blobs = _read_locked(outdir, table, set(requested), "arrays")
-    _record(table, outdir, requested, purpose, state, manifest, sorted(blobs))
+    _record(table, outdir, requested, purpose, state, manifest, sorted(blobs), build)
     return {name.split(".", 1)[1].removesuffix(".npz"): data for name, data in blobs.items()}
 
 
@@ -1188,6 +1547,51 @@ def cohort_identity_rows(path, fields=COHORT_IDENTITY_FIELDS):
     with foul_guard.allow_cohort_files([path]):
         stream = open(path, encoding="utf-8")
     return _identity(stream, fields)
+
+
+def cohort_selected_subset_sha256(rows_path, states_path, archives) -> dict:
+    """sha256s of the selected rows of ``archives`` in a Stage 1 cohort; no other value leaves this function.
+
+    ``rows_path`` is a ``rows.selected.jsonl`` and ``states_path`` its ``team_foul_states.jsonl`` (line i of one
+    is the state of line i of the other, as ``foul_cohort`` writes them). Keeps the lines whose row ``archive``
+    is in ``archives`` and returns, for those lines alone, what ``foul_cohort`` records for a cohort of exactly
+    those archives: ``selected_rows_sha256`` (its content digest), ``rows_selected_file_sha256`` and
+    ``team_foul_states_file_sha256`` (the bytes the kept lines would have as files of their own). Used by
+    ``foul_prospective`` to check that a prospective Stage 1 build reproduces the bound cohort.
+    """
+    rows_path, states_path = _cohort_path(rows_path), _cohort_path(states_path)
+    if (rows_path.name, states_path.name) != ("rows.selected.jsonl", "team_foul_states.jsonl"):
+        raise TargetsError("cohort_selected_subset_sha256 needs rows.selected.jsonl and team_foul_states.jsonl")
+    keep = set(archives)
+    content, rows_file, states_file = hashlib.sha256(b"["), hashlib.sha256(), hashlib.sha256()
+    count = 0
+    with foul_guard.allow_cohort_files([rows_path, states_path]):
+        rows_stream = open(rows_path, "rb")
+        states_stream = open(states_path, "rb")
+    aligned = True
+    with rows_stream, states_stream:
+        try:
+            for raw, raw_state in zip(rows_stream, states_stream, strict=True):
+                row, state = json.loads(raw), json.loads(raw_state)
+                if not isinstance(row, dict) or not isinstance(state, dict) or (
+                        state.get("game_id"), state.get("possession_number")) != (
+                        row.get("game_id"), row.get("possession_number")):
+                    aligned = False
+                    break
+                if row.get("archive") not in keep:
+                    continue
+                content.update((b"," if count else b"") + json.dumps(
+                    row, sort_keys=True, separators=(",", ":"), allow_nan=False).encode())
+                rows_file.update(raw)
+                states_file.update(raw_state)
+                count += 1
+        except ValueError as exc:   # zip(strict=True), malformed JSON or a non-finite number
+            raise TargetsError(f"cohort selected rows cannot be hashed: {type(exc).__name__}") from None
+    if not aligned:
+        raise TargetsError("cohort selected rows and team-foul states are not aligned line by line")
+    content.update(b"]")
+    return {"selected_rows_sha256": content.hexdigest(), "rows_selected_file_sha256": rows_file.hexdigest(),
+            "team_foul_states_file_sha256": states_file.hexdigest()}
 
 
 def open_cohort_file_for_build(path):

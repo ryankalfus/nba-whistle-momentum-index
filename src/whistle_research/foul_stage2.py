@@ -205,7 +205,8 @@ AUDIT_FOUL_DENOMINATOR = {"prefix_fouler_in_def_lineup_rate": "prefix_def_lineup
                           "prefix_drawer_in_off_lineup_rate": "prefix_off_lineup_known_rate",
                           "prefix_drawer_in_off_lineup_or_subbed_in_rate": "prefix_off_lineup_known_rate"}
 PROTECTED_AUDIT_DECIMALS = 3
-PROTECTED_AUDIT_SEASONS = tuple(foul_archives.PROTECTED_PHASE1)
+# foul-predictor-v1.1: the prospective season's receipt rates are coarsened the same way (protected until phase 3).
+PROTECTED_AUDIT_SEASONS = (*foul_archives.PROTECTED_PHASE1, foul_guard.PROSPECTIVE_SEASON)
 
 
 def lineup_audit_table(state_receipt: dict) -> pd.DataFrame:

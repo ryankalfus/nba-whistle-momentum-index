@@ -21,7 +21,8 @@ def test_environment_is_explicit():
     assert report["package_version"] == __version__
     assert report["python"].startswith("3.14.")
     assert all(report["dependencies"].values())
-    assert "audit pending" in report["research_status"]
+    assert "pending" not in report["research_status"]
+    assert "automated" in report["research_status"]
 
 
 def test_module_entry_point():
