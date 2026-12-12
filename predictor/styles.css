@@ -47,6 +47,8 @@ section { border-top: 1px solid var(--line); padding: 46px 0 50px; scroll-margin
 .decision { padding: 16px 20px; border-left: 4px solid var(--blue); background: var(--paper); margin: 0 0 24px; max-width: 790px; }
 .decision strong { font-size: 1.25rem; }
 .decision p { margin: 6px 0 0; font-size: .9rem; }
+.decision.withheld { border-left-color: var(--muted); }
+.decision .withheld-reason strong { font-size: inherit; }
 .empty { color: var(--muted); font-size: .92rem; border-left: 3px solid var(--line); padding: 6px 16px; }
 .ledger { margin: 24px 0 0; max-width: 560px; }
 .ledger div { display: flex; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid var(--soft-line); font-size: .88rem; }

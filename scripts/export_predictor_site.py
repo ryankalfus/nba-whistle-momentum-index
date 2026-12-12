@@ -15,7 +15,8 @@ label found anywhere in the inputs (any key or string matching YYYY-YY) must be 
 2021-22) and must pass the outcome lock: ``whistle_research.foul_lock.summarize_guard`` when that module is importable
 from this checkout, otherwise protected seasons (2022-23 to 2025-26) are always refused. A bar is accepted only for a
 retrospective held-out evaluation over exactly 2024-25 and 2025-26, or a prospective evaluation of 2026-27
-(``research/foul_predictors_2026_12_11/stage6/bar_contract.json``). The output directory must not exist; files are
+(``research/foul_predictors_2026_12_11/stage6/bar_contract.json``); a season whose comparison is withheld carries its
+reason and no comparison numbers, and makes the decision ``withheld``. The output directory must not exist; files are
 opened exclusively and JSON is written with ``allow_nan=False``. See docs/EXPLORER_PREDICTOR.md.
 """
 from __future__ import annotations
@@ -60,8 +61,8 @@ KEYS = {
     "game": ("game_id", "season", "date", "home", "away", "possessions"),
 }
 POSSESSION_COLUMNS = ("game_id", "season", "possession_number", "period", "clock", "p_model", "p_reference", "foul")
-GROUPS = ("game_clock_score", "endgame_pressure", "team_fouls_bonus", "possession_start", "lineup_player_rates",
-          "lineup_profiles", "player_foul_trouble", "game_flow", "referee_crew", "team_prior_rates", "schedule_setting")
+GROUPS = tuple(CONTRACT["main_groups"])   # foul_spec.MAIN_GROUPS (bar_contract.json)
+WITHHELD = CONTRACT["withheld_state"]
 SEASON = re.compile(r"\d{4}-\d{2}")
 SEASON_LABEL = re.compile(r"(?<![\d-])\d{4}-\d{2}(?![\d-])")  # a season label anywhere in a string (not a date)
 GAME_ID = re.compile(r"\d{10}")
@@ -141,11 +142,20 @@ def bar_seasons(status):
     return [CONTRACT["prospective_season"]] if status == "prospective-evaluation" else list(CONTRACT["test_seasons"])
 
 
+def _withheld(row):
+    """The reason of a season row whose comparison is withheld, else None."""
+    reason = row.get("withheld") if isinstance(row, dict) else None
+    return reason if isinstance(reason, str) and reason.strip() else None
+
+
 def bar_decision(bar, status="retrospective-held-out-evaluation"):
+    """foul_spec.decision_category / prospective_state; any withheld season gives ``withheld`` (not a category)."""
     rows = bar.get("seasons") or []
     if status not in BAR_STATUSES or [r.get("season") if isinstance(r, dict) else None for r in rows] \
             != bar_seasons(status):
         return None
+    if any(_withheld(r) for r in rows):
+        return WITHHELD
     if any(not _finite(r.get("mcfadden")) or not isinstance(r.get("delta_logloss_ci95"), list)
            or len(r["delta_logloss_ci95"]) != 2 or not all(_finite(v) for v in r["delta_logloss_ci95"]) for r in rows):
         return None
@@ -193,13 +203,19 @@ def validate_summary(summary, seasons, data_kind):
             at = f"bar.seasons[{i}]"
             _keys(row, KEYS["bar_row"], at)
             _season(row.get("season"), seasons, f"{at}.season")
+            if row.get("withheld") is not None:
+                _text(row["withheld"], f"{at}.withheld: a withheld comparison needs its reason")
+                given = [key for key in CONTRACT["withheld_row_excludes"] if row.get(key) is not None]
+                if given:
+                    _fail(f"{at}: a withheld comparison carries no comparison numbers {given}")
             _number(row.get("mcfadden"), f"{at}.mcfadden", high=1)
             _number(row.get("delta_logloss"), f"{at}.delta_logloss")
             if row.get("delta_logloss_ci95") is not None:
                 if not isinstance(row["delta_logloss_ci95"], list) or len(row["delta_logloss_ci95"]) != 2:
                     _fail(f"{at}.delta_logloss_ci95")
                 _interval(*row["delta_logloss_ci95"], f"{at}.delta_logloss_ci95")
-        allowed = CONTRACT["prospective_states"] if status == "prospective-evaluation" else CONTRACT["decisions"]
+        allowed = (CONTRACT["prospective_states"] if status == "prospective-evaluation"
+                   else [*CONTRACT["decisions"], WITHHELD])
         decision = bar.get("decision")
         if decision is not None and (decision not in allowed or decision != bar_decision(bar, status)):
             _fail("bar.decision does not follow from the per-season values")
@@ -216,7 +232,8 @@ def validate_summary(summary, seasons, data_kind):
     for i, r in enumerate(_list(summary, "importance")):
         at = f"importance[{i}]"
         _keys(r, KEYS["importance"], at)
-        _text(r.get("group"), f"{at}.group")
+        if r.get("group") not in GROUPS:
+            _fail(f"{at}.group: not one of the eleven main feature groups")
         _season(r.get("season"), seasons, f"{at}.season")
         _number(r.get("delta"), f"{at}.delta")
         _interval(r.get("lo95"), r.get("hi95"), f"{at}.95")

@@ -1,15 +1,20 @@
 {
-  "version": "foul-bar-contract-v1",
-  "source": "docs/FOUL_PREDICTOR_SPEC.md (foul_spec.DECISION_CATEGORIES, bar_restatement, prospective_protocol, PLAYOFF_GAP_2025_26)",
+  "version": "foul-bar-contract-v2",
+  "source": "docs/FOUL_PREDICTOR_SPEC.md (foul_spec.DECISION_CATEGORIES, WITHHELD, PROSPECTIVE_STATES, TEST_SEASONS, PROSPECTIVE_SEASON, SKILL_THRESHOLD, CONFIDENCE, RESAMPLES, SUBSETS, MAIN_GROUPS, CONTEXT_GROUPS, bar_restatement, prospective_protocol, PLAYOFF_GAP_2025_26); tests/v2/test_foul_artifact.py checks the mirror",
   "decisions": ["useful", "real_but_below_bar", "unsupported", "inconclusive"],
-  "prospective_states": ["prospectively_confirmed", "statistical_only", "not_confirmed"],
+  "withheld_state": "withheld",
+  "prospective_states": ["prospectively_confirmed", "statistical_only", "not_confirmed", "withheld"],
   "test_seasons": ["2024-25", "2025-26"],
   "prospective_season": "2026-27",
   "threshold_mcfadden": 0.02,
   "interval_level": 0.95,
   "bootstrap_resamples": 2000,
-  "bar_row_fields": ["season", "mcfadden", "delta_logloss", "delta_logloss_ci95"],
+  "bar_row_fields": ["season", "mcfadden", "delta_logloss", "delta_logloss_ci95", "withheld"],
+  "withheld_row_excludes": ["delta_logloss", "delta_logloss_ci95"],
+  "subsets": ["endgame", "other", "period_1", "period_2", "period_3", "period_4", "overtime", "regular_season", "playoffs", "era_2020_21", "era_2021_22", "era_2022_23_to_shift", "era_post_shift"],
+  "main_groups": ["game_clock_score", "endgame_pressure", "team_fouls_bonus", "possession_start", "lineup_player_rates", "lineup_profiles", "player_foul_trouble", "game_flow", "referee_crew", "team_prior_rates", "schedule_setting"],
+  "context_groups": ["game_clock_score", "team_fouls_bonus"],
   "coverage_notes": {
-    "2025-26": "Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals and Finals are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11."
+    "2025-26": "Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals (OKC–SAS, CLE–NYK) and the Finals (NYK–SAS) are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11."
   }
 }

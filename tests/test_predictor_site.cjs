@@ -104,6 +104,7 @@ test('unknown schemas, impossible probabilities and inconsistent records throw',
     'coverage note without its season': d => { d.coverage_notes = {'2025-26': ui.CONTRACT.coverage_notes['2025-26']}; },
     'synthetic with a real season': d => { d.data_kind = 'synthetic'; d.study.status = 'development-sample'; d.generator = {name: 'g', seed: 1}; d.lock.method = 'synthetic'; },
     'synthetic without generator': d => { d.data_kind = 'synthetic'; d.study.status = 'development-sample'; d.seasons = ['Sample']; },
+    'importance group outside the eleven main groups': d => { d.importance[0].group = 'history_lags'; },
   };
   for (const [name, mutate] of Object.entries(mutations)) {
     const d = fixture(); mutate(d);
@@ -134,10 +135,15 @@ test('game timelines reject impossible probabilities, outcomes and ordering', ()
 });
 
 test('page contract mirrors bar_contract.json', () => {
-  for (const key of ['decisions', 'prospective_states', 'test_seasons', 'prospective_season', 'threshold_mcfadden', 'bar_row_fields', 'coverage_notes']) {
-    assert.deepEqual(ui.CONTRACT[key], CONTRACT_FILE[key], key);
-  }
+  const mirrored = ['decisions', 'withheld_state', 'prospective_states', 'test_seasons', 'prospective_season', 'threshold_mcfadden',
+    'bar_row_fields', 'withheld_row_excludes', 'main_groups', 'coverage_notes'];
+  for (const key of mirrored) assert.deepEqual(ui.CONTRACT[key], CONTRACT_FILE[key], key);
+  assert.deepEqual(Object.keys(ui.CONTRACT).sort(), [...mirrored].sort(), 'the page mirrors exactly these contract keys');
   assert.deepEqual(ui.CONTRACT.test_seasons, ['2024-25', '2025-26']);
+  // foul_spec: WITHHELD is not a decision category, but it is a prospective state.
+  assert.equal(ui.CONTRACT.withheld_state, 'withheld');
+  assert.ok(!ui.CONTRACT.decisions.includes('withheld') && ui.CONTRACT.prospective_states.includes('withheld'));
+  assert.ok(ui.CONTRACT.bar_row_fields.includes('withheld'));
 });
 
 test('bar decision follows the approved four-way rule over exactly the declared test seasons', () => {
@@ -155,6 +161,50 @@ test('bar decision follows the approved four-way rule over exactly the declared 
   assert.equal(ui.barDecision(pro([[0.03, -0.001]]), 'prospective-evaluation', FICTION), 'prospectively_confirmed');
   assert.equal(ui.barDecision(pro([[0.01, -0.001]]), 'prospective-evaluation', FICTION), 'statistical_only');
   assert.equal(ui.barDecision(pro([[0.03, 0.001]]), 'prospective-evaluation', FICTION), 'not_confirmed');
+  // A withheld comparison (row-set difference or reference nonconvergence) makes the result 'withheld', whatever the other season shows.
+  const withheld = (b, i) => { b.seasons[i] = {season: b.seasons[i].season, withheld: 'reference nonconvergence'}; return b; };
+  assert.equal(ui.barDecision(withheld(bar([[0.03, -0.001], [0.03, -0.001]]), 1), retro, FICTION), 'withheld');
+  assert.equal(ui.barDecision(withheld(bar([[null, -0.001], [0.03, -0.001]]), 1), retro, FICTION), 'withheld', 'withheld even when the other season is incomplete');
+  assert.equal(ui.barDecision(withheld(bar([[0.03, 0.001], [0.03, 0.001]]), 0), retro, FICTION), 'withheld', 'never a category beside a withheld season');
+  assert.equal(ui.barDecision(withheld(pro([[0.03, -0.001]]), 0), 'prospective-evaluation', FICTION), 'withheld');
+  const blank = bar([[0.03, -0.001], [0.03, -0.001]]); blank.seasons[1].withheld = '  ';
+  assert.equal(ui.barDecision(blank, retro, FICTION), 'useful', 'an empty reason is not a withheld comparison');
+});
+
+test('withheld comparisons: reason required, no comparison numbers, and the decision must be withheld', () => {
+  // Retrospective seasons appear as labels and reasons only: no protected-season value.
+  const retro = () => {
+    const d = fixture();
+    d.study.status = 'retrospective-held-out-evaluation'; d.seasons = ['2024-25', '2025-26']; d.lock.seasons = ['2024-25', '2025-26'];
+    d.coverage_notes = {'2025-26': ui.CONTRACT.coverage_notes['2025-26']};
+    d.models = []; d.importance = []; d.calibration = []; d.games = [];
+    d.bar = {threshold_mcfadden: 0.02, decision: 'withheld', seasons: [{season: '2024-25', withheld: 'row-set difference'}, {season: '2025-26', withheld: 'reference nonconvergence'}]};
+    return d;
+  };
+  assert.equal(ui.validate(retro()).bar.decision, 'withheld');
+  const bad = {
+    'a category beside a withheld season': d => { d.bar.decision = 'unsupported'; },
+    'no decision category is "withheld"-like text': d => { d.bar.decision = 'Withheld'; },
+    'empty reason': d => { d.bar.seasons[0].withheld = ''; },
+    'reason not text': d => { d.bar.seasons[0].withheld = 1; },
+    'withheld comparison with a difference': d => { d.bar.seasons[0].delta_logloss = -0.001; },
+    'withheld comparison with an interval': d => { d.bar.seasons[0].delta_logloss_ci95 = [-0.002, -0.001]; },
+  };
+  for (const [name, mutate] of Object.entries(bad)) {
+    const d = retro(); mutate(d);
+    assert.throws(() => ui.validate(d), /Unsupported or invalid predictor data/, name);
+  }
+  // 2026-27 is not yet played: made-up values only.
+  const pro = (row, decision) => {
+    const d = fixture();
+    d.study.status = 'prospective-evaluation'; d.seasons = ['2026-27']; d.lock.seasons = ['2026-27'];
+    d.models = []; d.importance = []; d.calibration = []; d.games = [];
+    d.bar = {threshold_mcfadden: 0.02, decision, seasons: [{season: '2026-27', ...row}]};
+    return d;
+  };
+  assert.throws(() => ui.validate(pro({mcfadden: 0.03, delta_logloss: -0.003, delta_logloss_ci95: [-0.004, -0.002]}, 'withheld')), /does not follow/, 'withheld without a withheld season');
+  assert.throws(() => ui.validate(pro({withheld: 'row-set difference'}, 'not_confirmed')), /does not follow/, 'a state beside a withheld season');
+  assert.equal(ui.validate(pro({mcfadden: 0.012, withheld: 'row-set difference'}, 'withheld')).bar.decision, 'withheld');
 });
 
 test('chart geometry uses actual values, breaks lines at missing values and marks recorded fouls', () => {
@@ -297,6 +347,30 @@ test('a prospective bar renders its state; the 2025-26 coverage note appears whe
   }
 });
 
+test('a withheld decision renders with its reasons and never as a number', async () => {
+  const d = fixture();
+  d.study.status = 'retrospective-held-out-evaluation'; d.seasons = ['2024-25', '2025-26']; d.lock.seasons = ['2024-25', '2025-26'];
+  d.coverage_notes = {'2025-26': ui.CONTRACT.coverage_notes['2025-26']};
+  d.models = []; d.importance = []; d.calibration = []; d.games = [];
+  d.bar = {threshold_mcfadden: 0.02, decision: 'withheld', seasons: [{season: '2024-25', withheld: 'row-set <b>difference</b>'}, {season: '2025-26', withheld: 'reference nonconvergence'}]};
+  const r = await rendered(d);
+  const text = r.text('bar-content');
+  assert.match(text, /Decision: Withheld/);
+  assert.match(text, /not one of the four decision categories/);
+  assert.match(text, /2024-25 comparison withheld\.\s+row-set <b>difference<\/b>/);
+  assert.match(text, /2025-26 comparison withheld\.\s+reference nonconvergence/);
+  assert.match(text, /2024-25 Not available Withheld Withheld Withheld Withheld/);
+  assert.doesNotMatch(text, /2025-26 0[.,]/);
+  assert.equal(r.find('bar-content', n => n.className === 'decision withheld').length, 1);
+  const p = fixture();
+  p.study.status = 'prospective-evaluation'; p.seasons = ['2026-27']; p.lock.seasons = ['2026-27'];
+  p.models = []; p.importance = []; p.calibration = []; p.games = [];
+  p.bar = {threshold_mcfadden: 0.02, decision: 'withheld', seasons: [{season: '2026-27', mcfadden: 0.012, withheld: 'reference nonconvergence'}]};
+  const q = await rendered(p);
+  assert.match(q.text('bar-content'), /Decision: Withheld/);
+  assert.match(q.text('bar-content'), /2026-27 0\.0120 Withheld Withheld Withheld Withheld/);
+});
+
 test('no games and no bar have honest empty states', async () => {
   const data = fixture(); data.games = []; delete data.bar;
   const r = await rendered(data);
@@ -403,6 +477,42 @@ test('exporter writes study data that the page accepts and refuses locked or unl
   assert.equal(locked.status, 2);
   assert.match(locked.stderr, /\['2024-25'\] are not in the allowlist/);
 }));
+
+test('exporter bar rules mirror the page: withheld seasons, reasons and decisions', {skip: skipPython}, () => {
+  const code = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("exporter", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+study = {"spec_id": "foul-predictor-v1", "spec_sha256": "a" * 64, "freeze_tag": None, "status": "prospective-evaluation"}
+def run(row, decision):
+    summary = {"study": study, "bar": {"threshold_mcfadden": 0.02, "decision": decision, "seasons": [{"season": "2026-27", **row}]},
+               "models": [], "importance": [], "calibration": [], "games": []}
+    try:
+        m.validate_summary(summary, ["2026-27"], "study"); return "ok"
+    except m.ExportRefused as exc:
+        return "refused: " + str(exc)
+out = {
+  "withheld": run({"mcfadden": 0.012, "withheld": "row-set difference"}, "withheld"),
+  "state_beside_withheld": run({"withheld": "row-set difference"}, "not_confirmed"),
+  "withheld_without_reason": run({"withheld": " "}, "withheld"),
+  "withheld_with_numbers": run({"withheld": "x", "delta_logloss_ci95": [-0.002, -0.001]}, "withheld"),
+  "withheld_without_withheld_season": run({"mcfadden": 0.03, "delta_logloss": -0.003, "delta_logloss_ci95": [-0.004, -0.002]}, "withheld"),
+  "confirmed": run({"mcfadden": 0.03, "delta_logloss": -0.003, "delta_logloss_ci95": [-0.004, -0.002]}, "prospectively_confirmed"),
+  "decision": m.bar_decision({"threshold_mcfadden": 0.02, "seasons": [{"season": "2024-25", "withheld": "r"}, {"season": "2025-26"}]}),
+  "groups": list(m.GROUPS),
+}
+print(json.dumps(out))`;
+  const run = spawnSync(PYTHON, ['-c', code, SCRIPT], {encoding: 'utf8'});
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout);
+  assert.equal(out.withheld, 'ok');
+  assert.equal(out.confirmed, 'ok');
+  assert.match(out.state_beside_withheld, /^refused: .*does not follow/);
+  assert.match(out.withheld_without_reason, /^refused: .*withheld/);
+  assert.match(out.withheld_with_numbers, /^refused: .*carries no comparison numbers/);
+  assert.match(out.withheld_without_withheld_season, /^refused: .*does not follow/);
+  assert.equal(out.decision, 'withheld');
+  assert.deepEqual(out.groups, ui.CONTRACT.main_groups);
+});
 
 test('lock check: allowlist first, foul_lock when present, protected seasons refused without it', {skip: skipPython}, () => {
   const code = `

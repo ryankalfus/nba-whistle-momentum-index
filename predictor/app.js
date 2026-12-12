@@ -8,13 +8,16 @@
   /* Mirror of research/foul_predictors_2026_12_11/stage6/bar_contract.json (a node test keeps them equal). */
   const CONTRACT = {
     decisions: ['useful', 'real_but_below_bar', 'unsupported', 'inconclusive'],
-    prospective_states: ['prospectively_confirmed', 'statistical_only', 'not_confirmed'],
+    withheld_state: 'withheld',
+    prospective_states: ['prospectively_confirmed', 'statistical_only', 'not_confirmed', 'withheld'],
     test_seasons: ['2024-25', '2025-26'],
     prospective_season: '2026-27',
     threshold_mcfadden: 0.02,
-    bar_row_fields: ['season', 'mcfadden', 'delta_logloss', 'delta_logloss_ci95'],
+    bar_row_fields: ['season', 'mcfadden', 'delta_logloss', 'delta_logloss_ci95', 'withheld'],
+    withheld_row_excludes: ['delta_logloss', 'delta_logloss_ci95'],
+    main_groups: ['game_clock_score', 'endgame_pressure', 'team_fouls_bonus', 'possession_start', 'lineup_player_rates', 'lineup_profiles', 'player_foul_trouble', 'game_flow', 'referee_crew', 'team_prior_rates', 'schedule_setting'],
     coverage_notes: {
-      '2025-26': 'Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals and Finals are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11.'
+      '2025-26': 'Playoffs incomplete: 60 of the 85 games are archived. The archive is cut by date at 2026-05-09, not by outcome: round 1 is complete, round 2 is partial (CLE–DET missing 4 games, MIN–SAS 3, LAL–OKC 1, NYK–PHI 1), and the conference finals (OKC–SAS, CLE–NYK) and the Finals (NYK–SAS) are missing entirely (25 games, 2026-05-10 to 2026-06-13). 31 of the 60 archived games pass the quality filter. The owner accepted this gap on 2026-12-11.'
     }
   };
   const BAR_STATUSES = ['retrospective-held-out-evaluation', 'prospective-evaluation'];
@@ -38,10 +41,11 @@
     useful: ['Useful', 'Both conditions hold in both test seasons (2024-25 and 2025-26).'],
     real_but_below_bar: ['Real but below the bar', 'The model beats the reference in both test seasons, but McFadden skill is below 0.02 in at least one.'],
     unsupported: ['Unsupported', 'The statistical condition fails in both test seasons.'],
-    inconclusive: ['Inconclusive', 'The two test seasons disagree.'],
+    inconclusive: ['Inconclusive', 'Any other combination: the statistical condition holds in one test season and fails in the other.'],
     prospectively_confirmed: ['Prospectively confirmed', 'Both conditions hold in the prospective season.'],
     statistical_only: ['Statistical condition only', 'The model beats the reference in the prospective season, but McFadden skill is below 0.02.'],
-    not_confirmed: ['Not confirmed', 'The statistical condition fails in the prospective season.']
+    not_confirmed: ['Not confirmed', 'The statistical condition fails in the prospective season.'],
+    withheld: ['Withheld', 'A season’s comparison with the reference is withheld (a row-set difference or reference nonconvergence). Withheld is not one of the four decision categories; the other season’s conditions are still reported.']
   };
   const CHART = {width: 760, height: 260, left: 48, right: 14, top: 16, bottom: 34};
   const FOREST = {width: 560, left: 170, right: 20, top: 24, row: 26};
@@ -100,10 +104,13 @@
     if (extra.length) fail(`${where}: unknown keys ${extra.join(', ')}`);
   }
   function barSeasons(status, contract = CONTRACT) { return status === 'prospective-evaluation' ? [contract.prospective_season] : contract.test_seasons; }
+  function withheldReason(row) { return row && typeof row.withheld === 'string' && row.withheld.trim() ? row.withheld : null; }
+  /* foul_spec.decision_category / prospective_state: any withheld season makes the result 'withheld' (not a category). */
   function barDecision(bar, status = 'retrospective-held-out-evaluation', contract = CONTRACT) {
     const rows = bar && bar.seasons, expected = barSeasons(status, contract);
     if (!BAR_STATUSES.includes(status) || !Array.isArray(rows) || !finite(bar.threshold_mcfadden)) return null;
     if (rows.length !== expected.length || rows.some((row, i) => !row || row.season !== expected[i])) return null;
+    if (rows.some(withheldReason)) return contract.withheld_state;
     if (rows.some(row => !finite(row.mcfadden) || !Array.isArray(row.delta_logloss_ci95) || !finite(row.delta_logloss_ci95[0]) || !finite(row.delta_logloss_ci95[1]))) return null;
     const statistical = rows.map(row => row.delta_logloss_ci95[1] < 0), practical = rows.map(row => row.mcfadden >= bar.threshold_mcfadden);
     if (status === 'prospective-evaluation') return statistical[0] ? (practical[0] ? 'prospectively_confirmed' : 'statistical_only') : 'not_confirmed';
@@ -119,11 +126,16 @@
     if (rows.length !== expected.length || rows.some((row, i) => !row || row.season !== expected[i])) fail(`bar.seasons must be exactly ${expected.join(', ')}, in order`);
     rows.forEach((row, i) => {
       const at = `bar.seasons[${i}]`; checkObject(row, at); checkKeys(row, CONTRACT.bar_row_fields, at); checkSeason(row.season, seasons, `${at}.season`);
+      if (!missing(row.withheld)) {
+        checkText(row.withheld, `${at}.withheld: a withheld comparison needs its reason`);
+        const given = CONTRACT.withheld_row_excludes.filter(key => !missing(row[key]));
+        if (given.length) fail(`${at}: a withheld comparison carries no comparison numbers (${given.join(', ')})`);
+      }
       checkNumber(row.mcfadden, `${at}.mcfadden`, -Infinity, 1); checkNumber(row.delta_logloss, `${at}.delta_logloss`);
       const ci = row.delta_logloss_ci95;
       if (!missing(ci)) { if (!Array.isArray(ci) || ci.length !== 2) fail(`${at}.delta_logloss_ci95`); checkInterval(ci[0], ci[1], `${at}.delta_logloss_ci95`); }
     });
-    const allowed = status === 'prospective-evaluation' ? CONTRACT.prospective_states : CONTRACT.decisions;
+    const allowed = status === 'prospective-evaluation' ? CONTRACT.prospective_states : [...CONTRACT.decisions, CONTRACT.withheld_state];
     if (!missing(bar.decision) && !allowed.includes(bar.decision)) fail('bar.decision');
     if (!missing(bar.decision) && bar.decision !== barDecision(bar, status)) fail('bar.decision does not follow from the per-season values');
     return bar;
@@ -160,7 +172,8 @@
       checkNumber(m.pr_auc, `${at}.pr_auc`, 0, 1); checkNumber(m.brier_skill, `${at}.brier_skill`, -Infinity, 1); checkCount(m.rows, `${at}.rows`);
     });
     checkArray(data.importance, 'importance').forEach((r, i) => {
-      const at = `importance[${i}]`; checkObject(r, at); checkKeys(r, KEYS.importance, at); checkText(r.group, `${at}.group`); checkSeason(r.season, seasons, `${at}.season`);
+      const at = `importance[${i}]`; checkObject(r, at); checkKeys(r, KEYS.importance, at); checkSeason(r.season, seasons, `${at}.season`);
+      if (!CONTRACT.main_groups.includes(r.group)) fail(`${at}.group: not one of the eleven main feature groups`);
       checkNumber(r.delta, `${at}.delta`); checkInterval(r.lo95, r.hi95, `${at}.95`); checkInterval(r.lo995, r.hi995, `${at}.99.5`);
       if (finite(r.lo95) && finite(r.lo995) && (r.lo995 > r.lo95 || r.hi995 < r.hi95)) fail(`${at}: the 99.5% interval must contain the 95% interval`);
     });
@@ -317,13 +330,18 @@
       return;
     }
     const decision = DECISIONS[bar.decision];
-    const head = element('div', undefined, 'decision');
+    const head = element('div', undefined, bar.decision === CONTRACT.withheld_state ? 'decision withheld' : 'decision');
     head.append(element('strong', decision ? `Decision: ${decision[0]}` : 'Decision: not available'), element('p', decision ? decision[1] : 'Every per-season value is needed before the decision rule can be applied.'));
+    for (const r of bar.seasons) {
+      const reason = withheldReason(r);
+      if (reason) { const p = element('p', undefined, 'withheld-reason'); p.append(element('strong', `${r.season} comparison withheld. `), element('span', reason)); head.append(p); }
+    }
     box.append(head);
     const threshold = bar.threshold_mcfadden, prospective = data.study.status === 'prospective-evaluation';
-    box.append(table(`${prospective ? 'Prospective season' : 'Per test season'}. Pass needs McFadden skill ≥ ${number(threshold, 2)} and a 95% whole-game bootstrap interval of the log-loss difference entirely below 0.`,
+    box.append(table(`${prospective ? 'Prospective season' : 'Per test season'}. Pass needs McFadden skill ≥ ${number(threshold, 2)} and a 95% whole-game bootstrap interval of the log-loss difference entirely below 0. A withheld comparison shows “Withheld”, never a number.`,
       ['Season', 'McFadden skill', `Skill ≥ ${number(threshold, 2)}`, 'Δ log loss (model − reference)', '95% interval', 'Interval below 0'],
       bar.seasons.map(r => {
+        if (withheldReason(r)) return [r.season, number(r.mcfadden, 4), 'Withheld', 'Withheld', 'Withheld', 'Withheld'];
         const ci = r.delta_logloss_ci95, hasInterval = Array.isArray(ci) && finite(ci[1]);
         return [r.season, number(r.mcfadden, 4), yesNo(finite(r.mcfadden) ? r.mcfadden >= threshold : null), signed(r.delta_logloss, 5), hasInterval ? interval(ci[0], ci[1], 5) : 'Not available', yesNo(hasInterval ? ci[1] < 0 : null)];
       })));

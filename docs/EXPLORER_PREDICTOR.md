@@ -18,7 +18,7 @@ as generated data. A synthetic payload can never carry a bar decision: both the 
 | `predictor/index.html`, `app.js`, `styles.css` | the page; `app.js` exports its pure helpers through `module.exports` for node tests |
 | `predictor/data.json` | explorer payload, schema `foul-predictor-explorer-v2` |
 | `predictor/data/games/<game_id>.json` | one possession timeline per game, schema `foul-predictor-game-v1` |
-| `research/foul_predictors_2026_12_11/stage6/bar_contract.json` | the decision enum, bar-row fields, declared test and prospective seasons, and the 2025-26 coverage note shared with the results artifact |
+| `research/foul_predictors_2026_12_11/stage6/bar_contract.json` | shared with the results artifact: the decision enum (`foul_spec.DECISION_CATEGORIES`), the withheld state (`foul_spec.WITHHELD`), the prospective states (`foul_spec.PROSPECTIVE_STATES`, withheld included), bar-row fields and the comparison fields a withheld row may not carry, declared test and prospective seasons, the eleven main feature groups, subsets, and the 2025-26 coverage note; `tests/v2/test_foul_artifact.py` checks it against `foul_spec` |
 | `scripts/export_predictor_site.py` | the only writer of the payload and timelines (synthetic or study inputs) |
 | `tests/test_predictor_site.cjs` | `node --test`: schema, text-only rendering, missing values, chart geometry, exporter |
 
@@ -40,9 +40,9 @@ Unknown keys are refused at every level listed here.
 | `study` | `spec_id`, `spec_sha256` (64 hex; required for study data), `freeze_tag`, `status` |
 | `seasons` | every season label found anywhere in the export (`Sample` for synthetic data) |
 | `coverage_notes` | required when `seasons` holds 2025-26: the declared coverage note, byte-equal to `bar_contract.json` |
-| `bar` (optional) | `threshold_mcfadden` (must be 0.02), `seasons[]` of `{season, mcfadden, delta_logloss, delta_logloss_ci95: [lo, hi]}`, `decision` |
+| `bar` (optional) | `threshold_mcfadden` (must be 0.02), `seasons[]` of `{season, mcfadden, delta_logloss, delta_logloss_ci95: [lo, hi]}` or, for a withheld comparison, `{season, withheld: "<reason>"}` (optional `mcfadden`, no `delta_logloss` or interval), `decision` |
 | `models[]` | `name`, `season`, `skill` (McFadden), `auc`, `pr_auc`, `brier_skill`, `rows` |
-| `importance[]` | `group`, `season`, `delta` (dropped − full mean log loss), `lo95`, `hi95`, `lo995`, `hi995` |
+| `importance[]` | `group` (one of the eleven main groups, `foul_spec.MAIN_GROUPS`), `season`, `delta` (dropped − full mean log loss, analysis A), `lo95`, `hi95`, `lo995`, `hi995` |
 | `calibration[]` | `season`, `bin`, `mean_pred`, `observed`, `n` |
 | `games[]` | `game_id` (10 digits), `date` (absent for synthetic games), `season`, `home`, `away`, `possessions` |
 | `lock` | the outcome-lock receipt written by the exporter (`synthetic` for the sample); its `seasons` must equal `seasons` |
@@ -58,13 +58,21 @@ retrospective held-out evaluations.
 `2024-25` then `2025-26`, or with status `prospective-evaluation`, over exactly `2026-27`. `bar.decision` must follow
 from the per-season values by the approved rule (`PROPOSED_BAR.md`, `foul_spec.decision_category`): `useful` when both
 seasons have skill ≥ 0.02 and a 95% interval entirely below 0; `real_but_below_bar` when both intervals are below 0
-but a skill is below 0.02; `unsupported` when neither interval is below 0; otherwise `inconclusive`. For 2026-27 the
-states are `prospectively_confirmed`, `statistical_only` and `not_confirmed` (`foul_spec.prospective_state`). A stated
-decision that does not follow is rejected.
+but a skill is below 0.02; `unsupported` when neither interval is below 0; otherwise `inconclusive` (the statistical
+condition holds in one season only). For 2026-27 the states are `prospectively_confirmed`, `statistical_only` and
+`not_confirmed` (`foul_spec.prospective_state`). A stated decision that does not follow is rejected.
+
+**Withheld.** A season whose comparison with the reference is withheld (row-set difference or reference
+nonconvergence, spec Section 6) carries `withheld` with its reason and no `delta_logloss` or interval. Any withheld
+season makes the decision (or the 2026-27 state) `withheld`, which is not one of the four categories. The page and the
+exporter refuse a category or state beside a withheld season, `withheld` when no season is withheld, an empty reason,
+and comparison numbers on a withheld row. The page shows "Decision: Withheld" with each season's reason, and
+"Withheld" in that season's condition cells, never a number or zero.
 
 **2025-26 coverage.** Wherever 2025-26 appears, the page shows the declared note above the bar, the model table and
 the game list: only 60 of the 85 playoff games are archived (cut by date at 2026-05-09, not by outcome; round 2
-partial; conference finals and Finals missing; 31 archived games included; accepted by the owner on 2026-12-11).
+partial; conference finals (OKC–SAS, CLE–NYK) and Finals (NYK–SAS) missing; 31 archived games included; accepted by
+the owner on 2026-12-11).
 
 Game timeline: `schema_version`, `game_id`, `season`, `possessions[]` of `{possession_number, period, clock,
 p_model, p_reference, foul}`. Possession numbers strictly increase, periods never decrease, `clock` is seconds left in
@@ -142,10 +150,13 @@ these generated possessions. They show the page working; they say nothing about 
 - missing-value formatting;
 - schema rejection (unknown schema or keys, out-of-range probabilities and metrics, a bar
   outside a test or prospective evaluation, a bar over other seasons, a decision that does not follow, a synthetic
-  payload with a bar or a real season label, a missing 2025-26 coverage note);
+  payload with a bar or a real season label, a missing 2025-26 coverage note, an importance group outside the eleven
+  main groups);
 - timeline rejection;
-- the four-way bar rule and the prospective states, on fictitious far-future labels injected as the contract;
-- that the page's contract equals `bar_contract.json`;
+- the four-way bar rule, the prospective states and `withheld` (any withheld season, even beside an incomplete one),
+  on fictitious far-future labels injected as the contract;
+- withheld rows: reason required, no comparison numbers, and only `withheld` as the decision; its rendering;
+- that the page's contract equals `bar_contract.json`, key for key;
 - exact chart, forest and reliability geometry;
 - rendering in a fake DOM whose `innerHTML`, `outerHTML` and `insertAdjacentHTML` throw;
 - error and empty states, and the coverage note in all three places;
@@ -158,9 +169,9 @@ The exporter tests run the script with `.venv/bin/python`, or `PREDICTOR_PYTHON`
 - that an existing output directory is refused;
 - a study export the page accepts, with hashed inputs, and a bundle whose every link resolves inside it;
 - refusal of NaN values, unknown keys and a bar on development seasons;
+- the exporter's withheld rules and main-group list, called directly (the same cases as the page);
 - refusal of seasons outside the allowlist, including a protected label hidden in a free-text field;
 - the lock logic, with stub lock modules, so the test needs no git or network.
 
 Test fixtures use the development seasons and `99…` game ids. Protected seasons (2022-23 to 2025-26) appear only as
-labels without values; one rendering test uses made-up values for the not-yet-played 2026-27 to exercise the
-prospective bar.
+labels without values; the prospective-bar tests use made-up values for the not-yet-played 2026-27. Withheld retrospective rows carry labels and reasons only.
