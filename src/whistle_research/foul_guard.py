@@ -51,6 +51,14 @@ Three guards, all owner rules from 2026-12-11:
    whole: their receipts, reports and logs hold per-season file sizes, protected
    L2M counts, pooled rates or outcome-dependent missingness, and the unpadded
    locked files keep a per-season size channel until the owner deletes them.
+   Copies of Stage 2 outputs outside the bound runs (amendment foul-predictor-v1.1,
+   2026-12-12; ``stage2_artifact_kind``) are refused anywhere under the repository:
+   every outcome-bearing file a Stage 2 build writes, matched by name and context
+   (``STAGE2_ARTIFACT_PATTERNS``; ``receipt.json`` only in a Stage 2 run directory,
+   ``result.json`` only in a ``dev_sanity`` directory; Stage 2 build logs), except in
+   the bound runs and their six console logs, the committed Stage 2 report, the
+   bound Stage 1 outputs, a prospective Stage 2 build, and the ``output`` directory
+   a registered builder (``STAGE2_BUILDERS``, on the call stack) is writing.
 
 3. Forbidden predictors. ``assert_no_forbidden_predictors`` refuses a feature set
    that contains the target or a whole-game quantity derived from recorded calls
@@ -129,10 +137,67 @@ SUPERSEDED_STAGE2_RUNS = tuple(f"output/foul-study/stage2/{name}" for name in (
     "dev_sanity_v4", "features_v4.console.log", "report_v4.console.log", "dev_sanity_v4.console.log"))
 # The authoritative Stage 2 runs (named in refusals).
 CURRENT_STAGE2_RUNS = ("state_v3", "sequences_v3", "crowd_v3", "features_v5", "report_v5", "dev_sanity_v5")
+# --- Copies of Stage 2 outputs (amendment foul-predictor-v1.1, 2026-12-12) ---
+# Development copies of full Stage 2 runs (every season, the test seasons' targets, locked tables, lineups and the
+# sequence index included) were found under output/foul-study/stage4dev and removed; the guard refused their target
+# and locked files by name but not their lineups.pkl, index.npz, receipts or build logs. Every outcome-bearing file a
+# Stage 2 build writes is now refused anywhere under the repository (``STAGE2_COPY_EXEMPT_DIRS`` aside) outside the
+# allowed places below. Matching is by name and context, so Stage 4 outputs (model directories with their own
+# receipt.json and manifest.json, runner and replay results, freeze files) are never refused by this rule.
+STAGE2_RUN_DIR = "output/foul-study/stage2"
+# Names only Stage 2 builds write: the sequence index (event positions of every season), the pre-review lineup table,
+# state tables, the crowd receipt (protected-season L2M counts, pooled agreement rate) and the Stage 2 report (lineup
+# audit rates whose denominators count fouls, outcome-dependent missingness).
+STAGE2_ARTIFACT_PATTERNS = ("index.npz", "lineups.pkl", "state*.pkl", "crowd_report.json", "alignment.json",
+                            "lineup_audit.csv", "feature_coverage.csv")
+# Entries that make a directory a Stage 2 run (or a copy of one): foul_lock's stores, the names above and the
+# outcome-free vocabulary.json (sequences) and data_dictionary.json (features), which are markers only.
+STAGE2_RUN_MARKERS = (TARGET_DIR_NAME, LOCKED_DIR_NAME, "index.npz", "lineups.pkl", "crowd_report.json",
+                      "alignment.json", "lineup_audit.csv", "feature_coverage.csv", "vocabulary.json",
+                      "data_dictionary.json")
+# Generic names refused only in context: a Stage 2 receipt (state, features, sequences: per-season coverage, lineup
+# audit rates, event counts) is a receipt.json in a Stage 2 run directory; a Stage 2 sanity result is a result.json
+# in a dev_sanity[_<suffix>] directory.
+STAGE2_RECEIPT_NAME = "receipt.json"
+STAGE2_SANITY_RESULT = "result.json"
+_STAGE2_SANITY_DIR = re.compile(r"^dev_sanity([_.].*)?$")
+# Stage 2 build logs (builder stdout for every season): ``<run>.console.log`` and ``s<N>_<run>.log`` where <run>
+# names a Stage 2 run (state, features, sequences, crowd, dev_sanity, report, with any ``_``/``.`` suffix, or
+# stage2*), and the bare ``<builder>[_v<N>].log``. Stage 1 and Stage 4 also write report*.console.log, so a report log
+# is a Stage 2 log only beside a Stage 2 run directory (its own <run>/ or any other) or another Stage 2 build log.
+_STAGE2_LOG = re.compile(r"^(?:s\d+_(?P<step>.+)\.log|(?P<run>.+)\.console\.log"
+                         r"|(?P<bare>(?:state|features|sequences|crowd|dev_sanity)(?:_v\d+)?)\.log)$")
+_STAGE2_LOG_RUN = re.compile(r"^(?:(?P<builder>state|features|sequences|crowd|dev_sanity|report)(?:[_.].*)?|stage2.*)$")
+# Allowed places (relative to the repository root): the bound runs and their six console logs (beside them), the
+# committed Stage 2 report (foul_spec.STAGE2_DIR) and the bound Stage 1 outputs the loaders and builders read
+# (foul_stage1.METADATA_DIR and COHORT_DIR, foul_spec.STAGE1_DIR); all checked by foul_spec.
+STAGE2_REPORT_DIR = "research/foul_predictors_2026_12_11/stage2"
+STAGE1_BOUND_DIRS = ("output/foul-study/stage1/metadata_v2", "output/foul-study/stage1/cohort_v8_r2",
+                     "research/foul_sources_2026_12_11")
+STAGE2_ALLOWED_DIRS = (*(f"{STAGE2_RUN_DIR}/{name}" for name in CURRENT_STAGE2_RUNS), STAGE2_REPORT_DIR,
+                       *STAGE1_BOUND_DIRS)
+STAGE2_ALLOWED_FILES = tuple(f"{STAGE2_RUN_DIR}/{name}.console.log" for name in CURRENT_STAGE2_RUNS)
+# Prospective Stage 2 builds (foul-predictor-v1.1), located as foul_prospective.verify_stage2_manifest locates them:
+# the nearest directory above the file holding foul_prospective.BUILD_FILE, the file inside one of its STAGE2_DIRS; the
+# record must be a regular file of the build schema, season and registry directory (checked against foul_prospective by
+# foul_spec). foul_lock still reads 2026-27 only from a build that foul_prospective.verify_stage2 accepts.
+PROSPECTIVE_BUILD_FILE = "prospective_build.json"
+PROSPECTIVE_BUILD_SCHEMA = "foul-prospective-build-v1"
+PROSPECTIVE_REGISTRY_DIR = "research/foul_prospective_2026_27"
+PROSPECTIVE_STAGE2_DIRS = ("state", "sequences", "features")
+# Registered builders (file, function): while one is on the call stack, Stage 2 files under the ``output`` directory
+# it is writing (its own new run; every one takes an ``output`` argument, checked by foul_spec) may be opened.
+STAGE2_BUILDERS = (("foul_state.py", "run"), ("foul_sequences.py", "run"), ("foul_features.py", "run"),
+                   ("foul_crowd.py", "run"), ("foul_stage2.py", "report"), ("foul_stage2.py", "dev_sanity"),
+                   ("foul_prospective.py", "build_stage2"))
+STAGE2_BUILDER_OUTPUT_ARG = "output"
+# Tool-managed trees the rule never inspects (never study output).
+STAGE2_COPY_EXEMPT_DIRS = (".git", ".venv")
 _HERE = pathlib.Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[1]
 _SUPERSEDED_RUN_PATHS = tuple(os.path.realpath(_REPO_ROOT / rel) for rel in SUPERSEDED_STAGE2_RUNS)
 _COHORT_USERS = frozenset((str(_HERE / name), function) for name, function in COHORT_FILE_USERS)
+_STAGE2_BUILDER_CODES = frozenset((str(_HERE / name), function) for name, function in STAGE2_BUILDERS)
 _L2M_READER = (_HERE / "foul_crowd.py", "read_attendance")
 _TARGET_OWNER = _HERE / "foul_lock.py"
 # Real paths the current context may open despite the rules above (set only inside the
@@ -172,6 +237,10 @@ class TargetFileAccess(LegacyOutcomeAccess):
 
 class CohortFileAccess(TargetFileAccess):
     """Code outside ``foul_lock`` and the registered Stage 1 functions tried to open a Stage 1 cohort outcome file."""
+
+
+class Stage2CopyAccess(TargetFileAccess):
+    """Something tried to open a Stage 2 output under the repository outside the bound runs and allowed places."""
 
 
 _state: dict = {"originals": None, "violations": []}
@@ -288,6 +357,176 @@ def _is_allowed(path) -> bool:
     return bool(allowed) and _real(path) in allowed
 
 
+# --- Copies of Stage 2 outputs (foul-predictor-v1.1, 2026-12-12) ----------------------------------------------
+
+def _path_text(path) -> str | None:
+    if isinstance(path, int):
+        return None
+    try:
+        return os.fsdecode(os.fspath(path))
+    except TypeError:
+        return None
+
+
+def _repo_rel(candidate: str) -> str | None:
+    """``candidate`` (absolute) relative to the repository root as a POSIX path; None outside it."""
+    root = os.path.realpath(_REPO_ROOT)
+    if not candidate.startswith(root + os.sep):
+        return None
+    return candidate[len(root) + 1:].replace(os.sep, "/")
+
+
+def _under(rel: str, prefix: str) -> bool:
+    return rel == prefix or rel.startswith(prefix + "/")
+
+
+def _is_stage2_run_dir(directory: str) -> bool:
+    """True if ``directory`` holds a Stage 2 run marker (``STAGE2_RUN_MARKERS``; ``lstat`` only, nothing opened)."""
+    return any(os.path.lexists(os.path.join(directory, marker)) for marker in STAGE2_RUN_MARKERS)
+
+
+def _stage2_log_run(name: str) -> re.Match | None:
+    """The Stage 2 run a build-log file ``name`` (lower case) names, as a ``_STAGE2_LOG_RUN`` match, else None."""
+    match = _STAGE2_LOG.match(name)
+    return _STAGE2_LOG_RUN.match(match.group("step") or match.group("run") or match.group("bare")) if match else None
+
+
+def _beside_stage2_run(directory: str) -> bool:
+    """True if ``directory`` holds a Stage 2 run directory or an unambiguous (non-report) Stage 2 build log."""
+    try:
+        entries = list(os.scandir(directory))
+    except OSError:
+        return False
+    for entry in entries:
+        name = entry.name.lower()
+        run = _stage2_log_run(name)
+        if run is not None and run.group("builder") != "report":
+            return True
+        try:
+            if entry.is_dir(follow_symlinks=False) and _is_stage2_run_dir(entry.path):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _stage2_kind_at(candidate: str) -> str | None:
+    directory, name = os.path.split(candidate)
+    name = name.lower()
+    if any(fnmatch.fnmatchcase(name, pat) for pat in STAGE2_ARTIFACT_PATTERNS):
+        return f"Stage 2 output {name}"
+    if name == STAGE2_RECEIPT_NAME and _is_stage2_run_dir(directory):
+        return "Stage 2 receipt (receipt.json in a Stage 2 run directory)"
+    if name == STAGE2_SANITY_RESULT and _STAGE2_SANITY_DIR.match(os.path.basename(directory).lower()):
+        return "Stage 2 sanity result (result.json in a dev_sanity directory)"
+    run = _stage2_log_run(name)
+    if run is not None:
+        if run.group("builder") != "report":
+            return "Stage 2 build log"
+        own = os.path.join(directory, run.group(0))
+        if _is_stage2_run_dir(own) or _beside_stage2_run(directory):
+            return "Stage 2 build log (report, beside a Stage 2 run)"
+    return None
+
+
+def _in_scope(candidate: str) -> bool:
+    rel = _repo_rel(candidate)
+    return rel is not None and not any(_under(rel, d) for d in STAGE2_COPY_EXEMPT_DIRS)
+
+
+def stage2_artifact_kind(path) -> str | None:
+    """The kind of outcome-bearing Stage 2 output ``path`` names under the repository (or resolves to), else None.
+
+    By name and context only (``lstat``/``scandir`` of its directory; nothing is opened): ``STAGE2_ARTIFACT_PATTERNS``;
+    ``receipt.json`` in a Stage 2 run directory (``STAGE2_RUN_MARKERS``); ``result.json`` in a ``dev_sanity``
+    directory; Stage 2 build logs. Paths outside the repository and in ``STAGE2_COPY_EXEMPT_DIRS`` are not inspected.
+    Whether the place is allowed is ``stage2_location_allowed``.
+    """
+    text = _path_text(path)
+    if text is None:
+        return None
+    for candidate in dict.fromkeys((os.path.abspath(text), os.path.realpath(text))):
+        if _in_scope(candidate):
+            kind = _stage2_kind_at(candidate)
+            if kind is not None:
+                return kind
+    return None
+
+
+def _prospective_build_record(path: str) -> bool:
+    """True if ``path`` is a regular prospective build record (schema, season, registry directory); fails closed."""
+    try:
+        if os.path.islink(path) or not os.path.isfile(path):
+            return False
+        with open(path, "rb") as stream:
+            record = json.loads(stream.read(1 << 20))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(record, dict) and record.get("schema") == PROSPECTIVE_BUILD_SCHEMA
+            and record.get("season") == PROSPECTIVE_SEASON and record.get("registry_dir") == PROSPECTIVE_REGISTRY_DIR)
+
+
+def _in_prospective_build(candidate: str) -> bool:
+    """True if ``candidate`` lies in a Stage 2 directory of a prospective build (``PROSPECTIVE_BUILD_FILE``)."""
+    root = os.path.realpath(_REPO_ROOT)
+    parent = os.path.dirname(candidate)
+    while parent.startswith(root + os.sep):
+        record = os.path.join(parent, PROSPECTIVE_BUILD_FILE)
+        if os.path.lexists(record):
+            first = os.path.relpath(candidate, parent).split(os.sep)[0]
+            return first in PROSPECTIVE_STAGE2_DIRS and _prospective_build_record(record)
+        parent = os.path.dirname(parent)
+    return False
+
+
+def stage2_location_allowed(path) -> bool:
+    """True if ``path`` (as given or resolved) is in a place where Stage 2 outputs are allowed (path only).
+
+    The bound runs (``CURRENT_STAGE2_RUNS``) and their six console logs, the committed Stage 2 report, the bound Stage 1
+    outputs (``STAGE2_ALLOWED_DIRS``, ``STAGE2_ALLOWED_FILES``) and the Stage 2 directories of a prospective build.
+    """
+    text = _path_text(path)
+    if text is None:
+        return False
+    for candidate in dict.fromkeys((os.path.abspath(text), os.path.realpath(text))):
+        rel = _repo_rel(candidate)
+        if rel is None:
+            continue
+        if rel in STAGE2_ALLOWED_FILES or any(_under(rel, d) for d in STAGE2_ALLOWED_DIRS):
+            return True
+        if _in_prospective_build(candidate):
+            return True
+    return False
+
+
+def _builder_outputs_on_stack() -> list[str]:
+    """Real paths of the ``output`` directories of the registered builders (``STAGE2_BUILDERS``) on the call stack."""
+    outputs = []
+    frame = sys._getframe(1)
+    while frame is not None:
+        code = frame.f_code
+        if (_real_code_file(code.co_filename), code.co_name) in _STAGE2_BUILDER_CODES:
+            target = _path_text(frame.f_locals.get(STAGE2_BUILDER_OUTPUT_ARG))
+            if target:
+                outputs.append(os.path.realpath(target))
+        frame = frame.f_back
+    return outputs
+
+
+def _builder_writes(path) -> bool:
+    """True if a registered builder on the call stack is writing the run that holds ``path`` (resolved)."""
+    outputs = _builder_outputs_on_stack()
+    if not outputs:
+        return False
+    real = _real(path)
+    return any(real == out or real.startswith(out + os.sep) for out in outputs)
+
+
+def is_unbound_stage2_artifact(path) -> bool:
+    """True if ``path`` names a Stage 2 output under the repository outside the allowed places (path only)."""
+    return stage2_artifact_kind(path) is not None and not stage2_location_allowed(path)
+
+
 def check_path(path) -> None:
     if is_superseded_outcome_file(path):
         _state["violations"].append(os.fsdecode(os.fspath(path)))
@@ -309,6 +548,11 @@ def check_path(path) -> None:
         if target and not legacy:
             raise TargetFileAccess(f"locked outcome files are read only through foul_lock's loaders: {path}")
         raise LegacyOutcomeAccess(f"foul-study code may not open legacy outcome artifact: {path}")
+    kind = stage2_artifact_kind(path)
+    if kind is not None and not stage2_location_allowed(path) and not _builder_writes(path):
+        _state["violations"].append(os.fsdecode(os.fspath(path)))
+        raise Stage2CopyAccess(f"{kind} outside the bound Stage 2 runs {CURRENT_STAGE2_RUNS} (a copy holds every "
+                               f"season's outcomes; read the bound runs through foul_lock's loaders): {path}")
 
 
 def _caller_is(frame, filename: pathlib.Path, function: str | None) -> bool:

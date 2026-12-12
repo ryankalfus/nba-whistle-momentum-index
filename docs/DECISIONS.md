@@ -394,3 +394,29 @@ Reason: plan Stage 3 requires the spec decisions to be recorded here before the 
   - *Wording*. `.DS_Store` is listed with the allowed ignored files under `src/`; the amendment names the unchanged builders (`foul_stage2` changed) and quotes Section 11's phase-3 bullet correctly.
 - **Provenance.** `foul_lock` and `foul_guard` now differ from the bytes recorded in the `features_v5` Stage 2 receipts (as `foul_features`, `foul_guard` and `foul_lock` already did for some of them). Nothing re-checks those hashes; the tables are unchanged and bound by file sha256.
 - **Unchanged.** The bar, features, models, analyses, decision rules, lock phases 1 and 2 and the bytes of the Stage 1/Stage 2 builders `foul_archives`, `foul_metadata`, `foul_cohort`, `foul_parser`, `foul_stage1`, `foul_state`, `foul_sequences` and `foul_features`. No protected outcome was read. Tests use synthetic registries, synthetic archives and local bare repositories only.
+
+## 2026-12-12 — Amendment `foul-predictor-v1.1`, addition: `foul_guard` refuses copies of Stage 2 outputs
+
+- **Reason.** Unguarded development copies of full Stage 2 runs were found under `output/foul-study/stage4dev` and removed during the Stage 4 review (`run1/stage2dev`, `stage2dev_v3`, `stage2dev_v4`; findings L1, L-9; `output/foul-study/stage4/needs_amendment.md` item 1). The Stage 2 builders have no season filter, so the copies held every season, including the 2024-25 and 2025-26 targets and locked tables, `lineups.pkl` and `sequences/index.npz`. `foul_guard` refused their target and locked files by name, but not their `lineups.pkl`, `index.npz`, receipts or `s[0-9]_*.log` build logs. The twelve build logs have since been removed as well: none is under `output/` or `research/` (checked by path, 2026-12-12).
+- **Decision.** Fold the guard hardening into `foul-predictor-v1.1`. `foul_guard` is bound and v1.1 is not yet pushed, so the change belongs in this amendment. It is recorded as a dated addition (`amendment_rule()["amendments"][0]["additions"]`, the spec's Amendment log); the spec hash changes.
+- **Design: name and context, not generic names.** `foul_guard.check_path` raises `Stage2CopyAccess` for an outcome-bearing Stage 2 output anywhere under the repository (`.git/` and `.venv/` are not inspected) outside the allowed places. The matched files are:
+  - by name: `index.npz`, `lineups.pkl`, `state*.pkl`, `crowd_report.json`, `alignment.json`, `lineup_audit.csv`, `feature_coverage.csv`;
+  - `receipt.json` in a Stage 2 run directory: one holding `targets/`, `locked/`, one of those names, `vocabulary.json` or `data_dictionary.json`;
+  - `result.json` in a `dev_sanity*` directory;
+  - build logs `<run>.console.log`, `s<N>_<run>.log` and `<builder>[_v<N>].log` for state, features, sequences, crowd, dev_sanity or `stage2*` runs. A `report*` log is matched only beside a Stage 2 run or another Stage 2 build log: Stage 1 and Stage 4 also write `report*.console.log`.
+
+  Generic names such as `receipt.json`, `manifest.json`, `result.json` and `*.console.log` are therefore never refused on their own. Stage 4 model directories, runner and replay results, freeze files and the Stage 4 `fit_all`/`previews` console logs stay readable. Stage 1 console logs are not matched: the Stage 1 builders print counts only, and the Stage 1 outcome files are the cohort tables, which the cohort rule already refuses.
+- **Allowed** (checked by `foul_spec`, which fails closed on a mismatch):
+  - the bound runs `CURRENT_STAGE2_RUNS` and their six console logs;
+  - the committed report `research/foul_predictors_2026_12_11/stage2`;
+  - the bound Stage 1 outputs (`metadata_v2`, `cohort_v8_r2`, `research/foul_sources_2026_12_11`);
+  - the Stage 2 directories of a prospective build, located as `foul_prospective.verify_stage2_manifest` locates them, with a regular `prospective_build.json` of the build schema;
+  - the `output` directory that a registered builder (`STAGE2_BUILDERS`, found on the call stack) is writing.
+
+  The builders keep their bytes, so they are recognised by the stack. The `output` argument of each is checked by the spec.
+- **Consequences.**
+  - A builder may read only its own new run, plus the allowed places. An unbound chain of Stage 2 runs under the repository is therefore refused at its first cross-run read; the development-copy chain stopped at `foul_features` reading the copied state receipt. To rebuild, work outside the repository, as a prospective build, or bind the run by amendment.
+  - A synthetic Stage 2 tree inside a scratch repository clone under `output/` is a copy as seen from the main checkout, and the clone's own bound runs as seen from inside the clone.
+  - Copies outside the repository are not inspected, because the builders' tests write Stage 2 runs to scratch directories.
+  - A receipt copied alone into a directory without Stage 2 context cannot be told from a Stage 4 receipt by its path.
+- **Verified.** Regression tests cover every refused kind, every allowed place and Stage 4-style outputs (`tests/v2/test_foul_study_guards.py`). The real frozen builders were run under the rule on a synthetic world: they build and verify a prospective Stage 2 build, and a copy of it, the unbound reference run and a cross-run builder read are refused (`tests/v2/test_foul_prospective.py`). A path-only scan of the main checkout's `output/` and `research/` called `check_path` on every file, without opening any: every file of the bound runs, of Stage 1 and of every Stage 4 output tree is unaffected. The only new refusals are the synthetic Stage 2 trees inside the two `dryrun_dev2` scratch clones.

@@ -296,6 +296,37 @@ def test_spec_declares_the_registry_and_the_amendment():
     assert "the bytes of every Stage 1 and Stage 2 builder" not in text
 
 
+def test_spec_declares_the_stage2_copy_rule_and_fails_closed_on_a_mismatch(monkeypatch):
+    """v1.1 addition of 2026-12-12: the amendment, the declaration and the consistency check of foul_guard's refusal
+    of Stage 2 copies outside the bound runs."""
+    addition = foul_spec.amendment_rule()["amendments"][0]["additions"][0]
+    assert addition["date"] == "2026-12-12" and "output/foul-study/stage4dev" in addition["reason"]
+    assert any("Stage2CopyAccess" in change for change in addition["changes"])
+    rule = foul_spec._stage2_copy_rule()
+    assert rule["allowed_files"] == [f"{foul_spec.STAGE2_RUN_DIR}/{run}.console.log"
+                                     for run in foul_guard.CURRENT_STAGE2_RUNS]
+    assert foul_spec.STAGE2_DIR in rule["allowed_dirs"] and foul_spec.STAGE1_DIR in rule["allowed_dirs"]
+    assert set(rule["names"]) >= {"index.npz", "lineups.pkl", "crowd_report.json", "alignment.json"}
+    text = (foul_spec.ROOT / foul_spec.SPEC_DOC).read_text(encoding="utf-8")
+    log = text.split("## Amendment log")[1]
+    assert "2026-12-12" in log and "output/foul-study/stage4dev" in log and "Stage2CopyAccess" in log
+    decisions = (foul_spec.ROOT / "docs" / "DECISIONS.md").read_text(encoding="utf-8")
+    assert "2026-12-12" in decisions and "Stage2CopyAccess" in decisions
+    guard, prospective = foul_guard, fp
+    foul_spec._check_stage2_copy_rule(guard, prospective)
+    for name, value in (("STAGE2_ALLOWED_DIRS", (*guard.STAGE2_ALLOWED_DIRS, "output/foul-study/stage2/features_v4")),
+                        ("STAGE2_ALLOWED_FILES", guard.STAGE2_ALLOWED_FILES[:-1]),
+                        ("STAGE2_REPORT_DIR", "research/elsewhere"),
+                        ("PROSPECTIVE_STAGE2_DIRS", ("state", "features")),
+                        ("PROSPECTIVE_BUILD_SCHEMA", "other"),
+                        ("STAGE2_BUILDERS", (*guard.STAGE2_BUILDERS, ("foul_lock.py", "load_targets"))),
+                        ("STAGE2_BUILDERS", (*guard.STAGE2_BUILDERS, ("foul_state.py", "absent")))):
+        with monkeypatch.context() as patch:
+            patch.setattr(guard, name, value)
+            with pytest.raises(foul_spec.SpecError):
+                foul_spec._check_stage2_copy_rule(guard, prospective)
+
+
 def test_2026_27_is_protected_before_phase_3_in_the_guard_and_the_report():
     """Review lock F5: the guard's phase-1/2 sets and the Stage 2 report's coarsening cover 2026-27."""
     for phase in (1, 2):
@@ -660,6 +691,61 @@ def test_build_stage1_record_build_stage2_and_verify_end_to_end(prospective_worl
     manifest.write_bytes(manifest.read_bytes() + b"\n")
     with pytest.raises(foul_lock.TargetsError, match="manifests differ"):
         foul_lock.load_targets(out / "features", ["2026-27"], purpose="must refuse")
+
+
+def test_stage2_copy_guard_lets_the_frozen_builders_build_and_refuses_copies(prospective_world, monkeypatch):
+    """foul-predictor-v1.1, 2026-12-12: with this world as the guarded repository, the frozen Stage 2 builders write
+    their own new runs and the prospective build verifies and loads under foul_guard, while a copy of the build, the
+    unbound reference run and a cross-run read by a builder of an unbound run are refused."""
+    root = prospective_world
+    block = fp.build_stage1(root, root / "s1", workers=1)
+    fp.record_stage1(root, block)
+    monkeypatch.setattr(foul_guard, "_REPO_ROOT", Path(os.path.realpath(root)))
+    out = root / "output" / "foul-study" / "prospective" / "s2"
+    foul_guard.uninstall()
+    foul_guard.reset_violations()
+    foul_guard.install()
+    try:
+        record = fp.build_stage2(root, root / "s1", out, workers=1)
+        assert record["seasons"] == ["2020-21", "2026-27"]
+        checked = fp.verify_stage2(root, out)
+        for rel in ("state/receipt.json", "sequences/receipt.json", "sequences/index.npz", "features/receipt.json"):
+            assert foul_guard.stage2_artifact_kind(out / rel) is not None
+            assert foul_guard.stage2_location_allowed(out / rel)
+        monkeypatch.setattr(foul_lock, "_check", lambda seasons: {"lock_evaluated": True, "phase_in_force": None,
+                                                                  "locked_seasons": []})
+        frame = foul_lock.load_targets(out / "features", ["2026-27"], purpose="prospective scoring (synthetic)")
+        assert frame.attrs["foul_lock"]["prospective_build_sha256"] == checked["build_sha256"]
+        assert foul_guard.violations() == []
+        # The bound feature run stays readable; the fixture's full reference run (unbound) is refused.
+        (root / fp.BOUND_FEATURES_RUN / "receipt.json").read_bytes()
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            (root / "bound_reference" / "state" / "receipt.json").read_bytes()
+        # A registered builder writes only its own new run: reading another unbound run is refused.
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            foul_features.run(root / "bound_reference" / "state", root / "bound_reference" / "metadata" / "games.csv",
+                              root / "bound_reference" / "metadata" / foul_metadata.PBP_DIAGNOSTICS_FILE,
+                              root / "output" / "features_from_unbound_state")
+        assert not (root / "output" / "features_from_unbound_state").exists()
+        foul_guard.uninstall()
+        copy = root / "output" / "copied_build"
+        shutil.copytree(out / "state", copy / "state")
+        shutil.copytree(out / "sequences", copy / "sequences")
+        foul_guard.install()
+        for rel in ("state/receipt.json", "sequences/receipt.json", "sequences/index.npz"):
+            with pytest.raises(foul_guard.Stage2CopyAccess):
+                (copy / rel).read_bytes()
+        # A record that is not a build record does not make a directory a prospective build.
+        foul_guard.uninstall()
+        (copy / fp.BUILD_FILE).write_text(json.dumps({"schema": "other", "season": fp.SEASON,
+                                                      "registry_dir": fp.REGISTRY_DIR}))
+        foul_guard.install()
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            (copy / "state" / "receipt.json").read_bytes()
+        assert len(foul_guard.violations()) == 6
+    finally:
+        foul_guard.uninstall()
+        foul_guard.reset_violations()
 
 
 def test_stage1_gates_stop_a_truncated_season(prospective_world, monkeypatch):

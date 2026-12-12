@@ -866,3 +866,266 @@ def test_superseded_stage2_runs_are_refused_whole(tmp_path, guard, monkeypatch):
             with pytest.raises(foul_guard.TargetFileAccess):
                 read()
     assert len(guard.violations()) == 6
+
+
+# --- copies of Stage 2 outputs outside the bound runs (amendment foul-predictor-v1.1, 2026-12-12) ------------------
+
+S2 = "output/foul-study/stage2"
+DEV_COPY = "output/foul-study/stage4dev/run1/stage2dev"   # the layout of the removed development copies
+DEV_LOGS = "output/foul-study/stage4dev/run1/logs"
+BUILD = "output/foul-study/prospective/stage2_build"
+BUILD_RECORD = {"schema": "foul-prospective-build-v1", "season": "2026-27",
+                "registry_dir": "research/foul_prospective_2026_27"}
+# Context entries (created first; never asserted on): run markers that make a directory a Stage 2 run.
+STAGE2_CONTEXT = (
+    f"{DEV_COPY}/state/targets/manifest.json", f"{DEV_COPY}/features/data_dictionary.json",
+    f"{DEV_COPY}/sequences/vocabulary.json", f"{DEV_COPY}/locked_only/locked/game/manifest.json",
+    f"{DEV_COPY}/report_v5/x.txt", "output/foul-study/backup/sequences_x/index.npz",
+    f"{S2}/state_v3/targets/manifest.json", f"{S2}/features_v5/data_dictionary.json",
+    f"{S2}/sequences_v3/vocabulary.json", f"{BUILD}/state/targets/manifest.json",
+    f"{BUILD}/features/data_dictionary.json", f"{BUILD}/other/targets/manifest.json",
+    "output/foul-study/prospective/bad_schema/state/targets/manifest.json",
+    "output/foul-study/prospective/linked_record/state/targets/manifest.json",
+)
+# Every refused kind: (path relative to the repository root, words of the reported kind).
+REFUSED_COPIES = (
+    (f"{DEV_COPY}/state/receipt.json", "Stage 2 receipt"),
+    (f"{DEV_COPY}/features/receipt.json", "Stage 2 receipt"),
+    (f"{DEV_COPY}/sequences/receipt.json", "Stage 2 receipt"),
+    (f"{DEV_COPY}/locked_only/receipt.json", "Stage 2 receipt"),
+    (f"{DEV_COPY}/features/lineups.pkl", "lineups.pkl"),
+    (f"{DEV_COPY}/sequences/index.npz", "index.npz"),
+    (f"{DEV_COPY}/state/state_raw.pkl", "state_raw.pkl"),
+    (f"{DEV_COPY}/crowd/crowd_report.json", "crowd_report.json"),
+    (f"{DEV_COPY}/report_v5/alignment.json", "alignment.json"),
+    (f"{DEV_COPY}/report_v5/lineup_audit.csv", "lineup_audit.csv"),
+    (f"{DEV_COPY}/report_v5/feature_coverage.csv", "feature_coverage.csv"),
+    (f"{DEV_COPY}/dev_sanity_v5/result.json", "sanity result"),
+    (f"{DEV_LOGS}/s2_state.log", "build log"), (f"{DEV_LOGS}/s2_features.log", "build log"),
+    (f"{DEV_LOGS}/s2_sequences.log", "build log"), (f"{DEV_LOGS}/s2_crowd.log", "build log"),
+    (f"{DEV_LOGS}/s2_crowd_v2.log", "build log"), (f"{DEV_LOGS}/s3_state.log", "build log"),
+    (f"{DEV_LOGS}/s4_sequences.log", "build log"), (f"{DEV_LOGS}/s2_dev_sanity.log", "build log"),
+    (f"{DEV_LOGS}/s2_state.console.log", "build log"), (f"{DEV_LOGS}/features_v6.log", "build log"),
+    (f"{DEV_LOGS}/crowd.log", "build log"),
+    (f"{DEV_LOGS}/s5_report.log", "report, beside"),                 # beside s2_state.log
+    (f"{DEV_LOGS}/features_v5.console.log", "build log"),           # a copy of an allowed log, elsewhere
+    ("output/foul-study/backup/state_v3.console.log", "build log"),
+    ("output/foul-study/backup/report.console.log", "report, beside"),   # beside a Stage 2 run directory
+    (f"{DEV_COPY}/report_v5.console.log", "report, beside"),            # beside its own report directory
+    ("output/foul-study/stage4dev/stage2dev.console.log", "build log"),
+    ("research/foul_predictors_2026_12_11/stage4/alignment.json", "alignment.json"),
+    ("research/other_2026/index.npz", "index.npz"),
+    ("archive/old/crowd_report.json", "crowd_report.json"),
+    (f"{BUILD}/other/receipt.json", "Stage 2 receipt"),                  # not in one of the build's Stage 2 dirs
+    ("output/foul-study/prospective/bad_schema/state/receipt.json", "Stage 2 receipt"),
+    ("output/foul-study/prospective/linked_record/state/receipt.json", "Stage 2 receipt"),
+)
+# Allowed places: the bound runs, their console logs, the committed report, the bound Stage 1 outputs, a
+# prospective build.
+ALLOWED_STAGE2 = (
+    f"{S2}/state_v3/receipt.json", f"{S2}/features_v5/receipt.json",
+    f"{S2}/sequences_v3/receipt.json", f"{S2}/sequences_v3/index.npz", f"{S2}/crowd_v3/crowd_report.json",
+    f"{S2}/report_v5/alignment.json", f"{S2}/report_v5/lineup_audit.csv", f"{S2}/report_v5/feature_coverage.csv",
+    f"{S2}/dev_sanity_v5/result.json", *(f"{S2}/{run}.console.log" for run in foul_guard.CURRENT_STAGE2_RUNS),
+    "research/foul_predictors_2026_12_11/stage2/alignment.json",
+    "research/foul_predictors_2026_12_11/stage2/lineup_audit.csv",
+    "research/foul_predictors_2026_12_11/stage2/feature_coverage.csv",
+    "output/foul-study/stage1/cohort_v8_r2/receipt.json", "output/foul-study/stage1/metadata_v2/build_receipt.json",
+    "output/foul-study/stage1/metadata_v2/games.csv", "research/foul_sources_2026_12_11/stage1_receipt.json",
+    f"{BUILD}/state/receipt.json", f"{BUILD}/sequences/index.npz", f"{BUILD}/sequences/receipt.json",
+    f"{BUILD}/features/receipt.json",
+)
+# Stage 1, Stage 4 and other outputs that reuse generic names: never matched (no Stage 2 context).
+NOT_STAGE2 = (
+    "output/foul-study/stage4/final_v4/model_fit/receipt.json",
+    "output/foul-study/stage4/final_v4/model_fit/manifest.json",
+    "output/foul-study/stage4/final_v4/model_fit/oof_predictions.pkl",
+    "output/foul-study/stage4/final_v4/model_fit/models/main.json",
+    "output/foul-study/stage4/final_v4/frozen_models/receipt.json",
+    "output/foul-study/stage4/final_v4/seq_final/models/gru/model_state.npz",
+    "output/foul-study/stage4/final_v4/logs/fit_all.console.log",
+    "output/foul-study/stage4/final_v4/logs/previews.console.log",
+    "output/foul-study/stage4/tuning_preview/report.console.log",
+    "output/foul-study/stage4/review/statistical/skeptic/s1_code.log",
+    "output/foul-study/stage4/freeze_prep/dryrun_dev/runner_dev/receipt.json",
+    "output/foul-study/stage4/freeze_prep/dryrun_dev/runner_dev/primary/result.json",
+    "output/foul-study/stage4/freeze_prep/dryrun_dev/runner_dev/analysis_A/result.json",
+    "output/foul-study/stage4/freeze_prep/dryrun_dev/replay_dev/receipt.json",
+    "output/foul-study/stage4dev/run2/features_v5/model/fit/manifest.json",
+    "output/foul-study/stage4dev/run2/features_v5/logs/chain.log",
+    "output/foul-study/stage1/cohort_v8_r2.console.log",
+    "output/foul-study/stage1/report_v2.console.log",
+    "output/foul-study/stage1/report_v2/stage1_receipt.json",
+    "output/foul-study/stage1/report_console.log", "output/v2/features-v6-reviewed-2026-11-02.log",
+    "output/v2/foul-predictors-explore-2026-12-11/features-v3.log", "output/foul-study/stage4/x/state_probe.json",
+    "output/foul-study/stage4/final_v4/logs/statefulness.log",
+    "output/foul-study/stage1/cohort_v8/receipt.json",
+    "research/foul_predictors_2026_12_11/freeze/freeze_manifest.json",
+    "research/foul_predictors_2026_12_11/models/receipt.json",
+    "research/foul_predictors_2026_12_11/results/scoring_ledger.json",
+    "research/foul_predictors_2026_12_11/results/attempts/2024-25.json",
+    "research/foul_prospective_2026_27/receipt.json",
+    f"{BUILD}/prospective_build.json", f"{BUILD}/state/targets/manifest.json",
+    f"{S2}/sequences_v3/locked/events/manifest.json",
+    ".venv/lib/python3.14/site-packages/x/index.npz", ".git/lineups.pkl",
+)
+
+
+def _touch(path, data=b"x"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+@pytest.fixture
+def stage2_repo(tmp_path, monkeypatch):
+    """A scratch repository root (``foul_guard._REPO_ROOT``) holding every case above, written before the guard."""
+    root = pathlib.Path(os.path.realpath(tmp_path)) / "repo"
+    for rel in (*STAGE2_CONTEXT, *(rel for rel, _ in REFUSED_COPIES), *ALLOWED_STAGE2, *NOT_STAGE2):
+        if not (root / rel).exists():
+            _touch(root / rel)
+    for build in (BUILD, "output/foul-study/prospective/bad_schema"):
+        record = dict(BUILD_RECORD, schema="other") if "bad_schema" in build else BUILD_RECORD
+        (root / build / "prospective_build.json").write_text(json.dumps(record))
+    real_record = _touch(tmp_path / "elsewhere" / "record.json", json.dumps(BUILD_RECORD).encode())
+    (root / "output/foul-study/prospective/linked_record/prospective_build.json").symlink_to(real_record)
+    monkeypatch.setattr(foul_guard, "_REPO_ROOT", root)
+    return root
+
+
+def test_stage2_copies_are_refused_by_name_and_context(stage2_repo, guard, monkeypatch):
+    import pandas
+    root = stage2_repo
+    for rel, words in REFUSED_COPIES:
+        kind = foul_guard.stage2_artifact_kind(root / rel)
+        assert kind is not None and words in kind, (rel, kind)
+        assert not foul_guard.stage2_location_allowed(root / rel), rel
+        assert foul_guard.is_unbound_stage2_artifact(root / rel), rel
+    opens = 0
+    for rel, _ in REFUSED_COPIES:
+        path = root / rel
+        readers = [lambda: open(path, "rb").close(), lambda: path.read_bytes(), lambda: os.open(path, os.O_RDONLY),
+                   lambda: io.FileIO(path).close()]
+        if path.suffix == ".csv":
+            readers.append(lambda: pandas.read_csv(path))
+        if path.suffix == ".pkl":
+            readers.append(lambda: pandas.read_pickle(path))
+        for read in readers:
+            with pytest.raises(foul_guard.Stage2CopyAccess):
+                read()
+            opens += 1
+    with pytest.raises(foul_guard.Stage2CopyAccess):   # writing a new copy is refused too
+        (root / DEV_COPY / "sequences_v9" / "index.npz").parent.mkdir(parents=True)
+        (root / DEV_COPY / "sequences_v9" / "index.npz").write_bytes(b"x")
+    assert len(guard.violations()) == opens + 1
+    # Case-insensitive names; a relative path from inside the repository.
+    assert foul_guard.stage2_artifact_kind(root / DEV_COPY / "sequences" / "INDEX.NPZ") is not None
+    monkeypatch.chdir(root / DEV_COPY)
+    with pytest.raises(foul_guard.Stage2CopyAccess):
+        open("features/lineups.pkl", "rb")
+
+
+def test_stage2_copy_refusal_follows_links(stage2_repo, guard, tmp_path):
+    root = stage2_repo
+    # A link with an innocent name to a refused copy, and a link with a Stage 2 name to a file outside the repository.
+    (root / "output" / "innocent.json").symlink_to(root / DEV_COPY / "crowd" / "crowd_report.json")
+    outside = _touch(tmp_path / "outside" / "data.bin")
+    (root / "output" / "index.npz").symlink_to(outside)
+    for rel in ("output/innocent.json", "output/index.npz"):
+        with pytest.raises(foul_guard.Stage2CopyAccess):
+            open(root / rel, "rb")
+    # A link anywhere to a bound run's file reads the bound file: allowed.
+    (root / "output" / "bound_link.npz").symlink_to(root / S2 / "sequences_v3" / "index.npz")
+    open(root / "output" / "bound_link.npz", "rb").close()
+
+
+def test_stage2_outputs_in_the_allowed_places_open(stage2_repo, guard):
+    import pandas
+    root = stage2_repo
+    for rel in ALLOWED_STAGE2:
+        assert foul_guard.stage2_location_allowed(root / rel), rel
+        assert not foul_guard.is_unbound_stage2_artifact(root / rel), rel
+        assert (root / rel).read_bytes() == b"x"
+        if rel.endswith(".csv"):
+            pandas.read_csv(root / rel)
+    # Each allowed Stage 2 name is matched (so the place, not the name, is what allows it).
+    for rel in ALLOWED_STAGE2:
+        if "stage1" not in rel and "foul_sources" not in rel:
+            assert foul_guard.stage2_artifact_kind(root / rel) is not None, rel
+    assert guard.violations() == []
+
+
+def test_stage4_and_other_outputs_are_never_matched(stage2_repo, guard):
+    root = stage2_repo
+    for rel in NOT_STAGE2:
+        assert foul_guard.stage2_artifact_kind(root / rel) is None, rel
+        assert (root / rel).read_bytes()
+    # Outside the repository nothing is inspected (builders' own tests write Stage 2 runs to scratch directories).
+    outside = root.parent / "scratch_run"
+    for name in ("index.npz", "lineups.pkl", "crowd_report.json", "s2_state.log", "features_v5.console.log"):
+        _touch(outside / name)
+        assert foul_guard.stage2_artifact_kind(outside / name) is None
+        open(outside / name, "rb").close()
+    assert guard.violations() == []
+
+
+def run(output, path):
+    """Stands in for a registered builder (the test registers this function's code)."""
+    return _builder_helper(pathlib.Path(path))
+
+
+def _builder_helper(path):
+    return path.read_bytes()
+
+
+def test_a_registered_builder_opens_only_its_own_new_run(stage2_repo, guard, monkeypatch):
+    root = stage2_repo
+    monkeypatch.setattr(foul_guard, "_STAGE2_BUILDER_CODES",
+                        frozenset({(os.path.realpath(__file__), "run")}))
+    new_run = root / S2 / "state_v4"
+    receipt = _touch(new_run / "receipt.json")
+    _touch(new_run / "targets" / "manifest.json")
+    assert foul_guard.is_unbound_stage2_artifact(receipt)
+    assert run(new_run, receipt) == b"x"                     # its own new run, through a helper it calls
+    assert run(str(new_run), receipt) == b"x"
+    with pytest.raises(foul_guard.Stage2CopyAccess):        # another unbound run, even inside a builder
+        run(new_run, root / DEV_COPY / "state" / "receipt.json")
+    with pytest.raises(foul_guard.Stage2CopyAccess):        # its run, outside the builder
+        receipt.read_bytes()
+    with pytest.raises(foul_guard.Stage2CopyAccess):        # a function of that name not registered
+        monkeypatch.setattr(foul_guard, "_STAGE2_BUILDER_CODES", frozenset())
+        run(new_run, receipt)
+    assert len(guard.violations()) == 3
+
+
+def test_registered_builders_are_the_stage2_writers():
+    """Every registered builder exists in the package, takes ``output`` and is recognised by its real code path."""
+    import inspect
+    assert set(foul_guard.STAGE2_BUILDERS) == {
+        ("foul_state.py", "run"), ("foul_sequences.py", "run"), ("foul_features.py", "run"), ("foul_crowd.py", "run"),
+        ("foul_stage2.py", "report"), ("foul_stage2.py", "dev_sanity"), ("foul_prospective.py", "build_stage2")}
+    for name, function in foul_guard.STAGE2_BUILDERS:
+        module = importlib.import_module(f"whistle_research.{name.removesuffix('.py')}")
+        builder = getattr(module, function)
+        assert foul_guard.STAGE2_BUILDER_OUTPUT_ARG in inspect.signature(builder).parameters, (name, function)
+        assert (os.path.realpath(builder.__code__.co_filename), function) in foul_guard._STAGE2_BUILDER_CODES
+    assert foul_guard.STAGE2_ALLOWED_FILES == tuple(
+        f"output/foul-study/stage2/{run}.console.log" for run in foul_guard.CURRENT_STAGE2_RUNS)
+    assert set(foul_guard.STAGE2_ALLOWED_DIRS) >= {f"output/foul-study/stage2/{run}"
+                                                   for run in foul_guard.CURRENT_STAGE2_RUNS}
+    assert not set(foul_guard.STAGE2_ALLOWED_DIRS) & {f"output/foul-study/stage2/{rel.rsplit('/', 1)[-1]}"
+                                                      for rel in foul_guard.SUPERSEDED_STAGE2_RUNS}
+
+
+def test_real_bound_stage2_runs_are_allowed_by_path_only():
+    """The checkout's own bound runs and their console logs, by path only (nothing opened): allowed, and each
+    matched Stage 2 name in them is a Stage 2 output (so only the place allows it). Skipped without Stage 2 runs."""
+    stage2 = ROOT / "output" / "foul-study" / "stage2"
+    if not (stage2 / "features_v5").is_dir():
+        pytest.skip("no Stage 2 runs in this checkout")
+    for run in foul_guard.CURRENT_STAGE2_RUNS:
+        for path in [p for p in (stage2 / run).rglob("*") if p.is_file()] + [stage2 / f"{run}.console.log"]:
+            assert foul_guard.stage2_location_allowed(path), path
+            assert not foul_guard.is_unbound_stage2_artifact(path), path
+    assert foul_guard.stage2_artifact_kind(stage2 / "features_v5" / "receipt.json") is not None
+    assert foul_guard.stage2_artifact_kind(stage2 / "sequences_v3" / "index.npz") is not None
