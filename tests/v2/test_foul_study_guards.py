@@ -799,7 +799,10 @@ def test_cohort_outcome_files_are_refused_by_name(cohort_files, tmp_path, guard)
 
 def _fake_stage1(tmp_path, name, function):
     """A function named like a registered Stage 1 user, defined in another file (must not be allowed)."""
-    path = tmp_path / name
+    # One directory per fake: two same-length fakes written into one file within the same second would reuse a
+    # stale __pycache__ entry (mtime + size match) and load the previous function.
+    path = tmp_path / "impostors" / function / name
+    path.parent.mkdir(parents=True)
     path.write_text(f"def {function}(p):\n    return open(p).read()\n")
     spec = importlib.util.spec_from_file_location(f"_fake_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
