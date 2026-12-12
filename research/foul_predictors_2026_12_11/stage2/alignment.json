@@ -4,8 +4,8 @@
   "inputs": {
     "cohort_receipt_sha256": "c574eca14b729772ba7b8dfe4ba42dba7238d4a8516d0a5ede3e8a8e0a24d294",
     "crowd_report_sha256": "8fb2766d00a4404cd8159c09bffe7b1948612694a4383393a2956176b59099b3",
-    "features_manifest_sha256": "5e5e980f906d936da801ed613e3afd774be7af2bb35619571b839c2814e82d82",
-    "features_receipt_sha256": "8867743135ef6011f819155b1a0ed96d51cbbe04c05cd7930c687ce707f96917",
+    "features_manifest_sha256": "5aac36cc990ffcd94abc64b12da34476ea4507ad18c709a4ac3a7b096b5159e5",
+    "features_receipt_sha256": "bcc2fb04e891f0629363934db4ff868ad4bba9382311a8811e6e544528a08e9c",
     "features_targets_manifest_sha256": "92dd442e62b269e8be35ffdc3b7c5dfce0a7a45f517dbc5d89fcfe850d7059cd",
     "sequences_receipt_sha256": "bd12b3b60f1392555575e9822a2c510324aa2c2021bef296ad4764840704a0c0",
     "state_receipt_sha256": "42081bacda3907a35b54da0a80a1f5057997bc97a27c8dfce0d9bbe6f920b6ab"
@@ -133,7 +133,7 @@
       "targets_rows": 143182
     }
   ],
-  "schema": "foul-stage2-report-v3",
+  "schema": "foul-stage2-report-v4",
   "selected_rows": 943418,
   "sequence_rows": 943418,
   "target_rows": 943418

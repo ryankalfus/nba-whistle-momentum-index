@@ -1,4 +1,4 @@
-"""Stage 2 integration report and development-season sanity fit (`foul-stage2-report-v3`).
+"""Stage 2 integration report and development-season sanity fit (`foul-stage2-report-v4`).
 
 Two commands, both outcome-lock phase 1 safe:
 
@@ -9,7 +9,9 @@ Two commands, both outcome-lock phase 1 safe:
     index, and the per season x game type game and possession counts equal the cohort ledger.
     It writes outcome-free tables: ``alignment.json`` (counts only), ``lineup_audit.csv``
     (lineup coverage and agreement rates with game/possession counts, never foul counts; evidence from
-    the prefix lineups only) and ``feature_coverage.csv`` (non-missing share per feature x season x game
+    the prefix lineups only; the fouler/drawer rates, whose denominators count fouls, are rounded to
+    ``PROTECTED_AUDIT_DECIMALS`` for 2022-23 to 2025-26 so the foul count cannot be solved for) and
+    ``feature_coverage.csv`` (non-missing share per feature x season x game
     type, computed by the feature builder; columns whose missingness depends on recorded calls are left
     out: ``foul_state.MISSINGNESS_NOT_REPORTED`` for every season and
     ``foul_features.MISSINGNESS_NOT_REPORTED_PROTECTED`` outside 2020-21 and 2021-22). The selected rows
@@ -40,9 +42,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from whistle_research import foul_crowd, foul_features, foul_guard, foul_lock, foul_sequences, plan_stage5
+from whistle_research import (foul_archives, foul_crowd, foul_features, foul_guard, foul_lock, foul_sequences,
+                               plan_stage5)
 
-SCHEMA = "foul-stage2-report-v3"
+# v4 (Stage 3 review LL-1, 2026-12-11): the fouler/drawer rates of the protected seasons are rounded to
+# PROTECTED_AUDIT_DECIMALS in lineup_audit.csv.
+SCHEMA = "foul-stage2-report-v4"
 SANITY_SCHEMA = "foul-stage2-dev-sanity-v3"
 KEYS = ("game_id", "possession_number")
 GROUP = ("season", "game_type")
@@ -190,6 +195,17 @@ LINEUP_AUDIT_COLUMNS = (
     "season", "game_type", "games", "possessions",
     "prefix_def_lineup_known_rate", "prefix_off_lineup_known_rate", "prefix_both_lineups_known_rate",
     *AUDIT_EVIDENCE)
+# Rates whose denominator is a foul count (counted defensive fouls with a known prefix lineup and a recorded
+# fouler or drawer), with the known-lineup rate of the side they condition on. Stage 3 review LL-1 (2026-12-11): at
+# 6 decimals, a playoff row's rate identified its denominator by integer search, i.e. the known-lineup foul count
+# of a protected season's playoffs. For 2022-23 to 2025-26 they are published at PROTECTED_AUDIT_DECIMALS, where
+# hundreds of integer denominators fit every row (tests/v2/test_foul_stage2.py checks the committed table).
+AUDIT_FOUL_DENOMINATOR = {"prefix_fouler_in_def_lineup_rate": "prefix_def_lineup_known_rate",
+                          "prefix_fouler_in_def_lineup_or_subbed_in_rate": "prefix_def_lineup_known_rate",
+                          "prefix_drawer_in_off_lineup_rate": "prefix_off_lineup_known_rate",
+                          "prefix_drawer_in_off_lineup_or_subbed_in_rate": "prefix_off_lineup_known_rate"}
+PROTECTED_AUDIT_DECIMALS = 3
+PROTECTED_AUDIT_SEASONS = tuple(foul_archives.PROTECTED_PHASE1)
 
 
 def lineup_audit_table(state_receipt: dict) -> pd.DataFrame:
@@ -201,11 +217,15 @@ def lineup_audit_table(state_receipt: dict) -> pd.DataFrame:
     rows = []
     for key in sorted(coverage):
         c, a = coverage[key], audit[key]
+        evidence = {k: a[k] for k in AUDIT_EVIDENCE}
+        if key[0] in PROTECTED_AUDIT_SEASONS:  # foul-count denominators: coarse precision (LL-1)
+            evidence.update({k: None if evidence[k] is None else round(float(evidence[k]), PROTECTED_AUDIT_DECIMALS)
+                             for k in AUDIT_FOUL_DENOMINATOR})
         rows.append({"season": key[0], "game_type": key[1], "games": c["games"], "possessions": c["possessions"],
                      "prefix_def_lineup_known_rate": c["def_lineup_known_rate"],
                      "prefix_off_lineup_known_rate": c["off_lineup_known_rate"],
                      "prefix_both_lineups_known_rate": c["lineup_known_rate"],
-                     **{k: a[k] for k in AUDIT_EVIDENCE}})
+                     **evidence})
     return pd.DataFrame(rows, columns=list(LINEUP_AUDIT_COLUMNS))
 
 

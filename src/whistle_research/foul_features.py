@@ -1,4 +1,4 @@
-"""Prior-rate and assembly pass (B2) of the foul-predictor feature table (`foul-features-v3`).
+"""Prior-rate and assembly pass (B2) of the foul-predictor feature table (`foul-features-v4`).
 
 Stage 2 of ``docs/FOUL_PREDICTOR_PLAN.html`` (sections 7, 8 and 12). The in-game pass (B1,
 ``whistle_research.foul_state``) snapshots each possession's state immediately before its
@@ -15,11 +15,15 @@ start event and writes per-game counting tables. This module:
 * adds schedule/setting features from the outcome-free metadata (rest days on played
   dates, with the NBA Cup finals that no archive holds, back-to-backs, playoff game number,
   rule eras) and the Stage 5 reference context columns exactly as ``plan_stage5`` defines them;
-* takes the current game's crew only from its pre-game assignment (metadata
-  ``crew_source == assignments``); a crew the metadata takes from play-by-play calls is a
-  whole-game, call-derived quantity and leaves the main crew features missing (fail closed
-  until the owner picks one crew definition). Earlier games' crews (history) may come from
-  either source, because they are known before the current game;
+* takes the current game's crew from the Stage 1 metadata crew (owner rule, 2026-12-11): the
+  official pre-game assignment where ``assignments.csv`` has a row for the game, otherwise the
+  play-by-play ``officialId`` set when it has exactly three officials, else unknown (missing,
+  never partial). Crew identity is a pre-game fact (assignments are published before tip-off);
+  the play-by-play set is a measurement of it (exact agreement with the assignments on
+  6,352 of 6,396 games with both, 0.9931). It is game metadata, like the date and home/away, so
+  the deletion-invariance rule treats the current game's crew identity as given and stays strict
+  for everything else. No crew-source flag is a feature. The ``crew_pbp_sensitivity`` group uses
+  play-by-play crews everywhere (history and current game);
 * writes ``locked/features/<season>.pkl`` (keys + features, no target column, but the history
   features reproduce the targets, so it is stored and read only through ``foul_lock``),
   ``locked/lineups/<season>.pkl`` (prefix lineups: a lineup that changes or becomes known between
@@ -55,7 +59,7 @@ import pandas as pd
 
 from whistle_research import foul_archives, foul_guard, foul_lock, foul_state, plan_stage5
 
-SCHEMA = "foul-features-v3"
+SCHEMA = "foul-features-v4"
 KEYS = ("game_id", "possession_number", "season", "game_type", "date", "archive")
 STATE_TABLES = ("state", "player_game", "team_game", "game")
 FEATURE_TABLE = "features"
@@ -77,7 +81,10 @@ GAME_COLUMNS = ("game_id", "date", "possessions", "counted_fouls", "home_counted
 METADATA_COLUMNS = ("game_id", "season", "game_type", "postseason", "date", "home_team_id", "away_team_id", "crew",
                     "crew_source", "archive")
 CREW_SOURCES = ("assignments", "pbp", "unknown")
-PREGAME_CREW_SOURCE = "assignments"
+# Current-game crew rule (owner, 2026-12-11): the metadata crew, whatever its source; never a feature.
+CURRENT_CREW_RULE = ("metadata crew (Stage 1 games.csv): the official pre-game assignment where assignments.csv "
+                     "has a row, otherwise the play-by-play officialId set with exactly 3 officials, else unknown; "
+                     "crew identity is game metadata (like date and home/away)")
 PBP_COLUMNS = ("game_id", "crew_pbp", "n_pbp_officials")
 # State fields the Stage 5 reference context is derived from (plan_stage5.context uses
 # score_difference = -offense_margin and home_defense = 1 - offense_home).
@@ -161,13 +168,16 @@ FEATURE_GROUPS = OrderedDict([
                          "off_lineup_ft_pct_min", "off_lineup_fta_rate_sum", "def_lineup_reb_share_max",
                          "off_lineup_reb_share_max", "off_lineup_usage_max", "off_star", "def_star")),
     ("player_foul_trouble", STATE_GROUPS["player_foul_trouble"]),
-    ("game_flow", STATE_GROUPS["game_flow"]),
+    # recent_foul (a foul in either of the last two possessions) is recent-possession history: it joins the lags
+    # in history_lags (Stage 3, 2026-12-11) and stays out of the main model; analysis L tests it. The cumulative
+    # in-game counts stay in game_flow.
+    ("game_flow", tuple(c for c in STATE_GROUPS["game_flow"] if c != "recent_foul")),
     ("referee_crew", ("crew_rate_mean", "crew_rate_max", "crew_rate_min", "crew_defense_bias")),
     ("team_prior_rates", ("def_team_commit_rate", "off_team_draw_rate")),
     ("schedule_setting", ("off_rest_days", "def_rest_days", "off_season_opener", "def_season_opener", "off_b2b",
                           "def_b2b", "playoff", "playoff_game_number", "era_2021", "era_2022", "era_2024b")),
     ("team_identity", STATE_GROUPS["team_identity"]),
-    ("history_lags", STATE_GROUPS["history_lags"]),
+    ("history_lags", ("recent_foul", *STATE_GROUPS["history_lags"])),
     ("crew_pbp_sensitivity", ("crew_rate_mean_pbp", "crew_rate_max_pbp", "crew_rate_min_pbp",
                               "crew_defense_bias_pbp")),
 ])
@@ -291,24 +301,14 @@ def _crew_tuple(text: str):
 
 
 def metadata_crews(meta: pd.DataFrame) -> dict:
-    """game_id -> three official ids (assignments, or pbp fallback per FOUL_DATA.md), or None.
+    """game_id -> three official ids (the Stage 1 crew rule, ``CURRENT_CREW_RULE``), or None when unknown.
 
-    Used for the referee HISTORY only (games on earlier dates, whose officials are known before the
-    current game whatever the source).
+    Used for the current game and for the referee history. The crew is game metadata: assigned before
+    tip-off; where ``assignments.csv`` has no row (all of 2025-26 and 18 late 2024-25 playoff games) the
+    play-by-play set of exactly three officials measures the same crew (0.9931 exact agreement where both
+    exist). ``crew_source`` never becomes a feature.
     """
     return {g: _crew_tuple(c) for g, c in zip(meta["game_id"], meta["crew"])}
-
-
-def pregame_crews(meta: pd.DataFrame) -> dict:
-    """game_id -> the pre-game assigned crew, or None where the metadata crew is not an assignment.
-
-    The current game's crew must be known before the game. A crew the metadata takes from play-by-play
-    calls (``crew_source == pbp``: all of 2025-26 and 16 late 2024-25 playoff games) is the set of officials
-    with a recorded call in the whole game, so it is not available at possession start and the main crew
-    features stay missing there (fail closed until the owner picks one crew definition).
-    """
-    return {g: (_crew_tuple(c) if src == PREGAME_CREW_SOURCE else None)
-            for g, c, src in zip(meta["game_id"], meta["crew"], meta["crew_source"])}
 
 
 def load_pbp_crews(path) -> dict:
@@ -565,9 +565,8 @@ def prior_rates(state: pd.DataFrame, def_lineup: np.ndarray, off_lineup: np.ndar
     ``def_lineup``/``off_lineup`` are ``_lineup_matrix`` outputs aligned with ``state``.
     ``player_game``/``team_game``/``game`` are the per-game counting tables of every history game
     (dates already checked against metadata). For a row on date d only games with date < d count.
-    ``crews`` gives the officials of history games; ``crews_current`` (default ``crews``) the current
-    game's crew (``pregame_crews`` in ``build``). The ``_pbp`` sensitivity group uses ``crews_pbp`` for
-    both. ``crew_defense_bias`` signs the crew's home bias toward the current defense: + when the
+    ``crews`` gives the officials of history games; ``crews_current`` (default ``crews``, as ``build``
+    uses it) the current game's crew. The ``_pbp`` sensitivity group uses ``crews_pbp`` for both. ``crew_defense_bias`` signs the crew's home bias toward the current defense: + when the
     defense is home, - when it is away.
     """
     crews_current = crews if crews_current is None else crews_current
@@ -787,13 +786,13 @@ def build(state: pd.DataFrame, player_game: pd.DataFrame, team_game: pd.DataFram
     pg = _prepare_history(player_game, PLAYER_GAME_COLUMNS, "player_game", meta_date, ("game_id", "person_id"))
     tg = _prepare_history(team_game, TEAM_GAME_COLUMNS, "team_game", meta_date, ("game_id", "team_id"))
     gm = _prepare_history(game, GAME_COLUMNS, "game", meta_date, ("game_id",))
-    crews, crews_current = metadata_crews(meta), pregame_crews(meta)
+    crews = metadata_crews(meta)  # current game and history (owner crew rule, CURRENT_CREW_RULE)
     absent = sorted((set(state["game_id"]) | set(gm["game_id"])) - set(crews_pbp))
     if absent:
         raise FeatureError(f"{len(absent)} games lack a play-by-play officials row, e.g. {absent[:3]}")
     def_lineup = _lineup_matrix(state["def_players"].to_numpy(object), _side_flags(state, "def"))
     off_lineup = _lineup_matrix(state["off_players"].to_numpy(object), _side_flags(state, "off"))
-    rates = prior_rates(state, def_lineup, off_lineup, pg, tg, gm, crews, crews_pbp, crews_current)
+    rates = prior_rates(state, def_lineup, off_lineup, pg, tg, gm, crews, crews_pbp)
     context = stage5_context(state)
     if check_context:
         check_stage5_context(state, context)
@@ -858,16 +857,23 @@ _PRIOR = ("Prior-date: uses only games whose actually-played date (metadata `dat
 _START = "Possession start: state snapshotted by foul_state immediately before the start event (excluded)."
 _PREGAME = "Pre-game: outcome-free metadata (played dates, home/away, postseason, season label)."
 _LINEUP_NAN = "NaN when that side's reconstructed lineup is unknown (not exactly 5 known players)."
-_CREW_AVAILABILITY = (_PRIOR + " Current crew: the pre-game assignment only (metadata crew_source == assignments); "
-                      "history: the officials of each earlier game from the metadata crew (assignment, or the "
-                      "play-by-play fallback, known once that game is over).")
-_CREW_MISSING = ("NaN unless the current game's crew is a pre-game assignment: NaN for every 2025-26 game and the 16 "
-                 "late 2024-25 playoff games whose metadata crew comes from play-by-play calls (whole-game, "
-                 "call-derived; fail closed until the owner picks one crew definition) and for the 15 games with an "
-                 "unknown crew.")
-_PBP_AVAILABILITY = ("NOT available at possession start: the play-by-play crew is the set of officials with a recorded "
-                     "call in the whole game. foul_guard refuses these columns unless the caller opts into the "
-                     "sensitivity analysis.")
+_CREW_AVAILABILITY = (_PRIOR + " Crew identity (current game and history): the metadata crew, game metadata like "
+                      "the date and home/away (owner rule, 2026-12-11): the pre-game assignment where "
+                      "assignments.csv has a row, otherwise the play-by-play officialId set when it has exactly 3 "
+                      "officials (all of 2025-26 and 18 late 2024-25 playoff games; 0.9931 exact agreement where "
+                      "both exist). In those play-by-play games the crew is measured from the whole game's recorded "
+                      "calls; the owner's rule accepts that measurement of a pre-game fact, and it is the only "
+                      "exemption from the deletion-invariance test.")
+_CREW_MISSING = ("NaN for the 15 metadata games with an unknown crew, never partial: 8 whose assignments row has "
+                 "fewer than 3 officials (3 included) and 7 play-by-play playoff games in which a 4th official (the "
+                 "alternate) has a recorded call (2 included, one each in the 2024-25 and 2025-26 playoffs). In "
+                 "play-by-play games missingness therefore depends on calls; it is reported because the committed "
+                 "Stage 1 game_metadata.csv already records crew_known per game.")
+_PBP_AVAILABILITY = ("Sensitivity only (analysis J(iv)): the play-by-play officialId set in every game, current game "
+                     "and history, including games with a pre-game assignment (where the main crew uses the "
+                     "assignment). The set is observed from the whole game's recorded calls, so whether it has "
+                     "exactly 3 officials depends on the calls: its coverage is reported for 2020-21 and 2021-22 "
+                     "only. foul_guard refuses these columns unless the caller opts into the sensitivity analysis.")
 
 DEFINITIONS = {
     "game_id": ("key", "NBA game id (key, never a predictor).", _PREGAME, "never missing"),
@@ -1144,7 +1150,7 @@ def run(state_dir: Path, metadata: Path, pbp_officials: Path, output: Path, *, c
                       "era_2021_first_season": ERA_2021_FIRST_SEASON, "era_2022_first_season": ERA_2022_FIRST_SEASON,
                       "era_2024b_date": ERA_2024B_DATE, "era_2024b_source": ERA_2024B_SOURCE,
                       "cup_finals": [list(c) for c in CUP_FINALS], "cup_finals_source": CUP_FINALS_SOURCE,
-                      "pregame_crew_source": PREGAME_CREW_SOURCE},
+                      "current_crew_rule": CURRENT_CREW_RULE},
         "skipped_features": {"elimination_game": ELIMINATION_GAME_SKIPPED},
         "feature_groups": {g: list(c) for g, c in FEATURE_GROUPS.items()},
         "main_tree_features": list(MAIN_TREE_FEATURES), "stage5_context": list(STAGE5_CONTEXT),

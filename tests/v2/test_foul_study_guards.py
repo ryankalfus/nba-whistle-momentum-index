@@ -840,11 +840,18 @@ def test_superseded_stage2_runs_are_refused_whole(tmp_path, guard, monkeypatch):
     for rel in ("crowd_v2/crowd_report.json", "crowd.console.log", "crowd_v2.console.log", "features/receipt.json",
                 "features/targets/manifest.json", "state_v2/receipt.json", "sequences_v1/receipt.json",
                 "sequences_v2/index.npz", "report_v2/feature_coverage.csv", "dev_sanity/result.json",
-                "features_v2/locked/features/2020-21.pkl"):
+                "features_v2/locked/features/2020-21.pkl", "features_v3/receipt.json",
+                "features_v3/locked/features/2025-26.pkl", "report_v3/feature_coverage.csv",
+                "dev_sanity_v3/result.json", "features_v3.console.log", "report_v3.console.log",
+                "features_v4/receipt.json", "report_v4/lineup_audit.csv", "dev_sanity_v4/result.json",
+                "report_v4.console.log"):
         assert foul_guard.is_superseded_run_file(stage2 / rel), rel
-    for rel in ("crowd_v3/crowd_report.json", "crowd_v3.console.log", "crowd_v20/x.json", "features_v3/receipt.json",
-                "report_v3/feature_coverage.csv"):
+    for rel in ("crowd_v3/crowd_report.json", "crowd_v3.console.log", "crowd_v20/x.json", "state_v3/receipt.json",
+                "sequences_v3/index.npz", "features_v5/receipt.json", "report_v5/feature_coverage.csv",
+                "dev_sanity_v5/result.json", "features_v30/x.json", "features_v40/x.json"):
         assert not foul_guard.is_superseded_run_file(stage2 / rel), rel
+    assert set(foul_guard.CURRENT_STAGE2_RUNS).isdisjoint(
+        {rel.rsplit("/", 1)[-1] for rel in foul_guard.SUPERSEDED_STAGE2_RUNS})
     # Runtime: point the registry at a scratch run and open its files every way.
     run = tmp_path / "crowd_v2"
     run.mkdir()

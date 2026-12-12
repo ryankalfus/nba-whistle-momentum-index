@@ -1,4 +1,4 @@
-"""Offline tests for the Stage 2 integration report and development sanity fit (`foul-stage2-report-v3`).
+"""Offline tests for the Stage 2 integration report and development sanity fit (`foul-stage2-report-v4`).
 
 Synthetic frames only: no archive, cohort or real target file is read.
 """
@@ -79,6 +79,115 @@ def test_tables_hold_rates_and_counts_only():
     coverage["2020-21/regular_season"]["non_missing_share"]["recent_foul"] = 0.8
     with pytest.raises(foul_stage2.Stage2Error, match="outcome-dependent"):
         foul_stage2.coverage_table({"coverage": coverage})
+
+
+def _audit_receipt(seasons, rate=0.98765432):
+    rates = {f"prefix_{f}": rate for f in (
+        "fouler_in_def_lineup_rate", "drawer_in_off_lineup_rate", "fouler_in_def_lineup_or_subbed_in_rate",
+        "drawer_in_off_lineup_or_subbed_in_rate")}
+    rates.update(prefix_window_sides_checked=12, prefix_window_check_agreement_rate=0.987654,
+                 prefix_window_side_consistent_rate=1.0, prefix_window_members_confirmed_rate=0.812345,
+                 retro_def_lineup_known_rate=0.999, retro_off_lineup_known_rate=0.999)
+    return {"coverage": [{"season": s, "game_type": "playoffs", "games": 2, "possessions": 10,
+                          "def_lineup_known_rate": 0.8, "off_lineup_known_rate": 0.79, "lineup_known_rate": 0.75}
+                         for s in seasons],
+            "lineup_audit": [{"season": s, "game_type": "playoffs", **rates} for s in seasons]}
+
+
+def test_protected_fouler_drawer_rates_are_coarse():
+    """Stage 3 review LL-1: rates over a foul count are rounded for 2022-23..2025-26 only; nothing else changes."""
+    seasons = ("2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26")
+    table = foul_stage2.lineup_audit_table(_audit_receipt(seasons)).set_index("season")
+    assert set(foul_stage2.PROTECTED_AUDIT_SEASONS) == {"2022-23", "2023-24", "2024-25", "2025-26"}
+    for column in foul_stage2.AUDIT_FOUL_DENOMINATOR:
+        assert table.loc[["2020-21", "2021-22"], column].tolist() == [0.98765432, 0.98765432]
+        assert set(table.loc[list(foul_stage2.PROTECTED_AUDIT_SEASONS), column]) == {0.988}
+    # Rates over possessions or possession sides keep their precision in every season.
+    assert set(table["prefix_window_check_agreement_rate"]) == {0.987654}
+    assert set(table["prefix_window_members_confirmed_rate"]) == {0.812345}
+
+
+# Prior range of a foul-count denominator: 12% to 24% of the possessions with a known lineup on that side
+# (counted defensive fouls per possession are about 0.2). The narrow range makes the check strict.
+_PRIOR = (0.12, 0.24)
+_MIN_CANDIDATES = 100
+
+
+def _decimals(text: str) -> int:
+    return len(text.split(".", 1)[1]) if "." in text else 0
+
+
+def _candidates(rate: float, decimals: int, low: int, high: int) -> list[int]:
+    """Integer denominators b in [low, high] with an integer a <= b such that a / b rounds to ``rate``."""
+    half = 0.5 * 10.0 ** -decimals + 1e-12
+    out = []
+    for b in range(max(1, low), high + 1):
+        centre = rate * b
+        if any(0 <= a <= b and abs(a / b - rate) <= half for a in (int(centre) - 1, int(centre), int(centre) + 1)):
+            out.append(b)
+    return out
+
+
+def _identifiability_problems(rows, rate_text, known_of) -> list[str]:
+    """Counts only: (season, type, column, candidates, span share). Never a rate, a candidate or a count of fouls."""
+    problems = []
+    for row in rows:
+        if row["season"] not in foul_stage2.PROTECTED_AUDIT_SEASONS:
+            continue
+        for column, known_column in foul_stage2.AUDIT_FOUL_DENOMINATOR.items():
+            text = rate_text(row, column)
+            if text is None:
+                continue
+            decimals = _decimals(text)
+            if decimals > foul_stage2.PROTECTED_AUDIT_DECIMALS:
+                problems.append(f"{row['season']} {row['game_type']} {column}: {decimals} decimals")
+                continue
+            base = int(row["possessions"]) * known_of(row, known_column)
+            low, high = int(_PRIOR[0] * base), int(_PRIOR[1] * base) + 1
+            # The declared precision, not the printed digits (0.990 prints as 0.99): the stricter reading.
+            found = _candidates(float(text), foul_stage2.PROTECTED_AUDIT_DECIMALS, low, high)
+            span = (max(found) - min(found)) / (high - low) if found else 0.0
+            if len(found) < _MIN_CANDIDATES or span < 0.5:
+                problems.append(f"{row['season']} {row['game_type']} {column}: {len(found)} candidates, "
+                                f"span {span:.2f}")
+    return problems
+
+
+def test_committed_lineup_audit_does_not_identify_protected_foul_counts():
+    """Stage 3 review LL-1 (regression): in the committed lineup_audit.csv and the README table, every rate whose
+    denominator counts fouls in a protected season is published at a precision where at least 100 integer
+    denominators, spread over at least half of a narrow prior range, fit it. Prints counts only."""
+    import csv
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "research" / "foul_predictors_2026_12_11" / "stage2"
+    rows = list(csv.DictReader((root / "lineup_audit.csv").open(encoding="utf-8")))
+    assert {r["season"] for r in rows} >= set(foul_stage2.PROTECTED_AUDIT_SEASONS)
+    assert list(rows[0]) == list(foul_stage2.LINEUP_AUDIT_COLUMNS)
+    problems = _identifiability_problems(rows, lambda row, column: row[column] or None,
+                                         lambda row, column: float(row[column]))
+    assert not problems, problems
+    # README table: percentages; the fouler and drawer columns of protected rows carry at most one decimal.
+    known = {(r["season"], r["game_type"]): r for r in rows}
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    header = "| Season | Type | Games | Possessions | Def known | Off known | Both known | Fouler in def | Drawer in off |"
+    table = readme[readme.index(header):].split("\n\n", 1)[0].splitlines()[2:]
+    cells = [[c.strip() for c in line.strip("|").split("|")] for line in table]
+    assert len(cells) == len(rows)
+    kinds = {"PO": "playoffs", "RS": "regular_season"}
+    readme_rows = [{"season": c[0], "game_type": kinds[c[1]], "possessions": c[3].replace(",", ""),
+                    "prefix_fouler_in_def_lineup_rate": c[7], "prefix_drawer_in_off_lineup_rate": c[8]} for c in cells]
+
+    def percent(row, column):
+        if column not in row:
+            return None
+        whole, _, frac = row[column].partition(".")
+        value = int(whole + frac) / 10 ** (len(frac) + 2)        # exact decimal shift, no float noise in the text
+        return f"{value:.{len(frac) + 2}f}"
+
+    problems = _identifiability_problems(readme_rows, percent,
+                                         lambda row, column: float(known[(row["season"], row["game_type"])][column]))
+    assert not problems, problems
 
 
 def test_game_split_is_whole_game_and_deterministic():
