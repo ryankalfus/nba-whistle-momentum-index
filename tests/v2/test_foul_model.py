@@ -616,6 +616,21 @@ def test_saved_models_are_byte_identical_across_refits(dev, tmp_path):
     assert (tmp_path / "a" / a["file"]).read_bytes() == fm.canonical_pickle(fm.load_model(tmp_path / "b" / b["file"]))
 
 
+def test_sidecar_does_not_depend_on_process_state(dev, monkeypatch):
+    """Stage 4 audit P1: an HGB sidecar written before any LightGBM import, or under other runtime thread limits,
+    equals one written after (library versions from distribution metadata; no threadpool_info runtime state)."""
+    model = fm.fit_variant("hgb_best", dev["tune_train"], selection())
+    before = json.dumps(model.sidecar(), sort_keys=True)
+    with threadpool_limits(limits=1):
+        assert json.dumps(model.sidecar(), sort_keys=True) == before
+    monkeypatch.delitem(sys.modules, "lightgbm", raising=False)
+    assert json.dumps(model.sidecar(), sort_keys=True) == before
+    sidecar = model.sidecar()
+    assert sidecar["threads"]["threadpool_limits"] == 8 and sidecar["threads"]["lightgbm_num_threads"] == 8
+    if HAVE_LGBM:
+        assert sidecar["library_versions"]["lightgbm"]
+
+
 def test_fit_all_oof_threshold_previews_and_tuning_curve(dev):
     data = dev["tune_train"]
     names = ["main", "drop:referee_crew", "reference"]

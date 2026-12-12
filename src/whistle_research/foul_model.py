@@ -545,14 +545,29 @@ def module_hashes() -> dict:
 
 
 def library_versions() -> dict:
+    """Versions of the libraries the models use. LightGBM's comes from its installed distribution metadata (never
+    imported here), so the record does not depend on whether this process happened to import it before (Stage 4
+    audit P1: a model sidecar written before the first LightGBM fit lacked it)."""
+    import importlib.metadata
+
     import sklearn
     import threadpoolctl
     out = {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__,
            "scikit-learn": sklearn.__version__, "threadpoolctl": threadpoolctl.__version__}
-    lgb = sys.modules.get("lightgbm")
-    if lgb is not None and hasattr(lgb, "__version__"):
-        out["lightgbm"] = lgb.__version__
+    try:
+        out["lightgbm"] = importlib.metadata.version("lightgbm")
+    except importlib.metadata.PackageNotFoundError:
+        pass
     return out
+
+
+def model_thread_record() -> dict:
+    """The thread settings every fit runs under (``threadpool_limits(THREADS)``; LightGBM ``num_threads``), for model
+    sidecars. ``threadpoolctl.threadpool_info()`` reports the process's current runtime state (loaded libraries and
+    their thread counts at the moment of the call), so it goes to run receipts (``thread_record``), not into a
+    sidecar that must be byte-reproducible (Stage 4 audit P1)."""
+    return {"threadpool_limits": THREADS, "lightgbm_num_threads": LIGHTGBM_FIXED["num_threads"],
+            "threadpool_info": "recorded in the run receipt (threads.threadpool_info)"}
 
 
 def thread_record() -> dict:
@@ -1242,8 +1257,10 @@ class FittedModel:
         return design_features(self.kind, self.features)
 
     def sidecar(self) -> dict:
+        """Model metadata; deterministic for the same model, code and installed libraries (no wall-clock value and no
+        process runtime state: Stage 4 audit P1)."""
         versions = library_versions()
-        if self.family == "lightgbm":  # fitted in a worker: record the version even if this process never imported it
+        if self.family == "lightgbm" and "lightgbm" not in versions:
             versions["lightgbm"] = _lightgbm().__version__
         return {"model_version": self.model_version, "name": self.name, "kind": self.kind, "family": self.family,
                 "params": self.params, "features": list(self.features), "design": list(self.design),
@@ -1251,7 +1268,7 @@ class FittedModel:
                 "target": self.target, "n_iter": self.n_iter, "iterations": self.iterations,
                 "calibration": self.calibration, "train": self.train,
                 "seeds": {"SEED": SEED, "early_stopping_holdout": foul_spec.stream("early_stopping_holdout")},
-                "threads": thread_record(), "library_versions": versions,
+                "threads": model_thread_record(), "library_versions": versions,
                 "module_sha256": module_hashes(), "specification_sha256": specification_sha256()}
 
 
