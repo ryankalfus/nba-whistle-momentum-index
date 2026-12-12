@@ -472,7 +472,12 @@ def test_paired_bootstrap_matches_reference_loop():
     assert out["mean"] == pytest.approx(delta.mean(), abs=1e-15)
     assert out["games"] == 40 and out["seed"] == [99, 2]
     again = replay.paired_bootstrap(games[::-1], delta[::-1], seed=99, k=2, resamples=300)
-    assert again["ci95"] == out["ci95"]                                         # row order irrelevant
+    # Row order changes neither the games nor the draws. It can change the last bit of a per-game float sum (pandas
+    # groupby; 1 ulp on GitHub CI's Linux runner), far inside the runner-replay INTERVAL_TOLERANCE.
+    assert again["games"] == out["games"] and again["seed"] == out["seed"]
+    assert again["ci95"] == pytest.approx(out["ci95"], rel=0, abs=1e-15)
+    assert again["mean"] == pytest.approx(out["mean"], rel=0, abs=1e-15)
+    assert 1e-15 < replay.INTERVAL_TOLERANCE
 
 
 def test_platt_fit_recovers_coefficients():
