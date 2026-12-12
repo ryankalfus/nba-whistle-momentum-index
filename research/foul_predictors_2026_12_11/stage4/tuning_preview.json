@@ -45,6 +45,15 @@
       "receipt_sha256": "3586a7145f424fa3a9f2fc29ac76dee988dabee8a0f866f4caf2602df4a628dd",
       "stage4_previews_sha256": "10f3ca6e17d537afcf4e276fd76406f4611a7e03f3b2b7a2ed2b5ed9e08df0f8"
     },
+    "fit_all_previews": {
+      "dir": "output/foul-study/stage4/final_v4",
+      "fit_all_receipt_sha256": "ae15339c885a9c47733e394976db79ede489fa8bd0bad9a49411c7aeb24a0ff9",
+      "previews_receipt_sha256": "f329d323a7aac29f9a3972ef3aa0db842c637419329bc2480afaed0e1ce963a1",
+      "stage4_previews_sha256": "9bccd53ba7895317fbc6a8f4512dd9c7c9635900b4977f678da99f4c60188dfa",
+      "tuning_predictions_sha256": "c4894039e1e69cb69238d7a7cf3b60da24c2c93dcb6fd54390158a567d8049ad",
+      "tuning_curve_sha256": "3cf19b6130709ce726720c3b8b5b45563a41f2dfd1475df04dcfd592575268d0"
+    },
+    "report_git_head": "83ffed444d453e1355db3d5a1c03ce7a6cbabb3a",
     "lock_phase_in_force": 2,
     "seasons_read": [
       "2020-21",
@@ -52,10 +61,75 @@
       "2022-23",
       "2023-24"
     ],
+    "seasons_read_source": "foul_lock.access_log() of the report process (Stage 4 review LL-4)",
+    "lock_access": [
+      {
+        "purpose": "stage4 tuning preview report: 2023-24 y_any",
+        "seasons": [
+          "2023-24"
+        ],
+        "files_sha256": {
+          "2023-24": "3a6eba5de2aa36389b4e2b8367a6c575f1dba0bb560fd1823dd9d2e4b126d213"
+        },
+        "lock_version": "foul-outcome-lock-v1",
+        "lock_evaluated": true,
+        "phase_in_force": 2,
+        "locked_seasons": [
+          "2024-25",
+          "2025-26"
+        ],
+        "origin_main": "2a007471bea7088fb03417e5522399c6dad42725",
+        "repo_head": "83ffed444d453e1355db3d5a1c03ce7a6cbabb3a",
+        "loaded_at_utc": "2026-12-12T10:30:58Z"
+      },
+      {
+        "purpose": "stage4 tuning preview report: base rate",
+        "seasons": [
+          "2020-21",
+          "2021-22",
+          "2022-23"
+        ],
+        "files_sha256": {
+          "2020-21": "f33814f2511e395aabcba7c3d969fe2776768373e9154a0c24fd11dd9ff1b861",
+          "2021-22": "f36e800779c7f5e0541afd50a29e377d477498fb88d62e9119b5a69e63b95203",
+          "2022-23": "33e0dee29762c50e840c3ee0a56d38c5340d05b2b1bbbb93a655403346b6bde2"
+        },
+        "lock_version": "foul-outcome-lock-v1",
+        "lock_evaluated": true,
+        "phase_in_force": 2,
+        "locked_seasons": [
+          "2024-25",
+          "2025-26"
+        ],
+        "origin_main": "2a007471bea7088fb03417e5522399c6dad42725",
+        "repo_head": "83ffed444d453e1355db3d5a1c03ce7a6cbabb3a",
+        "loaded_at_utc": "2026-12-12T10:30:59Z"
+      },
+      {
+        "table": "features",
+        "purpose": "foul-model-v1: feature rows of 2023-24",
+        "seasons": [
+          "2023-24"
+        ],
+        "files_sha256": {
+          "2023-24.pkl": "2ad36d31ec9b6ee7566391579d3460a2c40cc85b830638889c01a04cc2d800b9"
+        },
+        "lock_version": "foul-outcome-lock-v1",
+        "lock_evaluated": true,
+        "phase_in_force": 2,
+        "locked_seasons": [
+          "2024-25",
+          "2025-26"
+        ],
+        "origin_main": "2a007471bea7088fb03417e5522399c6dad42725",
+        "repo_head": "83ffed444d453e1355db3d5a1c03ce7a6cbabb3a",
+        "loaded_at_utc": "2026-12-12T10:31:01Z"
+      }
+    ],
     "independent_check": {
       "ok": true,
       "problems": [],
-      "method": "metrics recomputed with scikit-learn from the stored predictions and the 2023-24 targets (foul_lock loader); own whole-game bootstrap; selection and step-(b) rules re-applied to the logs; calibration refit with scikit-learn; C re-run with an own permutation loop on the LightGBM booster"
+      "method": "metrics recomputed with scikit-learn from the stored predictions and the 2023-24 targets (foul_lock loader); own whole-game bootstrap; selection and step-(b) rules re-applied to the logs; calibration refit with scikit-learn; C re-run with an own permutation loop on the LightGBM booster; A recomputed from the fit-all tuning-fold refits with the own bootstrap, p-values and Holm; M subsets redrawn, skills recomputed, power law and seed bootstrap refit with scipy"
     }
   },
   "fold": {
@@ -4127,8 +4201,453 @@
       "points_note": "precision-recall curve at 101 quantile thresholds; fixed in code, not declared by the specification (Stage 4 tuning-fold preview, descriptive only)"
     }
   },
-  "not_in_this_preview": {
-    "A_drop_group_refits": "come from foul_model fit-all (its tuning-fold drop-group refits, tuning_predictions.pkl), which had not run when this preview was made; foul_model previews adds them from the fit-all output",
-    "M_learning_curve_2023_24": "come from foul_model fit-all (tuning_curve.json), which had not run when this preview was made; foul_model previews adds them from the fit-all output"
-  }
+  "A_drop_group_refits": {
+    "label": "tuning fold: drop-group refits trained on 2020-21..2022-23 (each group's columns removed, n* re-selected by the declared early-stopping rule), scored on 2023-24; not held-out evidence",
+    "difference": "mean[log loss(refit without the group) - log loss(chosen tuning refit)] over the 2023-24 possessions; positive = the group helps",
+    "probabilities": "raw on both sides",
+    "bootstrap": {
+      "stream": [
+        20261211,
+        0,
+        9000
+      ],
+      "resamples": 2000,
+      "games": 867,
+      "rows": 170783,
+      "intervals": "numpy.quantile linear at 0.025/0.975 and 0.0025/0.9975",
+      "p_value": "two-sided min(1, 2 min(1 + #{d* <= 0}, 1 + #{d* >= 0}) / (B + 1)); Holm across the 11 main groups"
+    },
+    "conditional_on": "each refit's own iteration count (refit noise is not in the intervals)",
+    "table": [
+      {
+        "group": "game_clock_score",
+        "features": 8,
+        "mean_delta_log_loss": 0.0012662293100191577,
+        "interval_95": [
+          0.0010547764740002777,
+          0.0014724999169778217
+        ],
+        "interval_99_5": [
+          0.0009641600508087509,
+          0.0015372459811889422
+        ],
+        "p_value": 0.0009995002498750624,
+        "p_holm": 0.010994502748625687,
+        "excludes_zero_95": true
+      },
+      {
+        "group": "team_fouls_bonus",
+        "features": 6,
+        "mean_delta_log_loss": 0.0005143304244141256,
+        "interval_95": [
+          0.0003778361155971041,
+          0.0006614936280480586
+        ],
+        "interval_99_5": [
+          0.00031798243226015195,
+          0.00072020345254511
+        ],
+        "p_value": 0.0009995002498750624,
+        "p_holm": 0.010994502748625687,
+        "excludes_zero_95": true
+      },
+      {
+        "group": "lineup_player_rates",
+        "features": 4,
+        "mean_delta_log_loss": 0.0004571077503184659,
+        "interval_95": [
+          0.0003073554335777748,
+          0.000600001419633255
+        ],
+        "interval_99_5": [
+          0.0002486377683598098,
+          0.0006658409198077713
+        ],
+        "p_value": 0.0009995002498750624,
+        "p_holm": 0.010994502748625687,
+        "excludes_zero_95": true
+      },
+      {
+        "group": "possession_start",
+        "features": 3,
+        "mean_delta_log_loss": 0.00045254749483363433,
+        "interval_95": [
+          0.00026403595857484225,
+          0.0006377315027633162
+        ],
+        "interval_99_5": [
+          0.00019496936555588783,
+          0.0007423104816146951
+        ],
+        "p_value": 0.0009995002498750624,
+        "p_holm": 0.010994502748625687,
+        "excludes_zero_95": true
+      },
+      {
+        "group": "schedule_setting",
+        "features": 11,
+        "mean_delta_log_loss": 0.00023239637254001606,
+        "interval_95": [
+          0.00011594574777947536,
+          0.00034616661772929195
+        ],
+        "interval_99_5": [
+          6.251756815144733e-05,
+          0.0004030537126162812
+        ],
+        "p_value": 0.0009995002498750624,
+        "p_holm": 0.010994502748625687,
+        "excludes_zero_95": true
+      },
+      {
+        "group": "endgame_pressure",
+        "features": 7,
+        "mean_delta_log_loss": 0.00018139382867656947,
+        "interval_95": [
+          4.252833673225778e-05,
+          0.0003134096192545074
+        ],
+        "interval_99_5": [
+          -4.652063613649587e-06,
+          0.00036183519134109224
+        ],
+        "p_value": 0.0079960019990005,
+        "p_holm": 0.047976011994003,
+        "excludes_zero_95": true
+      },
+      {
+        "group": "player_foul_trouble",
+        "features": 5,
+        "mean_delta_log_loss": 5.6955753686573004e-05,
+        "interval_95": [
+          -5.268477300676285e-05,
+          0.00016555329691249872
+        ],
+        "interval_99_5": [
+          -9.342288231047364e-05,
+          0.0002127936338746681
+        ],
+        "p_value": 0.33183408295852074,
+        "p_holm": 1.0,
+        "excludes_zero_95": false
+      },
+      {
+        "group": "game_flow",
+        "features": 5,
+        "mean_delta_log_loss": 4.8839818333512876e-05,
+        "interval_95": [
+          -6.367751065198533e-05,
+          0.00016379486852247
+        ],
+        "interval_99_5": [
+          -0.00012426825396137328,
+          0.00021280569031927832
+        ],
+        "p_value": 0.4337831084457771,
+        "p_holm": 1.0,
+        "excludes_zero_95": false
+      },
+      {
+        "group": "referee_crew",
+        "features": 4,
+        "mean_delta_log_loss": 4.5781207278711184e-05,
+        "interval_95": [
+          -5.8648818597549926e-05,
+          0.0001564528543785356
+        ],
+        "interval_99_5": [
+          -0.00010176455856126078,
+          0.00020385810690458082
+        ],
+        "p_value": 0.42978510744627685,
+        "p_holm": 1.0,
+        "excludes_zero_95": false
+      },
+      {
+        "group": "lineup_profiles",
+        "features": 10,
+        "mean_delta_log_loss": 6.254572388866257e-06,
+        "interval_95": [
+          -0.00011756792741219189,
+          0.0001298658653721316
+        ],
+        "interval_99_5": [
+          -0.0001794694511464521,
+          0.0001851997337953752
+        ],
+        "p_value": 0.9505247376311844,
+        "p_holm": 1.0,
+        "excludes_zero_95": false
+      },
+      {
+        "group": "team_prior_rates",
+        "features": 2,
+        "mean_delta_log_loss": -0.00010341166378025857,
+        "interval_95": [
+          -0.0002176847095036234,
+          1.3390776421604192e-05
+        ],
+        "interval_99_5": [
+          -0.0002576441287506996,
+          5.751982959466953e-05
+        ],
+        "p_value": 0.08695652173913043,
+        "p_holm": 0.43478260869565216,
+        "excludes_zero_95": false
+      }
+    ]
+  },
+  "M_learning_curve": {
+    "label": "tuning fold: nested subsets of the 2020-21..2022-23 games (3 seeds per fraction), n* re-selected inside each subset, scored on 2023-24; descriptive, not held-out evidence and not a prediction of future skill",
+    "skill": "McFadden skill on 2023-24 against the pooled 2020-21..2022-23 base rate",
+    "points": [
+      {
+        "fraction": 0.1,
+        "seed": 0,
+        "games": 231,
+        "n": 45616,
+        "best_iter": 145,
+        "log_loss": 0.43858676689660275,
+        "skill": 0.014733056476317952
+      },
+      {
+        "fraction": 0.1,
+        "seed": 1,
+        "games": 231,
+        "n": 45786,
+        "best_iter": 83,
+        "log_loss": 0.437968104565738,
+        "skill": 0.01612285569009153
+      },
+      {
+        "fraction": 0.1,
+        "seed": 2,
+        "games": 231,
+        "n": 45859,
+        "best_iter": 57,
+        "log_loss": 0.43873466520020793,
+        "skill": 0.014400809084139432
+      },
+      {
+        "fraction": 0.2,
+        "seed": 0,
+        "games": 461,
+        "n": 91023,
+        "best_iter": 105,
+        "log_loss": 0.437873914480022,
+        "skill": 0.01633444980297427
+      },
+      {
+        "fraction": 0.2,
+        "seed": 1,
+        "games": 461,
+        "n": 91217,
+        "best_iter": 127,
+        "log_loss": 0.4373944104506829,
+        "skill": 0.017411635675993575
+      },
+      {
+        "fraction": 0.2,
+        "seed": 2,
+        "games": 461,
+        "n": 91547,
+        "best_iter": 179,
+        "log_loss": 0.43737952327892154,
+        "skill": 0.017445079088622806
+      },
+      {
+        "fraction": 0.35,
+        "seed": 0,
+        "games": 807,
+        "n": 159805,
+        "best_iter": 200,
+        "log_loss": 0.43699718565404966,
+        "skill": 0.01830398467238481
+      },
+      {
+        "fraction": 0.35,
+        "seed": 1,
+        "games": 807,
+        "n": 159637,
+        "best_iter": 161,
+        "log_loss": 0.4369648994374292,
+        "skill": 0.018376514316160053
+      },
+      {
+        "fraction": 0.35,
+        "seed": 2,
+        "games": 807,
+        "n": 159967,
+        "best_iter": 218,
+        "log_loss": 0.4367302690526264,
+        "skill": 0.0189036017240366
+      },
+      {
+        "fraction": 0.5,
+        "seed": 0,
+        "games": 1154,
+        "n": 228506,
+        "best_iter": 211,
+        "log_loss": 0.43660836982104323,
+        "skill": 0.01917744328147719
+      },
+      {
+        "fraction": 0.5,
+        "seed": 1,
+        "games": 1154,
+        "n": 228614,
+        "best_iter": 337,
+        "log_loss": 0.43652114619993876,
+        "skill": 0.019373387521146812
+      },
+      {
+        "fraction": 0.5,
+        "seed": 2,
+        "games": 1154,
+        "n": 228819,
+        "best_iter": 200,
+        "log_loss": 0.4364027873780766,
+        "skill": 0.01963927569529389
+      },
+      {
+        "fraction": 0.75,
+        "seed": 0,
+        "games": 1730,
+        "n": 342735,
+        "best_iter": 280,
+        "log_loss": 0.43618214033856334,
+        "skill": 0.020134950099145676
+      },
+      {
+        "fraction": 0.75,
+        "seed": 1,
+        "games": 1730,
+        "n": 342687,
+        "best_iter": 239,
+        "log_loss": 0.43631782937481084,
+        "skill": 0.019830130318651107
+      },
+      {
+        "fraction": 0.75,
+        "seed": 2,
+        "games": 1730,
+        "n": 342899,
+        "best_iter": 305,
+        "log_loss": 0.4362362136689034,
+        "skill": 0.020013476609903602
+      },
+      {
+        "fraction": 1.0,
+        "seed": 0,
+        "games": 2307,
+        "n": 457181,
+        "best_iter": 447,
+        "log_loss": 0.4360494814961902,
+        "skill": 0.0204329626750408
+      },
+      {
+        "fraction": 1.0,
+        "seed": 1,
+        "games": 2307,
+        "n": 457181,
+        "best_iter": 447,
+        "log_loss": 0.4360494814961902,
+        "skill": 0.0204329626750408
+      },
+      {
+        "fraction": 1.0,
+        "seed": 2,
+        "games": 2307,
+        "n": 457181,
+        "best_iter": 447,
+        "log_loss": 0.4360494814961902,
+        "skill": 0.0204329626750408
+      }
+    ],
+    "fraction_means": [
+      {
+        "fraction": 0.1,
+        "n": 45753.666666666664,
+        "skill": 0.015085573750182971
+      },
+      {
+        "fraction": 0.2,
+        "n": 91262.33333333333,
+        "skill": 0.017063721522530217
+      },
+      {
+        "fraction": 0.35,
+        "n": 159803.0,
+        "skill": 0.018528033570860487
+      },
+      {
+        "fraction": 0.5,
+        "n": 228646.33333333334,
+        "skill": 0.01939670216597263
+      },
+      {
+        "fraction": 0.75,
+        "n": 342773.6666666667,
+        "skill": 0.019992852342566796
+      },
+      {
+        "fraction": 1.0,
+        "n": 457181.0,
+        "skill": 0.0204329626750408
+      }
+    ],
+    "extrapolation": {
+      "2x": {
+        "skill": 0.021421215391947728,
+        "interval_95": [
+          0.02096825059359108,
+          0.021978451276274322
+        ]
+      },
+      "5x": {
+        "skill": 0.022366204947736775,
+        "interval_95": [
+          0.021469388916669913,
+          0.023798567131475188
+        ]
+      },
+      "n_unit": "multiples of the full tuning-train size (457,181 possessions)"
+    },
+    "power_law": {
+      "form": "skill = a - b (n / n_full)^-c, least squares on the six fraction means",
+      "a": 0.024874097718228065,
+      "b": 0.004397795256977807,
+      "c": 0.3489792716915266,
+      "interval_95": {
+        "a": [
+          0.02207942297758289,
+          4.112817794807646
+        ],
+        "c": [
+          0.0005066089387874487,
+          0.649921226945859
+        ]
+      },
+      "identified": false,
+      "note": "a and c are not identified on six fraction means spanning one decade of n: their 95% intervals are effectively unbounded (the a interval reaches skill values above 1, which are impossible), and the fit loss barely changes with a (rmse_profile). a is not a ceiling. The 2x and 5x extrapolations near the observed range are the descriptive summary (Stage 4 review P3).",
+      "rmse_profile_fixed_a": {
+        "0.0249": 6.725683391861639e-05,
+        "0.03": 0.00011619219757778065,
+        "0.05": 0.00018632512983546436,
+        "0.1": 0.00021325071818285884,
+        "1": 0.00022912870216626244
+      },
+      "bootstrap": {
+        "stream": [
+          20261211,
+          0,
+          6200
+        ],
+        "resamples": 200,
+        "rule": "resample the seeds within each fraction, refit",
+        "interval": "training-subset variability only (evaluation rows fixed)"
+      }
+    }
+  },
+  "history": "First committed in 6dc8599 without A and M (fit-all had not run). A's drop-group refits and M's 2023-24 learning-curve points were added on 2026-12-12 from the Stage 4 fit-all run (provenance.fit_all_previews; Stage 4 review P2)."
 }

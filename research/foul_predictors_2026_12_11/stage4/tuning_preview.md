@@ -286,16 +286,50 @@ Average precision: chosen tuning refit 0.22639, reference 0.19442; prevalence 0.
 | reference | 95 | 0.2227 | 0.0753 | 0.2459 |
 | reference | 99 | 0.2860 | 0.0140 | 0.2276 |
 
-## Not in this preview
+## A. Drop-group refits on 2023-24
 
-- A_drop_group_refits: come from foul_model fit-all (its tuning-fold drop-group refits, tuning_predictions.pkl), which had not run when this preview was made; foul_model previews adds them from the fit-all output.
-- M_learning_curve_2023_24: come from foul_model fit-all (tuning_curve.json), which had not run when this preview was made; foul_model previews adds them from the fit-all output.
+Tuning fold, not held-out evidence. For each main group, a refit on 2020-21 to 2022-23 without that group's columns (n* re-selected by the declared early-stopping rule) is scored on 2023-24 against the chosen tuning refit. Δ = mean[log loss(without group) − log loss(chosen tuning refit)]; positive means the group helps. Raw probabilities. Paired whole-game bootstrap, 2,000 resamples of the 867 games, stream `tuning_bootstrap` = [20261211, 0, 9000]; two-sided bootstrap p, Holm across the 11 groups. Intervals are conditional on each refit's iteration count.
+
+| group | features | Δ log loss | 95% interval | 99.5% interval | p | Holm p |
+|---|---|---|---|---|---|---|
+| game_clock_score | 8 | +0.001266 | [+0.001055, +0.001472] | [+0.000964, +0.001537] | 0.0010 | 0.0110 |
+| team_fouls_bonus | 6 | +0.000514 | [+0.000378, +0.000661] | [+0.000318, +0.000720] | 0.0010 | 0.0110 |
+| lineup_player_rates | 4 | +0.000457 | [+0.000307, +0.000600] | [+0.000249, +0.000666] | 0.0010 | 0.0110 |
+| possession_start | 3 | +0.000453 | [+0.000264, +0.000638] | [+0.000195, +0.000742] | 0.0010 | 0.0110 |
+| schedule_setting | 11 | +0.000232 | [+0.000116, +0.000346] | [+0.000063, +0.000403] | 0.0010 | 0.0110 |
+| endgame_pressure | 7 | +0.000181 | [+0.000043, +0.000313] | [-0.000005, +0.000362] | 0.0080 | 0.0480 |
+| player_foul_trouble | 5 | +0.000057 | [-0.000053, +0.000166] | [-0.000093, +0.000213] | 0.3318 | 1.0000 |
+| game_flow | 5 | +0.000049 | [-0.000064, +0.000164] | [-0.000124, +0.000213] | 0.4338 | 1.0000 |
+| referee_crew | 4 | +0.000046 | [-0.000059, +0.000156] | [-0.000102, +0.000204] | 0.4298 | 1.0000 |
+| lineup_profiles | 10 | +0.000006 | [-0.000118, +0.000130] | [-0.000179, +0.000185] | 0.9505 | 1.0000 |
+| team_prior_rates | 2 | -0.000103 | [-0.000218, +0.000013] | [-0.000258, +0.000058] | 0.0870 | 0.4348 |
+
+## M. Learning curve on the tuning fold
+
+Tuning fold, not held-out evidence; descriptive. Nested subsets of the 2020-21 to 2022-23 games (fractions 0.1 to 1.0, 3 seeds each), n* re-selected inside each subset, refit on the subset and scored on 2023-24. Skill is McFadden against the pooled 2020-21 to 2022-23 base rate. At fraction 1.0 every seed draws all games, so the three fits coincide with the chosen tuning refit.
+
+| fraction | mean possessions | mean skill | per-seed skill |
+|---|---|---|---|
+| 0.1 | 45,754 | 0.01509 | 0.01473, 0.01612, 0.01440 |
+| 0.2 | 91,262 | 0.01706 | 0.01633, 0.01741, 0.01745 |
+| 0.35 | 159,803 | 0.01853 | 0.01830, 0.01838, 0.01890 |
+| 0.5 | 228,646 | 0.01940 | 0.01918, 0.01937, 0.01964 |
+| 0.75 | 342,774 | 0.01999 | 0.02013, 0.01983, 0.02001 |
+| 1 | 457,181 | 0.02043 | 0.02043, 0.02043, 0.02043 |
+
+Descriptive summary: a power law skill = a − b (n / n_full)^−c fitted to the six fraction means extrapolates to 0.0214 at twice the tuning-train size (95% interval [0.0210, 0.0220]) and 0.0224 at five times (95% interval [0.0215, 0.0238]); intervals from resampling the seeds within each fraction (200 resamples, stream [20261211, 0, 6200]), training-subset variability only.
+
+The asymptote a and the exponent c are not identified on these six points, which span one decade of n: a = 0.0249 with 95% interval [0.0221, 4.11] (skill above 1 is impossible) and c = 0.349 with interval [0.0005, 0.650]. With a held fixed, the fit RMSE moves from 6.7e-05 (a = 0.0249), 1.2e-04 (a = 0.03), 1.9e-04 (a = 0.05), 2.1e-04 (a = 0.1), 2.3e-04 (a = 1). So a is not a ceiling on attainable skill; only the extrapolations near the observed range are summarised.
+
+## History of this preview
+
+- First committed in 6dc8599 without A and M (fit-all had not run). A's drop-group refits and M's 2023-24 learning-curve points were added on 2026-12-12 from the Stage 4 fit-all run (provenance.fit_all_previews; Stage 4 review P2).
 
 ## Checks
 
-- metrics recomputed with scikit-learn from the stored predictions and the 2023-24 targets (foul_lock loader); own whole-game bootstrap; selection and step-(b) rules re-applied to the logs; calibration refit with scikit-learn; C re-run with an own permutation loop on the LightGBM booster.
+- metrics recomputed with scikit-learn from the stored predictions and the 2023-24 targets (foul_lock loader); own whole-game bootstrap; selection and step-(b) rules re-applied to the logs; calibration refit with scikit-learn; C re-run with an own permutation loop on the LightGBM booster; A recomputed from the fit-all tuning-fold refits with the own bootstrap, p-values and Holm; M subsets redrawn, skills recomputed, power law and seed bootstrap refit with scipy.
 - Result: ok, no problems.
 - Calibration: scikit-learn unpenalized refit differs from `foul_spec.calibration_fit` by at most 4.7e-09.
-- Inputs: tree tuning receipt `33ea14000304…`; network receipts seq_only_gru `1a7afeacc5ba…`, seq_only_transformer `728f6fd9ece8…`, nn_features `89b400b297d4…`, nn_fused_gru `7336692d1b92…`, nn_fused_transformer `81bd387d9758…`; previews run receipt `3586a7145f42…`.
-- Seasons read: 2020-21, 2021-22, 2022-23, 2023-24 only (2024-25 and 2025-26 stay locked).
-- Regenerate: `research/foul_predictors_2026_12_11/stage4/make_tuning_preview.py compute|report output/foul-study/stage4/tuning_preview`.
+- Inputs: tree tuning receipt `33ea14000304…`; network receipts seq_only_gru `1a7afeacc5ba…`, seq_only_transformer `728f6fd9ece8…`, nn_features `89b400b297d4…`, nn_fused_gru `7336692d1b92…`, nn_fused_transformer `81bd387d9758…`; previews run receipt `3586a7145f42…`; A and M from `output/foul-study/stage4/final_v4` (fit-all receipt `ae15339c885a…`, `stage4_previews.json` `9bccd53ba789…`).
+- Seasons read (from the report process's `foul_lock` access log, 3 reads): 2020-21, 2021-22, 2022-23, 2023-24 only (2024-25 and 2025-26 stay locked).
+- Regenerate: `research/foul_predictors_2026_12_11/stage4/make_tuning_preview.py compute output/foul-study/stage4/tuning_preview`, then `... report output/foul-study/stage4/tuning_preview output/foul-study/stage4/final_v4`.
