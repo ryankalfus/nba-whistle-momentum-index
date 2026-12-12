@@ -109,6 +109,43 @@ def test_replay_import_graph_excludes_forbidden_modules():
     assert "foul_lock.summarize_guard" in replay.LOCK_CHILD and "foul_lock.load_targets" in replay.LOCK_CHILD
 
 
+def _child_code_imports() -> set[str]:
+    """whistle_research modules imported by the code strings the replay runs in child interpreters (R5)."""
+    found = set()
+    for node in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and "whistle_research" in node.value \
+                and ("import " in node.value):
+            try:
+                tree = ast.parse(node.value)
+            except SyntaxError:
+                continue
+            for inner in ast.walk(tree):
+                if isinstance(inner, ast.ImportFrom) and inner.module == "whistle_research":
+                    found.update(alias.name for alias in inner.names)
+                elif isinstance(inner, ast.ImportFrom) and (inner.module or "").startswith("whistle_research."):
+                    found.add(inner.module.split(".")[1])
+                elif isinstance(inner, ast.Import):
+                    found.update(a.name.split(".")[1] for a in inner.names if a.name.startswith("whistle_research."))
+    return found
+
+
+def test_child_interpreters_import_only_allowed_modules():
+    """R5: the code strings run in child interpreters import only modules spec 10P allows (foul_freeze is reached
+    only through foul_lock's own lock evaluation)."""
+    assert _child_code_imports() == {"foul_guard", "foul_lock"}
+    assert not hasattr(replay, "FREEZE_CHILD") and "foul_freeze" not in replay.LOCK_CHILD
+
+
+def test_replay_markers_share_the_runner_attempt_directory():
+    """L-3 / R2: the runner's clean-checkout check allows its attempt directory; replay markers live there with a
+    name that cannot collide with the runner's <season>.json markers."""
+    from whistle_research import foul_runner
+    assert replay.REPLAY_ATTEMPTS_RELDIR == foul_runner.ATTEMPTS_RELDIR
+    assert replay._replay_marker("2024-25") == f"{foul_runner.ATTEMPTS_RELDIR}/replay-2024-25.json"
+    assert replay._replay_marker("2024-25") != foul_runner._marker_rel("2024-25")
+    assert replay.RESULTS_LEDGER_RELPATH == foul_runner.LEDGER_RELPATH
+
+
 def test_import_scan_catches_positive_controls(tmp_path):
     bad = tmp_path / "bad.py"
     bad.write_text("from whistle_research import foul_features\nimport whistle_research.foul_model as m\n"
@@ -896,9 +933,9 @@ def test_locked_season_refuses_in_the_child_before_any_input_is_read(tmp_path, m
 
     for name in replay.FORBIDDEN_MODULES:       # other tests import them into this process
         monkeypatch.delitem(sys.modules, f"whistle_research.{name}", raising=False)
-    monkeypatch.setattr(replay, "final_preconditions", lambda seasons, root=None: {"manifest_sha256": "0" * 64})
     monkeypatch.setattr(replay, "frozen_config", _frozen)
     monkeypatch.setattr(replay, "locked_targets", locked)
+    monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
     monkeypatch.setattr(replay, "verify_cohort", lambda *a: pytest.fail("cohort read before the lock check"))
     with pytest.raises(replay.ReplayError, match="OutcomeLocked"):
         replay.run(_final_args(tmp_path))
@@ -917,9 +954,13 @@ def test_final_replay_never_evaluates_the_lock_in_process(tmp_path, monkeypatch)
     for name in ("summarize_guard", "load_targets", "lock_state", "load_locked_frame"):
         monkeypatch.setattr(replay.foul_lock, name, lambda *a, **k: pytest.fail("lock evaluated in-process"))
     calls = []
-    monkeypatch.setattr(replay, "final_preconditions",
-                        lambda seasons, root=None: calls.append("preconditions") or {"manifest_sha256": "0" * 64})
+    monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(replay, "final_verification", lambda seasons, target_seasons, targets, root=None: (
+        calls.append("verification") or {"manifest_sha256": "0" * 64, "script_sha256": "1" * 64, "tag_commit": "c",
+                                         "runner_receipts": [], "lock_check": {"access_log": []}}))
     monkeypatch.setattr(replay, "frozen_config", _frozen)
+    monkeypatch.setattr(replay, "create_markers", lambda seasons, verification, root=None: calls.append("markers")
+                        or [])
 
     def child(targets, seasons, purpose, check_only=False):
         calls.append(("child", check_only))
@@ -940,7 +981,7 @@ def test_final_replay_never_evaluates_the_lock_in_process(tmp_path, monkeypatch)
     monkeypatch.setattr(replay, "feature_digest", lambda table: "0" * 64)
     with pytest.raises(replay.ReplayError, match="stop after the child"):
         replay.run(_final_args(tmp_path))
-    assert calls == ["preconditions", ("child", True), ("child", False)]
+    assert calls == ["verification", "markers", ("child", False)]
     assert replay.loaded_forbidden_modules() == []
 
 
@@ -970,39 +1011,116 @@ def _ledger(root, entries):
     path.write_text(json.dumps({"entries": entries}))
 
 
-def test_final_preconditions_require_verify_frozen_bytes_runner_receipt_and_run_once(tmp_path, monkeypatch):
+def _lock_check(phase=None, lifted=True, verify=True, tag="c" * 40):
+    return {"access_log": [], "lock_state": {"lock_evaluated": True, "phase_in_force": phase,
+                                             "phase2": {"lifted": lifted, "tag_commit": tag, "verify": verify}}}
+
+
+def test_final_verification_requires_the_lifted_lock_frozen_bytes_and_runner_receipt(tmp_path, monkeypatch):
+    """R5: the final replay's freeze check is the outcome lock (phase 2 lifts only through foul_freeze.verify(),
+    evaluated by foul_lock in the child); no marker is created here (R1)."""
     manifest = tmp_path / replay.FREEZE_MANIFEST_RELPATH
     manifest.parent.mkdir(parents=True)
     own = replay._sha256_file(SCRIPT)
     data = json.dumps({"files": {replay.SCRIPT_RELPATH: {"sha256": own}}}).encode()
     manifest.write_bytes(data)
     import hashlib
-    verified = {"ok": True, "manifest_sha256": hashlib.sha256(data).hexdigest(), "tag_commit": "c" * 40,
-                "failed": []}
-    monkeypatch.setattr(replay, "_child", lambda code, *a, **k: json.dumps(verified))
+    sha = hashlib.sha256(data).hexdigest()
+    check = _lock_check()
+    monkeypatch.setattr(replay, "locked_targets", lambda *a, **k: check)
+    seasons, targets = ("2024-25",), replay.FINAL_SPLIT.target_seasons(False)
+
+    def verify():
+        return replay.final_verification(seasons, targets, "t", tmp_path)
     with pytest.raises(replay.ReplayError, match="ledger does not exist"):
-        replay.final_preconditions(("2024-25",), tmp_path)
+        verify()
     _ledger(tmp_path, [{"season": "2024-25", "event": "scoring_started"}])
     with pytest.raises(replay.ReplayError, match="no completed runner scoring"):
-        replay.final_preconditions(("2024-25",), tmp_path)
-    _ledger(tmp_path, [{"season": "2024-25", "event": "scoring_completed", "status": "completed",
-                        "attempt_id": "x", "receipt_sha256": "r" * 64}])
-    record = replay.final_preconditions(("2024-25",), tmp_path)
-    assert record["script_sha256"] == own and record["markers"] == [f"{replay.REPLAY_ATTEMPTS_RELDIR}/2024-25.json"]
-    assert (tmp_path / record["markers"][0]).is_file() and record["runner_receipts"][0]["attempt_id"] == "x"
+        verify()
+    done = {"season": "2024-25", "event": "scoring_completed", "status": "completed", "attempt_id": "x",
+            "receipt_sha256": "r" * 64, "manifest_sha256": sha, "tag_commit": "c" * 40}
+    _ledger(tmp_path, [{**done, "manifest_sha256": "0" * 64}])
+    with pytest.raises(replay.ReplayError, match="another freeze"):
+        verify()
+    _ledger(tmp_path, [done])
+    record = verify()
+    assert record["script_sha256"] == own and record["manifest_sha256"] == sha and record["tag_commit"] == "c" * 40
+    assert record["runner_receipts"][0]["attempt_id"] == "x" and "markers" not in record
+    assert not (tmp_path / replay.REPLAY_ATTEMPTS_RELDIR).exists()  # nothing written by the verification
+    markers = replay.create_markers(seasons, record, tmp_path)
+    assert markers == [f"{replay.REPLAY_ATTEMPTS_RELDIR}/replay-2024-25.json"] and (tmp_path / markers[0]).is_file()
     with pytest.raises(replay.ReplayError, match="already replayed"):
-        replay.final_preconditions(("2024-25",), tmp_path)
+        verify()
+    with pytest.raises(replay.ReplayError, match="already replayed"):
+        replay.create_markers(seasons, record, tmp_path)
     with pytest.raises(replay.ReplayError, match="2025-26 has no completed runner scoring"):
-        replay.final_preconditions(("2025-26",), tmp_path)
-    (tmp_path / record["markers"][0]).unlink()
+        replay.final_verification(("2025-26",), targets, "t", tmp_path)
+    (tmp_path / markers[0]).unlink()
+    for bad in (_lock_check(phase=2, lifted=False, verify=None), _lock_check(verify=False), _lock_check(phase=1)):
+        monkeypatch.setattr(replay, "locked_targets", lambda *a, _bad=bad, **k: _bad)
+        with pytest.raises(replay.ReplayError, match="has not lifted phase 2"):
+            verify()
+    monkeypatch.setattr(replay, "locked_targets", lambda *a, **k: _lock_check(tag="d" * 40))
+    with pytest.raises(replay.ReplayError, match="another freeze"):
+        verify()
+    monkeypatch.setattr(replay, "locked_targets", lambda *a, **k: check)
     manifest.write_bytes(json.dumps({"files": {replay.SCRIPT_RELPATH: {"sha256": "0" * 64}}}).encode())
-    verified["manifest_sha256"] = hashlib.sha256(manifest.read_bytes()).hexdigest()
     with pytest.raises(replay.ReplayError, match="not the frozen one"):
-        replay.final_preconditions(("2024-25",), tmp_path)
-    monkeypatch.setattr(replay, "_child", lambda code, *a, **k: json.dumps({**verified, "ok": False,
-                                                                             "failed": ["tag_on_origin"]}))
-    with pytest.raises(replay.ReplayError, match="verify --deep failed"):
-        replay.final_preconditions(("2024-25",), tmp_path)
+        verify()
+
+
+def test_markers_come_after_every_input_check(tmp_path, monkeypatch):
+    """R1: a bad --cohort (or any other refused check) leaves no marker, so the season's single replay is not used
+    up; the marker is created right before the first target derivation."""
+    for name in replay.FORBIDDEN_MODULES:
+        monkeypatch.delitem(sys.modules, f"whistle_research.{name}", raising=False)
+    monkeypatch.setattr(replay, "repo_root", lambda: tmp_path)
+    verification = {"manifest_sha256": "0" * 64, "script_sha256": "1" * 64, "tag_commit": "c" * 40,
+                    "runner_receipts": [], "lock_check": {"access_log": []}}
+    monkeypatch.setattr(replay, "final_verification", lambda *a, **k: dict(verification))
+    monkeypatch.setattr(replay, "frozen_config", _frozen)
+    monkeypatch.setattr(replay, "verify_cohort", lambda *a: (_ for _ in ()).throw(replay.ReplayError("bad cohort")))
+    with pytest.raises(replay.ReplayError, match="bad cohort"):
+        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+    marker = tmp_path / replay._replay_marker("2024-25")
+    assert not marker.exists() and not (tmp_path / "out").exists()
+    monkeypatch.setattr(replay, "verify_cohort", lambda *a: {})
+    monkeypatch.setattr(replay, "read_metadata", lambda path: {"0022400001": {"season": "2024-25",
+                                                                              "archive": "missing.tar.xz"}})
+    monkeypatch.setattr(replay, "included_games", lambda path: {"0022400001"})
+    with pytest.raises(replay.ReplayError, match="undeclared archive"):  # archives are checked before the marker
+        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+    assert not marker.exists()
+    monkeypatch.setattr(replay, "check_archives", lambda universe, root: None)
+    monkeypatch.setattr(replay, "replay_archives", lambda *a: (_ for _ in ()).throw(
+        replay.ReplayError("first derivation reached")))
+    with pytest.raises(replay.ReplayError, match="first derivation reached"):
+        replay.run(_final_args(tmp_path, "--season", "2024-25"))
+    assert json.loads(marker.read_text())["manifest_sha256"] == "0" * 64
+
+
+def test_main_reexecutes_for_lightgbm_before_any_check_or_marker(tmp_path, monkeypatch):
+    """R1: on macOS the LightGBM re-exec (os.execve) happens in main, before run() creates anything."""
+    calls = []
+    monkeypatch.setattr(replay, "frozen_family", lambda root=None: "lightgbm")
+    monkeypatch.setattr(replay, "ensure_lightgbm_runtime", lambda: calls.append("reexec"))
+    monkeypatch.setattr(replay, "run", lambda args: calls.append("run") or (_ for _ in ()).throw(
+        replay.ReplayError("stop")))
+    with pytest.raises(replay.ReplayError, match="stop"):
+        replay.main(["--split", "final", "--cohort", "c", "--metadata", "m", "--targets", "t", "--output",
+                     str(tmp_path / "o")])
+    assert calls == ["reexec", "run"]
+    calls.clear()
+    monkeypatch.setattr(replay, "frozen_family", lambda root=None: "hgb")
+    with pytest.raises(replay.ReplayError, match="stop"):
+        replay.main(["--split", "final", "--cohort", "c", "--metadata", "m", "--targets", "t", "--output",
+                     str(tmp_path / "o")])
+    assert calls == ["run"]
+    manifest = tmp_path / replay.FREEZE_MANIFEST_RELPATH
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"main_model": {"family": "lightgbm"}}))
+    monkeypatch.undo()
+    assert replay.frozen_family(tmp_path) == "lightgbm" and replay.frozen_family(tmp_path / "none") is None
 
 
 def test_counted_defensive_fouls_follow_the_declared_target():

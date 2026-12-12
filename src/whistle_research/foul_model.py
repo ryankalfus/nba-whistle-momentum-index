@@ -705,14 +705,30 @@ class Data:
                 "rows_digest": rows_digest(self.frame)}
 
 
+def check_target_store(features_dir, target_dir=None) -> Path:
+    """The target store to read: ``target_dir`` (default ``features_dir``) only if its ``targets/manifest.json``
+    hashes to the bound feature receipt's ``targets_manifest_sha256`` (fail closed; no target file is opened)."""
+    expected = verify_features_dir(features_dir).get("targets_manifest_sha256")
+    if not (isinstance(expected, str) and len(expected) == 64):
+        raise ModelError("the feature receipt records no targets_manifest_sha256; refusing an unbound target store")
+    store = Path(target_dir if target_dir is not None else features_dir)
+    manifest = store / foul_lock.MANIFEST
+    if not manifest.is_file():
+        manifest = store / foul_lock.TARGET_SUBDIR / foul_lock.MANIFEST
+    if not manifest.is_file() or _sha_file(manifest) != expected:
+        raise ModelError(f"{store} is not the target store bound by the feature receipt (targets_manifest_sha256)")
+    return store
+
+
 def load_data(features_dir, target_dir, part, targets=TARGETS) -> Data:
     """Features of ``part`` plus targets via ``foul_lock.load_targets``, asserted 1:1 on the keys."""
     part = _as_part(part)
     targets = tuple(targets)
     if not targets or set(targets) - set(TARGETS):
         raise ModelError(f"unknown targets {targets}")
+    store = check_target_store(features_dir, target_dir)
     # The outcome lock is checked first: a locked season is refused before any file is read.
-    raw = foul_lock.load_targets(target_dir if target_dir is not None else features_dir, list(part.seasons),
+    raw = foul_lock.load_targets(store, list(part.seasons),
                                  purpose=f"{MODEL_VERSION} {part.name}: {', '.join(targets)}")
     frame = load_frame(features_dir, part.seasons, part.game_types)
     missing = [c for c in (*KEY, "season", "game_type", *targets) if c not in raw.columns]
@@ -1389,7 +1405,10 @@ def pr_curve_summary(y, p) -> dict:
         tp = int(np.sum(predicted & (y == 1)))
         rows.append({"threshold": float(t), "precision": tp / int(predicted.sum()) if predicted.any() else None,
                      "recall": tp / int((y == 1).sum())})
-    return {"average_precision": foul_eval.pr_auc(y, p), "prevalence": float(np.mean(y)), "points": rows}
+    return {"average_precision": foul_eval.pr_auc(y, p), "prevalence": float(np.mean(y)), "points": rows,
+            "undeclared_descriptive": {"keys": ["points"], "note": f"precision-recall curve at {PR_CURVE_POINTS} "
+                                       "quantile thresholds; fixed in code, not declared by the specification "
+                                       "(Stage 4 tuning-fold preview, descriptive only)"}}
 
 
 def _era(data: Data) -> np.ndarray:
@@ -1634,6 +1653,9 @@ def predict_variant(name: str, model, frame: pd.DataFrame, *, raw: bool = False,
 
 # --- fit-all ---------------------------------------------------------------------------------------
 
+WITHHOLDABLE_KINDS = ("logistic", "reference")  # spec 6 and 10F: nonconvergence withholds these fits
+
+
 def default_variant_names() -> list[str]:
     return [v.name for v in VARIANTS.values() if v.kind != "sequence"]
 
@@ -1653,7 +1675,17 @@ def fit_all(selection: dict, train: Data, tune_train: Data | None, tune_eval: Da
     names = list(names) if names is not None else default_variant_names()
     skipped = {n: f"owned by {variant(n).owner}" for n in names if variant(n).kind == "sequence"}
     names = [n for n in names if n not in skipped]
-    specs = {n: resolve(n, selection) for n in names}
+    # Spec 6 and 10F: a logistic or reference fit that does not converge is withheld (recorded, never imputed); every
+    # other failure stops the fit.
+    withheld, oof_withheld, specs = {}, {}, {}
+    for n in names:
+        try:
+            specs[n] = resolve(n, selection)
+        except ModelError as exc:
+            if variant(n).kind not in WITHHOLDABLE_KINDS:
+                raise
+            withheld[n] = f"{exc}"
+    names = [n for n in names if n not in withheld]
     select = [n for n in names if specs[n]["kind"] == "tree" and variant(n).iterations == "reselect"
               and specs[n]["n_iter"] is None]
     if (select or tuning_curve) and (tune_train is None or tune_eval is None):
@@ -1691,13 +1723,14 @@ def fit_all(selection: dict, train: Data, tune_train: Data | None, tune_eval: Da
 
         def final_jobs(n, n_iter):
             spec, v = specs[n], variant(n)
+            withhold = v.kind in WITHHOLDABLE_KINDS
             jobs = [{"id": f"fit:{n}", "type": "fit", "name": n, "spec": spec, "part": "train", "rows": None,
-                     "y": train.y(v.target), "mode": "fit", "n_iter": n_iter}]
+                     "y": train.y(v.target), "mode": "fit", "n_iter": n_iter, "withhold_on_error": withhold}]
             for k in range(OOF_FOLDS if n in oof_names else 0):
                 jobs.append({"id": f"oof:{n}:{k}", "type": "oof", "name": n, "fold": k, "spec": spec, "part": "train",
                              "rows": f"rows.oof{k}.fit", "y": train.y(v.target)[folds != k], "mode": "fit",
                              "n_iter": n_iter, "evals": [("oof", "train", f"rows.oof{k}.eval")],
-                             "keep_model": False})
+                             "keep_model": False, "withhold_on_error": withhold})
             return jobs
 
         jobs = []
@@ -1748,7 +1781,13 @@ def fit_all(selection: dict, train: Data, tune_train: Data | None, tune_eval: Da
                 curve_points.append(point)
                 return ()
             if job["type"] == "oof":
+                if "withheld" in result:
+                    oof_withheld.setdefault(n, f"fold {job['fold']}: {result['withheld']}")
+                    return ()
                 oof_raw[n][np.flatnonzero(folds == job["fold"])] = result.pop("predictions")["oof"]
+                return ()
+            if "withheld" in result:  # final logistic or reference fit did not converge
+                withheld[n] = result["withheld"]
                 return ()
             info = train_info
             record = iterations.get(n, {"protocol": variant(n).iterations})
@@ -1770,7 +1809,8 @@ def fit_all(selection: dict, train: Data, tune_train: Data | None, tune_eval: Da
     finally:
         executor.close()
     out = {"models": models, "iterations": {n: iterations[n] for n in names if n in iterations}, "skipped": skipped,
-           "oof": None, "threshold": None, "tuning_predictions": tuning_predictions, "tuning_curve": None}
+           "oof": None, "threshold": None, "tuning_predictions": tuning_predictions, "tuning_curve": None,
+           "withheld": withheld, "oof_withheld": oof_withheld}
     if tuning_curve:
         foul_lock.summarize_guard(list(tune_eval.part.seasons))
         y_eval = tune_eval.y(PRIMARY_TARGET)
@@ -1788,11 +1828,12 @@ def fit_all(selection: dict, train: Data, tune_train: Data | None, tune_eval: Da
                                "note": "at fraction 1.0 every seed draws the same games, so the three models "
                                        "coincide", "points": points}
     if oof_names:
-        if any(np.isnan(p).any() for p in oof_raw.values()):
+        complete = [n for n in oof_names if n not in oof_withheld]
+        if any(np.isnan(oof_raw[n]).any() for n in complete):
             raise ModelError("out-of-fold predictions are incomplete")
         frame = train.frame[list(ROW_KEYS)].copy()
         frame["oof_fold"] = folds
-        for n in oof_names:
+        for n in complete:
             frame[n] = clip(oof_raw[n])
         if "main" in oof_names:
             platt_map = (selection.get("calibration") or {}).get("map")
@@ -2032,6 +2073,7 @@ def cmd_fit_all(args) -> dict:
                for n in names if n in manifest}
     _write_json(output / "manifest.json", {"model_version": MODEL_VERSION, "split": split.name, "models": ordered,
                                            "external": result["skipped"],
+                                           "withheld": result["withheld"], "oof_withheld": result["oof_withheld"],
                                            "calibration": selection["calibration"]})
     _write_json(output / "iterations.json", result["iterations"])
     files = ["manifest.json", "iterations.json"]
@@ -2090,7 +2132,13 @@ def cmd_previews(args) -> dict:
 
 
 def cmd_predict(args) -> dict:
-    split, started, modules_before = SPLITS[args.split], time.perf_counter(), module_hashes()
+    split = SPLITS[args.split]
+    part = split.part(args.part)
+    scored_tests = sorted(set(part.seasons) & set(foul_spec.TEST_SEASONS))
+    if scored_tests:  # before any manifest, feature or lock access: test seasons are scored by the runner alone
+        raise ModelError(f"predict refuses part {part.name} ({scored_tests}): test seasons are scored only by "
+                         "foul_runner under the scoring ledger")
+    started, modules_before = time.perf_counter(), module_hashes()
     source = verify_features_dir(args.features)
     models_dir = Path(args.models)
     manifest_path = models_dir / "manifest.json"
@@ -2098,7 +2146,6 @@ def cmd_predict(args) -> dict:
     if manifest.get("split") != split.name:
         raise ModelError("models belong to another split")
     names = args.variants or list(manifest["models"])
-    part = split.part(args.part)
     loaded = {}
     for n in names:
         entry = manifest["models"].get(n)
@@ -2157,7 +2204,8 @@ def _parser() -> argparse.ArgumentParser:
     preview_parser.add_argument("--sequence-tuning", type=Path, nargs="*", default=None,
                                 help="foul_seqmodel tune output directories (the networks' rows)")
     predict_parser.add_argument("--models", type=Path, required=True, help="output directory of `fit-all`")
-    predict_parser.add_argument("--part", choices=PARTS, default="tests")
+    predict_parser.add_argument("--part", choices=PARTS, default="tune_eval",
+                                help="never a part holding a test season (scored only by foul_runner)")
     predict_parser.add_argument("--variants", nargs="+", default=None)
     return parser
 

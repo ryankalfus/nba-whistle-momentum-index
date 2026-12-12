@@ -72,12 +72,14 @@ def write_tables(directory: Path, frame, targets) -> Path:
     """Stage 2 layout: the feature table locked per season (``locked/features``) plus targets."""
     directory.mkdir(parents=True)
     foul_lock.write_locked_frame(frame, directory, foul_features.FEATURE_TABLE)
+    foul_lock.write_targets(targets, directory)
     receipt = {"ok": True, "schema": foul_features.SCHEMA,
                "features_manifest_sha256": foul_lock.locked_manifest_sha256(directory, foul_features.FEATURE_TABLE),
                "feature_list_sha256": foul_features.feature_list_sha256(),
-               "features_content_sha256": foul_features.content_digest(frame)}
+               "features_content_sha256": foul_features.content_digest(frame),
+               "targets_manifest_sha256": hashlib.sha256(
+                   (directory / foul_lock.TARGET_SUBDIR / foul_lock.MANIFEST).read_bytes()).hexdigest()}
     (directory / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
-    foul_lock.write_targets(targets, directory)
     return directory
 
 

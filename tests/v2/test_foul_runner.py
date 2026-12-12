@@ -10,6 +10,7 @@ pipeline order, not the statistics (those modules have their own tests; the
 real hook glue is exercised by the development run). All data are synthetic.
 """
 import ast
+import contextlib
 import json
 import math
 import os
@@ -158,6 +159,15 @@ def decision(per_season):
     return {"category": "stand-in", "seasons": sorted(per_season)}
 
 
+@contextlib.contextmanager
+def lock_scope(state):
+    yield {"checks": 0}
+
+
+def guard(season, *frames):
+    return tuple(sorted({season} if isinstance(season, str) else set(season)))
+
+
 _A = "whistle_research.foul_analysis"
 STANDIN_PREDICTORS = (
     foul_runner.Hook("predict_tabular", f"{_A}:predict_models", ("5",)),
@@ -178,12 +188,12 @@ def fake_hooks(monkeypatch, root: pathlib.Path | None = None, spec_hash=SPEC_HAS
     monkeypatch.setattr(foul_runner, "ANALYSIS_HOOKS", STANDIN_ANALYSES)
     monkeypatch.setattr(foul_runner, "DECISION_HOOK", f"{_A}:decision")
     monkeypatch.setattr(foul_runner, "ensure_lightgbm_runtime", lambda argv=None: True)
-    attrs = {"foul_model": {},
+    attrs = {"foul_model": {"thread_record": lambda: {"threadpool_limits": 8, "stand_in": True}},
              "foul_seqmodel": {"predict_frozen": predict_sequences},
              "foul_eval": {},
              "foul_analysis": {"predict_models": predict_models, "primary": primary,
                                "secondary_metrics": secondary_metrics, "run_secondary": run_secondary,
-                               "decision": decision},
+                               "decision": decision, "lock_scope": lock_scope, "guard": guard},
              "foul_spec": {"specification_sha256": lambda: spec_hash,
                            "secondary_analyses": lambda: {a: {} for a in foul_runner.SECONDARY_IDS},
                            # foul_lock (Stage 3): phase 1 also needs every bound file published on origin
@@ -279,6 +289,8 @@ def study(tmp_path, monkeypatch):
     monkeypatch.setattr(foul_freeze, "spec_consistency_problems", lambda *args, **kwargs: [])
     monkeypatch.setattr(foul_runner, "frozen_inputs_problems", lambda *args, **kwargs: [])
     monkeypatch.setattr(foul_runner, "stage2_binding_problems", lambda *args, **kwargs: [])
+    monkeypatch.setattr(foul_runner, "freeze_binding_problems", lambda *args, **kwargs: [])
+    monkeypatch.setattr(foul_runner, "_load_sequence_store", lambda ctx: None)  # stand-in store (no events here)
     return s
 
 
@@ -545,7 +557,10 @@ def test_score_once_per_season_then_decide(study):
     assert receipt["status"] == "completed", receipt["failed_steps"]
     assert receipt["steps"]["analysis_O"]["status"] == "not_applicable"
     assert receipt["train_base_rate"]["seasons"] == list(foul_archives.TRAINING)
-    assert receipt["target_access"]["season"]["seasons"] == ["2024-25"]
+    # One target read (scored season and training seasons) and one locked read per feature table (review L-4).
+    assert receipt["target_access"]["season_and_training"]["seasons"] == sorted(["2024-25", *foul_archives.TRAINING])
+    assert receipt["lock"]["lock_evaluations_after_marker"] == 3 and receipt["lock"]["retries"] == []
+    assert receipt["threads"]["threadpool_limits"] == 8 and receipt["freeze"]["spec_sha256"] == SPEC_HASH
     assert receipt["predictions"]["columns"] == {"p_main": "predict_tabular", "p_main@raw": "predict_tabular",
                                                  "p_reference": "predict_tabular", "p_seq_fused": "predict_sequence"}
     out = study.out("2024-25")
@@ -559,23 +574,29 @@ def test_score_once_per_season_then_decide(study):
     assert entries[1]["receipt_sha256"] == foul_freeze.sha256_file(out / "receipt.json")
     assert entries[1]["output"] == "output/foul-study/stage5/2024-25"
 
-    # Second scoring of the same season: refused, before and after the ledger is committed.
-    with pytest.raises(foul_runner.RunnerRefusal, match="uncommitted"):
-        foul_runner.score("2024-25", study.manifest, study.out("again"))
-    with pytest.raises(foul_runner.RunnerRefusal, match="uncommitted"):
-        foul_runner.score("2025-26", study.manifest, study.out("2025-26"))
-    study.commit_all("ledger: 2024-25 scored")
+    # The runner committed the ledger and the marker itself (scoring_started before any row, then completion).
+    assert receipt["commits"]["scoring_started"] and len(receipt["ledger_commit"]) == 40
+    assert git(study.work, "status", "--porcelain", "--", foul_runner.LEDGER_RELPATH,
+               foul_runner.ATTEMPTS_RELDIR) == ""
+    assert git(study.work, "log", "--format=%s", "-2").splitlines() == [
+        f"foul-runner: scoring_completed 2024-25 completed ({receipt['attempt_id']})",
+        f"foul-runner: scoring_started 2024-25 ({receipt['attempt_id']})"]
+    # Second scoring of the same season: refused.
     with pytest.raises(foul_runner.RunnerRefusal, match="already has a scoring receipt"):
         foul_runner.score("2024-25", study.manifest, study.out("again"))
+    path = foul_runner.ledger_path()
+    path.write_text(path.read_text() + " ")
+    with pytest.raises(foul_runner.RunnerRefusal, match="uncommitted"):
+        foul_runner.score("2025-26", study.manifest, study.out("2025-26"))
+    git(study.work, "checkout", "--", foul_runner.LEDGER_RELPATH)
     assert not study.out("again").exists()
 
     receipt = foul_runner.score("2025-26", study.manifest, study.out("2025-26"))
     assert receipt["status"] == "completed" and receipt["steps"]["analysis_O"]["status"] == "ok"
-    study.commit_all("ledger: 2025-26 scored")
     result = foul_runner.decide(study.manifest, study.out("decision"))
     assert result == {"category": "stand-in", "seasons": ["2024-25", "2025-26"]}
     assert foul_runner.ledger_entries()[-1]["event"] == "decision_recorded"
-    study.commit_all("ledger: decision")
+    assert git(study.work, "status", "--porcelain", "--", foul_runner.LEDGER_RELPATH) == ""
     with pytest.raises(foul_runner.RunnerRefusal, match="already recorded"):
         foul_runner.decide(study.manifest, study.out("decision2"))
 
@@ -594,6 +615,11 @@ def test_prior_receipt_on_origin_refuses(study):
     study.push()
     git(study.work, "reset", "--quiet", "--hard", "HEAD~1")  # local HEAD and tree no longer hold it
     assert not path.exists()
+    with pytest.raises(foul_runner.RunnerRefusal, match=r"already has a scoring receipt.*commit"):
+        foul_runner.score("2025-26", study.manifest, study.out("a"))  # still reachable locally (reflog, remote ref)
+    git(study.work, "update-ref", "-d", "refs/remotes/origin/main")
+    git(study.work, "reflog", "expire", "--expire=now", "--all")
+    git(study.work, "gc", "--quiet", "--prune=now")
     with pytest.raises(foul_runner.RunnerRefusal, match=r"already has a scoring receipt.*origin/main"):
         foul_runner.score("2025-26", study.manifest, study.out("a"))
 
@@ -638,10 +664,11 @@ def test_prediction_failure_counts_as_scored_because_season_rows_were_read(study
     before = len(foul_lock.access_log())
     with pytest.raises(foul_runner.ScoringError, match="out-of-range"):
         foul_runner.score("2024-25", study.manifest, study.out("a"))
-    # Only the scored season's (locked) feature and lineup rows were read; no target was loaded.
+    # Only the scored and training seasons' (locked) feature and lineup rows were read; no target was loaded.
     reads = foul_lock.access_log()[before:]
-    assert [(r.get("table"), r["seasons"]) for r in reads] == [(foul_freeze.FEATURE_TABLE, ["2024-25"]),
-                                                               (foul_freeze.LINEUP_TABLE, ["2024-25"])]
+    seasons = sorted(["2024-25", *foul_archives.TRAINING])
+    assert [(r.get("table"), r["seasons"]) for r in reads] == [(foul_freeze.FEATURE_TABLE, seasons),
+                                                               (foul_freeze.LINEUP_TABLE, seasons)]
     # The feature table's history columns are outcome-bearing: the attempt marker and scoring_started were written
     # before that read, so the aborted attempt is on record and the season cannot be scored again.
     events = [(e["event"], e.get("status")) for e in foul_runner.ledger_entries()]
@@ -714,8 +741,9 @@ def test_dev_mode_runs_full_pipeline_on_2021_22(dev_data):
     reads = foul_lock.access_log()[before:]
     tables = (foul_freeze.FEATURE_TABLE, foul_freeze.LINEUP_TABLE)
     assert [(r.get("table"), tuple(r["seasons"])) for r in reads if r.get("table") in tables] == [
-        (foul_freeze.FEATURE_TABLE, ("2021-22",)), (foul_freeze.LINEUP_TABLE, ("2021-22",))]
-    assert [tuple(r["seasons"]) for r in reads if r.get("table") not in tables] == [("2021-22",), ("2020-21",)]
+        (foul_freeze.FEATURE_TABLE, ("2020-21", "2021-22")), (foul_freeze.LINEUP_TABLE, ("2020-21", "2021-22"))]
+    assert [tuple(r["seasons"]) for r in reads if r.get("table") not in tables] == [("2020-21", "2021-22")]
+    assert receipt["threads"]["threadpool_limits"] == 8 and receipt["lock"]["lock_evaluations"] == 0
     predictions = pd.read_pickle(out / "predictions.pkl")
     expected = synthetic()[0].query("season == '2021-22'")
     assert len(predictions) == len(expected)
@@ -1015,3 +1043,304 @@ def test_clean_tag_checkout_allows_only_ledger_commits_after_the_tag(study):
     study.commit_all("post-freeze code change")
     problems = foul_freeze.clean_tag_checkout_problems(extra_allowed=allowed)
     assert any("committed after the tag" in p and "foul_runner.py" in p for p in problems)
+
+
+# --- Stage 4 review fixes (2026-12-12) --------------------------------------------------------------------------
+
+def _refreeze(study):
+    """A deliberate re-freeze: rewrite a model file, rebuild the manifest and force-move the tag on origin."""
+    _edit_model(study)
+    study.manifest.unlink()
+    study.build()
+    study.commit_all("re-freeze")
+    study.push()
+    git(study.work, "tag", "-f", "-a", foul_freeze.FREEZE_TAG, "-m", "re-freeze")
+    study.push(f"refs/tags/{foul_freeze.FREEZE_TAG}")
+
+
+def test_a_refreeze_between_seasons_is_refused_and_never_decided(study):
+    """L-2: every ledger entry must carry the verified freeze; the second season cannot be scored, and no decision
+    can combine two freezes."""
+    study.freeze()
+    first = foul_runner.score("2024-25", study.manifest, study.out("2024-25"))
+    assert first["status"] == "completed"
+    _refreeze(study)
+    assert foul_freeze.verify() is True  # the moved tag verifies on its own
+    with pytest.raises(foul_runner.RunnerRefusal, match="another freeze"):
+        foul_runner.score("2025-26", study.manifest, study.out("2025-26"))
+    assert not study.out("2025-26").exists() and not foul_runner._attempt_marker("2025-26").exists()
+    entries = foul_runner.ledger_entries()
+    report = foul_freeze.verify_report()
+    freeze = {"manifest_sha256": report["manifest_sha256"], "tag_commit": report["tag_commit"]}
+    assert foul_runner.freeze_pin_problems(entries, freeze)
+    done = [{**e, "season": "2025-26"} for e in entries]  # as if 2025-26 had been scored under the new freeze
+    with pytest.raises(foul_runner.RunnerRefusal, match="not scored under the verified freeze"):
+        foul_runner.completed_primary([*entries, *done], freeze)
+
+
+def test_runner_then_replay_marker_then_next_season(study):
+    """L-3/R2: the replay's one-time marker lives in the runner's attempt directory, untracked or committed, so the
+    documented order (runner 2024-25, replay 2024-25, runner 2025-26) works in one checkout."""
+    study.freeze()
+    assert foul_runner.score("2024-25", study.manifest, study.out("2024-25"))["status"] == "completed"
+    marker = study.work / foul_runner.ATTEMPTS_RELDIR / "replay-2024-25.json"
+    marker.write_text('{"season": "2024-25"}\n')  # what independent_replay.create_markers writes
+    allowed = (foul_runner.LEDGER_RELPATH, foul_runner.ATTEMPTS_RELDIR, "output/foul-study/stage5/2025-26")
+    assert foul_freeze.clean_tag_checkout_problems(extra_allowed=allowed) == []  # untracked
+    study.commit_all("replay marker")
+    assert foul_freeze.clean_tag_checkout_problems(extra_allowed=allowed) == []  # committed after the tag
+    assert foul_runner.score("2025-26", study.manifest, study.out("2025-26"))["status"] == "completed"
+
+
+def test_a_reset_or_stash_cannot_reenable_a_scored_season(study):
+    """L-8: scoring_started and the marker are committed before any row is read; a later reset, stash or marker
+    deletion still refuses (committed versions reachable from any ref or reflog are checked)."""
+    study.freeze()
+    before = git(study.work, "rev-parse", "HEAD").strip()
+    assert foul_runner.score("2024-25", study.manifest, study.out("2024-25"))["status"] == "completed"
+    git(study.work, "stash", "--include-untracked")
+    with pytest.raises(foul_runner.RunnerRefusal, match="already has a scoring receipt"):
+        foul_runner.check_ledger("2024-25", remote=False)
+    git(study.work, "reset", "--quiet", "--hard", before)  # the runner's commits are no longer on HEAD
+    marker = foul_runner._attempt_marker("2024-25")
+    assert not marker.exists() and not foul_runner.ledger_path().exists()
+    with pytest.raises(foul_runner.RunnerRefusal, match=r"already has a scoring receipt in the ledger \(commit"):
+        foul_runner.check_ledger("2024-25", remote=False)
+
+
+def test_scoring_started_is_committed_before_any_row_is_read(study, monkeypatch):
+    study.freeze()
+    seen = {}
+
+    def inspect(*args, **kwargs):
+        seen["head_ledger"] = foul_runner._committed("HEAD")
+        seen["marker_tracked"] = git(study.work, "ls-files", "--", foul_runner._marker_rel("2024-25")).strip()
+        raise RuntimeError("stop before reading")
+    monkeypatch.setattr(foul_runner, "load_run_inputs", inspect)
+    with pytest.raises(RuntimeError, match="stop before reading"):
+        foul_runner.score("2024-25", study.manifest, study.out("a"))
+    started = json.loads(seen["head_ledger"])["entries"]
+    assert [e["event"] for e in started] == ["scoring_started"] and seen["marker_tracked"]
+    assert [e["status"] for e in foul_runner.ledger_entries() if e["event"] == "scoring_completed"] == ["aborted"]
+    assert git(study.work, "status", "--porcelain", "--", foul_runner.LEDGER_RELPATH) == ""  # abort committed too
+
+
+class _HardKill(BaseException):
+    """Stands for SIGKILL / power loss: no handler of the runner runs after it."""
+
+
+def test_a_hard_killed_scoring_is_abandoned_then_withheld(study, monkeypatch):
+    """R8: a season with scoring_started and no scoring_completed cannot be decided until --abandon records it as
+    aborted; the decision then withholds that season."""
+    study.freeze()
+    real_append = foul_runner.append_ledger
+
+    def killed(*args, **kwargs):
+        raise _HardKill()
+    monkeypatch.setattr(foul_runner, "load_run_inputs", killed)
+    monkeypatch.setattr(foul_runner, "append_ledger",
+                        lambda entry: None if entry["event"] == "scoring_completed" else real_append(entry))
+    monkeypatch.setattr(foul_runner, "commit_paths", lambda paths, message, real=foul_runner.commit_paths:
+                        real(paths, message) if "scoring_started" in message else "skipped")
+    with pytest.raises(_HardKill):
+        foul_runner.score("2024-25", study.manifest, study.out("2024-25"))
+    monkeypatch.undo()
+    _fixture_patches(monkeypatch, study)
+    assert [e["event"] for e in foul_runner.ledger_entries()] == ["scoring_started"]
+    assert foul_runner.score("2025-26", study.manifest, study.out("2025-26"))["status"] == "completed"
+    with pytest.raises(foul_runner.RunnerRefusal, match="--abandon 2024-25"):
+        foul_runner.decide(study.manifest, study.out("decision"))
+    monkeypatch.setattr(foul_runner, "_runner_process_alive", lambda pid: True)
+    with pytest.raises(foul_runner.RunnerRefusal, match="may still be running"):
+        foul_runner.abandon("2024-25")
+    monkeypatch.setattr(foul_runner, "_runner_process_alive", lambda pid: False)
+    with pytest.raises(foul_runner.RunnerRefusal, match="no single unfinished scoring"):
+        foul_runner.abandon("2025-26")
+    record = foul_runner.abandon("2024-25")
+    assert record["status"] == "aborted" and len(record["commit"]) == 40
+    with pytest.raises(foul_runner.RunnerRefusal, match="no single unfinished scoring"):
+        foul_runner.abandon("2024-25")
+    per_season = foul_runner.completed_primary(foul_runner.ledger_entries())
+    assert per_season["2024-25"]["withheld"] and "never completed" in per_season["2024-25"]["reason"]
+    with pytest.raises(foul_runner.RunnerRefusal):
+        foul_runner.score("2024-25", study.manifest, study.out("again"))
+
+
+def _fixture_patches(monkeypatch, study):
+    """Re-apply the study fixture's patches after ``monkeypatch.undo()``."""
+    for module in (foul_freeze, foul_lock):
+        monkeypatch.setattr(module, "REPO_ROOT", study.work)
+    monkeypatch.setattr(foul_lock, "EXPECTED_ORIGIN", str(study.origin))
+    monkeypatch.setattr(foul_freeze, "__file__", str(study.work / "src" / "whistle_research" / "foul_freeze.py"))
+    fake_hooks(monkeypatch, study.work)
+    for name in ("frozen_inputs_problems", "stage2_binding_problems", "freeze_binding_problems"):
+        monkeypatch.setattr(foul_runner, name, lambda *args, **kwargs: [])
+    monkeypatch.setattr(foul_freeze, "spec_consistency_problems", lambda *args, **kwargs: [])
+    monkeypatch.setattr(foul_runner, "_load_sequence_store", lambda ctx: None)
+
+
+def test_runner_process_check():
+    assert foul_runner._runner_process_alive(None) is False
+    assert foul_runner._runner_process_alive(2 ** 22 + 12345) is False  # no such process
+    assert foul_runner._runner_process_alive(os.getpid()) == ("foul_runner" in " ".join(sys.argv))
+
+
+def test_locked_reads_are_retried_after_the_marker_only(monkeypatch):
+    """L-4: a refused lock evaluation (for example a transient git failure) is retried in final runs; dev runs and
+    other errors are not retried."""
+    monkeypatch.setattr(foul_runner, "LOCKED_READ_DELAYS", (0, 0, 0))
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise foul_lock.OutcomeLocked("git unavailable")
+        return "rows"
+    before = len(foul_runner._RETRIES)
+    assert foul_runner.locked_read("final", "features", flaky) == "rows" and len(calls) == 3
+    assert [r["attempt"] for r in foul_runner._RETRIES[before:]] == [1, 2]
+    calls.clear()
+    with pytest.raises(foul_lock.OutcomeLocked):
+        foul_runner.locked_read("dev", "features", flaky)
+    assert len(calls) == 1
+    with pytest.raises(foul_lock.OutcomeLocked):
+        foul_runner.locked_read("final", "x", lambda: (_ for _ in ()).throw(foul_lock.OutcomeLocked("always")))
+    with pytest.raises(ValueError):
+        foul_runner.locked_read("final", "x", lambda: (_ for _ in ()).throw(ValueError("not a lock refusal")))
+
+
+def test_run_lock_scope_serves_summaries_without_git(monkeypatch):
+    """L-4: inside the run's scope, foul_analysis.guard checks the lock state evaluated once (no git per summary)."""
+    foul_analysis = pytest.importorskip("whistle_research.foul_analysis")
+    monkeypatch.setattr(foul_lock, "lock_state", lambda: pytest.fail("lock re-derived from git inside the scope"))
+    state = {"phase_in_force": None, "locked_seasons": [], "readable_seasons": list(foul_lock.SEASONS)}
+    with foul_analysis.lock_scope(state) as scope:
+        assert foul_analysis.guard("2024-25") == ("2024-25",)
+        assert foul_analysis.guard(["2025-26", "2022-23"]) == ("2022-23", "2025-26")
+        assert foul_analysis.guard("2021-22") == ("2021-22",)  # development: summarize_guard, no git
+        with pytest.raises(foul_lock.OutcomeLocked, match="unknown"):
+            foul_analysis.guard("2030-31")
+    assert scope["checks"] == 2
+    locked = {"phase_in_force": 2, "locked_seasons": ["2024-25", "2025-26"],
+              "readable_seasons": ["2020-21", "2021-22", "2022-23", "2023-24"]}
+    with foul_analysis.lock_scope(locked):
+        with pytest.raises(foul_lock.OutcomeLocked, match="locked"):
+            foul_analysis.guard("2024-25")
+    with pytest.raises(foul_analysis.AnalysisError):
+        with foul_analysis.lock_scope({"phase_in_force": None}):
+            pass
+
+
+def test_freeze_binding_checks_split_training_seasons_and_metadata(tmp_path):
+    """L-6 / R10: models must come from split 'real' and the training seasons (tabular and network sidecars), and
+    the metadata input must be the bound Stage 1 game_metadata.csv."""
+    models = tmp_path / "models"
+    (models / "models").mkdir(parents=True)
+    sidecar = models / "models" / "main.json"
+    sidecar.write_text(json.dumps({"train": {"seasons": list(foul_runner.FINAL_TRAIN_SEASONS)}}))
+    entry = {"file": "main.pkl", "sidecar": "main.json", "sidecar_sha256": foul_freeze.sha256_file(sidecar)}
+    (models / "manifest.json").write_text(json.dumps({"split": "real", "models": {"main": entry}}))
+    for network in foul_runner.NETWORKS:
+        (models / "seqmodel" / network).mkdir(parents=True)
+        (models / "seqmodel" / network / "model.json").write_text(json.dumps(
+            {"training": {"seasons": list(foul_runner.FINAL_TRAIN_SEASONS)}}))
+    assert foul_runner.model_binding_problems(models) == []
+    (models / "manifest.json").write_text(json.dumps({"split": "dev", "models": {"main": entry}}))
+    assert any("split 'dev'" in p for p in foul_runner.model_binding_problems(models))
+    sidecar.write_text(json.dumps({"train": {"seasons": ["2020-21"]}}))
+    entry["sidecar_sha256"] = foul_freeze.sha256_file(sidecar)
+    (models / "manifest.json").write_text(json.dumps({"split": "real", "models": {"main": entry}}))
+    assert any("main was trained on ['2020-21']" in p for p in foul_runner.model_binding_problems(models))
+    sidecar.write_text("{}")
+    assert any("sidecar" in p for p in foul_runner.model_binding_problems(models))
+    (models / "seqmodel" / "nn_features" / "model.json").write_text(json.dumps({"training": {"seasons": ["2020-21"]}}))
+    assert any("seqmodel/nn_features was trained" in p for p in foul_runner.model_binding_problems(models))
+    real = foul_freeze._repo_root() / foul_runner.STAGE1_RECEIPT_RELPATH
+    metadata = real.parent / foul_runner.METADATA_FILE
+    assert foul_runner.metadata_binding_problems(metadata) == []
+    assert foul_runner.metadata_binding_problems(metadata.parent) == []  # a directory holding it
+    copy = tmp_path / foul_runner.METADATA_FILE
+    copy.write_bytes(metadata.read_bytes() + b"0022499999,2024-25\n")
+    assert foul_runner.metadata_binding_problems(copy)
+
+
+def test_build_manifest_refuses_unbound_inputs_and_ignored_model_files(study, monkeypatch):
+    """L-6 / R4: the freeze refuses unbound inputs or models before writing anything, and refuses model files the
+    commit policy requires but git ignores (they could not be in the freeze commit)."""
+    monkeypatch.setattr(foul_runner, "freeze_binding_problems", lambda *a, **k: ["models were fitted under 'dev'"])
+    with pytest.raises(foul_freeze.FreezeError, match="not the bound ones"):
+        study.build()
+    assert not study.manifest.exists()
+    monkeypatch.setattr(foul_runner, "freeze_binding_problems", lambda *a, **k: [])
+    ignored = study.work / "output" / "foul-study" / "models"
+    shutil.copytree(study.models, ignored)
+    with pytest.raises(foul_freeze.FreezeError, match="ignored by git"):
+        foul_freeze.build_manifest(ignored, study.features_dir,
+                                   inputs={"sequences": study.sequences, "metadata": study.metadata})
+    assert not study.manifest.exists()
+
+
+def test_verify_requires_the_model_files_the_commit_policy_names(study):
+    """R4: verify fails when the tagged commit lacks a model file the manifest's commit policy requires."""
+    manifest = study.build()
+    commit = manifest["model_commit"]
+    assert commit["policy"] == "all" and commit["committed"] == sorted(manifest["models"]["files"])
+    assert {"manifest.json", "models/main.pkl", "models/main.json"} <= set(commit["committed"])
+    git(study.work, "rm", "--quiet", "--cached", f"{MODELS_REL}/models/main.pkl")
+    (study.work / ".gitignore").write_text("output/\nmain.pkl\n")
+    study.commit_all("freeze without the main model file")
+    study.push()
+    git(study.work, "tag", "-a", foul_freeze.FREEZE_TAG, "-m", "freeze")
+    study.push(f"refs/tags/{foul_freeze.FREEZE_TAG}")
+    report = foul_freeze.verify_report()
+    assert failed_checks(report) == ["tagged_tree"]
+    assert any("lacks model file" in p and "main.pkl" in p for p in report["checks"]["tagged_tree"]["problems"])
+
+
+def test_model_commit_policy_over_the_limit_keeps_the_irreproducible_files(study, monkeypatch):
+    monkeypatch.setattr(foul_freeze, "MODEL_COMMIT_LIMIT_BYTES", 10)
+    files = {**foul_freeze.hash_tree(study.models), "seqmodel/nn_features/model.json": {"bytes": 5, "sha256": "0"}}
+    block = foul_freeze.model_commit_block(study.models, files)
+    assert block["policy"] == "required"
+    assert block["committed"] == ["manifest.json", "models/main.json", "models/main.pkl",
+                                  "seqmodel/nn_features/model.json"]
+
+
+def test_withheld_fits_are_accepted_and_reported_as_withheld(tmp_path, monkeypatch):
+    """R6: a recorded withheld reference or logistic fit is a complete freeze input; every comparison that needs it is
+    reported as withheld (the decision too), never as a failed step or an aborted run."""
+    foul_model = pytest.importorskip("whistle_research.foul_model")
+    models = tmp_path / "models"
+    models.mkdir()
+    listed = {n: {} for n in foul_model.default_variant_names() if n not in ("reference", "logistic_all")}
+    (models / "manifest.json").write_text(json.dumps({"split": "real", "models": listed, "withheld": {
+        "reference": "reference fit withheld: did not converge", "logistic_all": "C=0.01 did not converge"}}))
+    problems = " ".join(foul_runner.frozen_inputs_problems(models, {"sequences": 1, "crowd": 1, "metadata": 1}))
+    assert "registry models" not in problems
+    (models / "manifest.json").write_text(json.dumps({"split": "real", "models": listed, "withheld": {
+        "main": "x", "reference": "y"}}))
+    assert any("only logistic and reference" in p for p in foul_runner.frozen_inputs_problems(models, {}))
+    (models / "manifest.json").write_text(json.dumps({"split": "real", "models": listed,
+                                                      "withheld": {"reference": "did not converge"}}))
+    frame = pd.DataFrame({"game_id": ["0022400001"] * 4, "possession_number": [1, 2, 3, 4], "season": "2024-25"})
+    ctx = foul_runner.ScoringContext(mode="final", season="2024-25", split=foul_runner.final_split("2024-25"),
+                                     model_dir=models, inputs={}, features=frame,
+                                     predictions=frame[["game_id", "possession_number"]].assign(p_main=0.2),
+                                     targets=frame[["game_id", "possession_number"]].assign(y_any=[0, 1, 0, 0]))
+    out = tmp_path / "out"
+    out.mkdir()
+
+    def needs_reference(view):
+        return {"delta": float(foul_runner._p(view, "reference").mean())}
+    steps = foul_runner.run_analyses(ctx, [(foul_runner.Hook("primary", "x:y", ("5",)), needs_reference)], out)
+    assert steps["primary"]["status"] == "withheld" and "did not converge" in steps["primary"]["reason"]
+    result = json.loads((out / "primary" / "result.json").read_text())
+    assert result["withheld"] is True
+    monkeypatch.setattr(foul_freeze, "REPO_ROOT", tmp_path)  # completed_primary reads results inside the repository
+    entries = [{"event": "scoring_started", "season": s, "attempt_id": s} for s in foul_runner.TEST_SEASONS]
+    sha = foul_freeze.sha256_file(out / "primary" / "result.json")
+    entries += [{"event": "scoring_completed", "season": s, "attempt_id": s, "status": "completed",
+                 "output": "out", "output_files": {"primary/result.json": sha}} for s in foul_runner.TEST_SEASONS]
+    per_season = foul_runner.completed_primary(entries)
+    assert per_season["2024-25"] == {"withheld": True, "reason": result["reason"]}
+    assert foul_runner.decide_category(per_season)["category"] == "withheld"

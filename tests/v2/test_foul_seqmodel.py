@@ -592,6 +592,15 @@ def test_predict_frozen_hook_for_the_runner(torch, store, frame, tmp_path, monke
         sm.predict_frozen(types.SimpleNamespace(**{**vars(ctx), "inputs": {}}))
     with pytest.raises(sm.SeqModelError, match="scored season"):
         sm.predict_frozen(types.SimpleNamespace(**{**vars(ctx), "features": frame.drop(columns="y")}))
+    # The runner's one locked read (review L-4): a preloaded store in ctx.cache is used instead of a second read.
+    loaded = fs.SequenceStore.load(sequences_dir, ["2021-22"], "test", verify=True)
+    reads = []
+    real_load = fs.SequenceStore.load
+    monkeypatch.setattr(fs.SequenceStore, "load", classmethod(lambda cls, *a, **k: reads.append(a) or real_load(*a, **k)))
+    cached = sm.predict_frozen(types.SimpleNamespace(**{**vars(ctx), "cache": {"sequence_store": loaded}}))
+    assert reads == [] and cached.equals(out)
+    with pytest.raises(sm.SeqModelError, match="preloaded sequence store"):
+        sm.predict_frozen(types.SimpleNamespace(**{**vars(ctx), "cache": {"sequence_store": object()}}))
 
 
 def test_cli_refuses_locked_seasons(torch, store, frame, tmp_path, monkeypatch, guard_cleanup):

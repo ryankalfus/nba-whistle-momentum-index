@@ -7,33 +7,43 @@ output)`` scores one declared test season with the frozen models, exactly once:
    season (``TEST_SEASONS``); ``output`` must be a new directory inside the
    repository; ``freeze_manifest`` must be the committed manifest path; the
    results ledger (``LEDGER_RELPATH``) must hold no entry for the season in the
-   working tree, in ``HEAD`` or on ``origin/main`` (fetched), the working-tree
-   ledger must equal the committed one, and no attempt marker may exist;
+   working tree, in ``HEAD``, in any committed version reachable from a local ref
+   or reflog entry, or on ``origin/main`` (fetched), the working-tree ledger must
+   equal the committed one, and no attempt marker may exist;
    ``foul_freeze.verify_report(deep=True)`` must pass (every hash recomputed
    from disk and the freeze tag on origin holding the same manifest); every
+   existing ledger entry must carry this verified freeze (manifest sha256, tag
+   commit, spec sha256: one freeze for both seasons, no re-freeze); every
    scoring hook must resolve to a function in a bound module; every bound
    module already imported must match its frozen bytes; ``foul_lock``
    must report no locked season; the checkout must be a clean checkout of the
    freeze tag (``foul_freeze.clean_tag_checkout_problems``: only the ledger, the
    attempt markers and the new output directory may differ); and the feature
    directory must be the bound Stage 2 run (``foul_model.check_stage2_binding``).
-   ``frozen_inputs_problems`` must be empty (every registry model, every sequence
-   network, ``threshold.json``, ``oof_predictions.pkl`` and the sequence, crowd
-   and metadata inputs).
+   ``frozen_inputs_problems`` and ``freeze_binding_problems`` must be empty
+   (every registry model, every sequence network, ``threshold.json``,
+   ``oof_predictions.pkl``, the sequence, crowd and metadata inputs bound to
+   the committed Stage 1/Stage 2 hashes, models fitted under split ``real`` on
+   exactly the training seasons).
 2. An attempt marker is created exclusively and a ``scoring_started`` entry is
-   appended to the ledger BEFORE any row of the season is read (the feature
-   table's history columns are outcome-bearing). From here on the season counts
-   as scored: a crash leaves the entry, and the runner refuses to score that
-   season again.
-3. Predictions (no target is loaded yet): the season's feature rows are read
-   from the locked Stage 2 table through ``foul_lock.load_locked_frame`` (its
-   manifest must still hash to the frozen value), every predictor hook returns
+   appended to the ledger, and both are committed locally (hardened git), BEFORE
+   any row of the season is read (the feature table's history columns are
+   outcome-bearing). From here on the season counts as scored: a crash leaves the
+   entry, and the runner refuses to score that season again. A process that ends
+   without a ``scoring_completed`` entry (hard kill) is recorded with ``abandon``
+   (CLI ``--abandon``) as aborted, which withholds that season's comparison.
+3. Predictions (no target is loaded yet): the lock evaluated before the marker
+   is kept for the run (``foul_analysis.lock_scope``); the season's and the
+   training seasons' feature and lineup rows are read in one locked read per
+   table through ``foul_lock.load_locked_frame`` (its manifest must still hash to
+   the frozen value; a refused read is retried a bounded number of times), every
+   predictor hook returns
    ``p_*`` probabilities keyed by ``(game_id, possession_number)`` from a context
    whose ``load_targets`` refuses (and any target read during a hook is an
    error); they are validated (1:1 with the feature rows, finite, in [0, 1],
    ``REQUIRED_PREDICTIONS`` present) and written to ``predictions.pkl``.
 4. Outcomes: the season's targets and the pooled training targets (for the
-   McFadden base rate) are loaded only through ``foul_lock.load_targets``.
+   McFadden base rate) are loaded in one read only through ``foul_lock.load_targets``.
 5. Every analysis hook runs in declared order (primary, section 9 metrics,
    secondary analyses A-O; O only for 2025-26). Variant, family and network
    contrasts use raw probabilities (``p_main@raw`` where the main model is one
@@ -47,13 +57,13 @@ output)`` scores one declared test season with the frozen models, exactly once:
    recorded; any problem marks the receipt ``invalid``.
 7. ``receipt.json`` (output file hashes) is written and a
    ``scoring_completed`` entry (season, time, manifest sha256, tag commit,
-   output hashes, status) is appended to the ledger. Commit the ledger before
-   scoring the next season: the runner refuses while the ledger has
-   uncommitted changes.
+   output hashes, status) is appended to the ledger and committed locally. Push
+   that commit before scoring the next season: the runner refuses while the
+   ledger has uncommitted changes.
 
 ``decide(freeze_manifest, output)`` combines the two completed test seasons'
-primary results (each checked against the ledger hashes) through the
-decision hook and records the decision once. Every 2025-26 result carries the
+primary results (each checked against the ledger hashes and scored under the
+currently verified freeze) through the decision hook and records the decision once. Every 2025-26 result carries the
 playoff coverage statement (``PLAYOFF_GAP_2025_26``).
 
 ``score_prospective(freeze_manifest, output)`` (CLI ``--prospective``) scores
@@ -104,6 +114,7 @@ CLI::
         --manifest research/foul_predictors_2026_12_11/freeze/freeze_manifest.json \\
         --output output/foul-study/stage5/2024-25
     python -m whistle_research.foul_runner --decide --manifest <manifest> --output <new dir>
+    python -m whistle_research.foul_runner --abandon 2024-25   # only after a hard-killed scoring
     python -m whistle_research.foul_runner --dev --models <dev model dir> \\
         --features output/foul-study/stage2/features [--input sequences=<dir>] --output <new dir>
     python -m whistle_research.foul_runner --status
@@ -150,6 +161,14 @@ PRIMARY_TARGET = foul_spec.PRIMARY_TARGET
 PREDICTION_PREFIX = "p_"
 REQUIRED_PREDICTIONS = ("p_main", "p_main@raw", "p_reference")
 EVENTS = ("scoring_started", "scoring_completed", "decision_recorded")
+FREEZE_KEYS = ("manifest_sha256", "tag_commit", "spec_sha256")  # every scoring entry carries the freeze it ran under
+STAGE1_RECEIPT_RELPATH = foul_spec.STAGE1_RECEIPT  # bound Stage 1 receipt: the metadata input must match its hash
+# A locked read refused after the attempt marker (for example a transient git or network failure in the lock
+# evaluation) is retried after these delays (seconds) before the run is aborted; before the marker a failure refuses.
+LOCKED_READ_DELAYS = (0, 20, 60, 180)
+# Commit identity of the runner's ledger commits when the checkout configures none (hardened git reads no global
+# configuration).
+RUNNER_GIT_IDENTITY = ("foul-runner", "foul-runner@localhost")
 WITHHELD = foul_spec.WITHHELD  # reported when a test season's comparison is withheld; not a category
 
 assert set(DEV_TRAIN_SEASONS) | {DEV_SEASON} <= set(foul_spec.DEVELOPMENT_SEASONS)
@@ -159,6 +178,11 @@ assert PLAYOFFS_ALONE_SEASON in TEST_SEASONS
 
 class RunnerRefusal(RuntimeError):
     """The runner refused before reading any outcome."""
+
+
+class WithheldPrediction(RuntimeError):
+    """A frozen fit was withheld (logistic or reference nonconvergence, spec 6 and 10F): every comparison that needs
+    it is reported as withheld, never imputed."""
 
 
 class ScoringError(RuntimeError):
@@ -271,6 +295,7 @@ class ScoringContext:
     freeze: dict | None = None
     cache: dict = dataclasses.field(default_factory=dict)  # shared by every hook of one run (loaded models etc.)
     targets_allowed: bool = True  # False in the views given to predictor hooks (predictions precede outcomes)
+    lock_state: dict | None = None  # final/prospective: the foul_lock state evaluated once before the marker
 
     def load_targets(self, seasons, purpose: str):
         """Targets through ``foul_lock``, restricted to the training seasons and the scored season."""
@@ -413,29 +438,73 @@ def load_features(features_dir: Path, seasons, files: Mapping, purpose: str, tab
                                        purpose=f"{RUNNER_VERSION}: {purpose}")
 
 
-def load_season_inputs(features_dir: Path, season: str, files: Mapping) -> tuple:
-    """(features, lineups) rows of ``season``, sorted by keys, from bytes matching ``files`` hashes."""
-    features = load_features(features_dir, [season], files, f"features of the scored season {season}")
+def locked_read(ctx_or_mode, label: str, read: Callable):
+    """``read()`` (a ``foul_lock`` read); outside development runs a refused read (``OutcomeLocked``: the lock
+    evaluation failed, for example on a transient git or network error) is retried after ``LOCKED_READ_DELAYS``.
+    Used only after the attempt marker, where a failure would abort the season; every retry is recorded."""
+    mode = ctx_or_mode if isinstance(ctx_or_mode, str) else ctx_or_mode.mode
+    if mode == "dev":
+        return read()
+    for attempt, delay in enumerate(LOCKED_READ_DELAYS):
+        if delay:
+            time.sleep(delay)
+        try:
+            return read()
+        except foul_lock.OutcomeLocked as exc:
+            _RETRIES.append({"read": label, "attempt": attempt + 1, "at_utc": _now(), "error": str(exc)[:500]})
+            if attempt == len(LOCKED_READ_DELAYS) - 1:
+                raise
+
+
+_RETRIES: list[dict] = []  # locked reads retried in this process (receipt: lock.retries)
+
+
+def load_feature_tables(features_dir: Path, seasons, files: Mapping, purpose: str) -> tuple:
+    """(features, lineups) rows of ``seasons`` in ONE locked read per table, keys normalized, sorted by keys, the
+    lineup rows aligned 1:1 with the feature rows; bytes must match the frozen manifest hashes (``files``)."""
+    seasons = sorted({str(s) for s in seasons})
+    features = load_features(features_dir, seasons, files, f"features of {purpose}")
     missing = [c for c in (*KEYS, "season") if c not in features.columns]
     if missing:
         raise ScoringError(f"the feature table lacks {missing}")
     leaked = sorted(set(features.columns) & (set(TARGETS) | {"outcome"}))
     if leaked:
         raise ScoringError(f"the feature table carries target columns {leaked}")
-    features = features[features["season"].astype(str) == season]
-    if features.empty:
-        raise ScoringError(f"the feature table has no rows for {season}")
+    features = features[features["season"].astype(str).isin(seasons)]
+    absent = sorted(set(seasons) - set(features["season"].astype(str)))
+    if absent:
+        raise ScoringError(f"the feature table has no rows for {absent}")
     features = _normalize_keys(features).sort_values(list(KEYS), kind="mergesort").reset_index(drop=True)
     if features.duplicated(list(KEYS)).any():
         raise ScoringError("the feature table has duplicate (game_id, possession_number) keys")
-    lineups = load_features(features_dir, [season], files, f"lineups of the scored season {season}",
-                            table=foul_freeze.LINEUP_TABLE)
+    lineups = load_features(features_dir, seasons, files, f"lineups of {purpose}", table=foul_freeze.LINEUP_TABLE)
     if any(c not in lineups.columns for c in KEYS):
         raise ScoringError(f"the lineup table lacks the keys {list(KEYS)}")
     lineups = _normalize_keys(lineups)
     lineups = features[[*KEYS, "season"]].merge(lineups.drop(columns=[c for c in ("season",) if c in lineups.columns]),
                                                 on=list(KEYS), how="left", validate="1:1")
     return features, lineups
+
+
+def season_rows(features, lineups, seasons) -> tuple:
+    """The rows of ``seasons`` of frames returned by ``load_feature_tables`` (order kept, index reset)."""
+    seasons = {seasons} if isinstance(seasons, str) else set(seasons)
+    mask = features["season"].astype(str).isin(seasons).to_numpy()
+    return features[mask].reset_index(drop=True), lineups[mask].reset_index(drop=True)
+
+
+def load_season_inputs(features_dir: Path, season: str, files: Mapping) -> tuple:
+    """(features, lineups) rows of ``season``, sorted by keys, from bytes matching ``files`` hashes."""
+    return load_feature_tables(features_dir, [season], files, f"the scored season {season}")
+
+
+def load_run_inputs(mode: str, features_dir: Path, season: str, train_seasons, files: Mapping) -> dict:
+    """The scored season's and the training seasons' feature and lineup rows, read together (two locked reads):
+    {"season": (features, lineups), "training": (features, lineups)}."""
+    features, lineups = locked_read(mode, "features and lineups", lambda: load_feature_tables(
+        features_dir, [season, *train_seasons], files, f"the scored season {season} and the training seasons"))
+    return {"season": season_rows(features, lineups, season),
+            "training": season_rows(features, lineups, train_seasons)}
 
 
 def _check_predictions(frame, keys, step: str) -> list[str]:
@@ -487,7 +556,9 @@ def predict(ctx: ScoringContext, resolved) -> tuple:
         for column in columns:
             merged[column] = pd.to_numeric(aligned[column]).astype(float).to_numpy()
             sources[column] = hook.step
-    missing = [c for c in REQUIRED_PREDICTIONS if c not in merged.columns]
+    withheld = withheld_models(ctx.model_dir)
+    missing = [c for c in REQUIRED_PREDICTIONS if c not in merged.columns
+               and c[len(PREDICTION_PREFIX):] not in withheld]
     if missing:
         raise ScoringError(f"required predictions {missing} were not produced")
     return merged, sources
@@ -499,13 +570,25 @@ def target_records(records) -> list[dict]:
 
 
 def load_outcomes(ctx: ScoringContext) -> tuple:
-    """(season targets aligned to the feature rows, pooled training base rates, access records)."""
+    """(season targets aligned to the feature rows, pooled training base rates, access records).
+
+    One ``foul_lock.load_targets`` read for the scored season and the training seasons; the training targets are kept
+    in ``ctx.cache["training_targets"]`` for the secondary analyses."""
     features_dir = ctx.inputs["features"]
-    frame = foul_lock.load_targets(features_dir, [ctx.season], purpose=f"{RUNNER_VERSION} {ctx.mode}: score {ctx.season}")
+    seasons = [ctx.season, *ctx.split.train_seasons]
+    everything = locked_read(ctx, "targets", lambda: foul_lock.load_targets(
+        features_dir, seasons, purpose=f"{RUNNER_VERSION} {ctx.mode}: score {ctx.season} (with the pooled training "
+                                       "base rate)"))
+    if "season" not in everything.columns:
+        raise ScoringError("the target store lacks the season column")
+    record = dict(everything.attrs.get("foul_lock", {}))
+    labels = everything["season"].astype(str)
+    frame = everything[(labels == ctx.season).to_numpy()]
+    train = everything[labels.isin(ctx.split.train_seasons).to_numpy()].reset_index(drop=True)
+    ctx.cache["training_targets"] = train
     columns = [c for c in TARGETS if c in frame.columns]
     if PRIMARY_TARGET not in columns:
         raise ScoringError(f"targets lack {PRIMARY_TARGET}")
-    season_record = dict(frame.attrs.get("foul_lock", {}))
     frame = _normalize_keys(frame[[*KEYS, *columns]])
     if frame.duplicated(list(KEYS)).any() or len(frame) != len(ctx.features):
         raise ScoringError("targets are not one row per scored possession")
@@ -513,13 +596,13 @@ def load_outcomes(ctx: ScoringContext) -> tuple:
     if (targets["_merge"] != "both").any():
         raise ScoringError("targets do not cover exactly the scored possessions")
     targets = targets.drop(columns="_merge")
-    train = foul_lock.load_targets(features_dir, list(ctx.split.train_seasons),
-                                   purpose=f"{RUNNER_VERSION} {ctx.mode}: pooled training base rate")
+    if sorted(set(train["season"].astype(str))) != sorted(ctx.split.train_seasons):
+        raise ScoringError("the target store does not cover every training season")
     base = {"seasons": list(ctx.split.train_seasons), "rows": int(len(train)),
             "rates": {c: float(train[c].astype(float).mean()) for c in columns if c in train.columns}}
     if not 0.0 < base["rates"].get(PRIMARY_TARGET, float("nan")) < 1.0:
         raise ScoringError("the pooled training base rate is not strictly between 0 and 1")
-    records = {"season": season_record, "training": dict(train.attrs.get("foul_lock", {}))}
+    records = {"season_and_training": record}
     return targets, base, records
 
 
@@ -545,6 +628,10 @@ def run_analyses(ctx: ScoringContext, resolved, output: Path) -> dict:
                 raise ScoringError(f"{hook.step} returned {type(result).__name__}, not a mapping")
             sha = _write_json(step_dir / "result.json", result or {})
             record.update(status="ok", result_sha256=sha)
+        except WithheldPrediction as exc:  # a withheld frozen fit: the step's comparison is withheld, not failed
+            sha = _write_json(step_dir / "result.json", {"withheld": True, "reason": str(exc), "season": ctx.season,
+                                                         "coverage_note": coverage_note(ctx.season)})
+            record.update(status="withheld", reason=str(exc), result_sha256=sha)
         except Exception:
             (step_dir / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
             record.update(status="failed", error=traceback.format_exc().strip().splitlines()[-1])
@@ -649,8 +736,19 @@ def _cached(ctx: ScoringContext, key: str, build: Callable):
 def _p(ctx: ScoringContext, name: str):
     column = f"{PREDICTION_PREFIX}{name}"
     if ctx.predictions is None or column not in ctx.predictions.columns:
+        withheld = _cached(ctx, "withheld_models", lambda: withheld_models(ctx.model_dir))
+        if name in withheld:
+            raise WithheldPrediction(f"the frozen {name} fit was withheld: {withheld[name]}")
         raise ScoringError(f"no frozen predictions for {name}")
     return ctx.predictions[column].to_numpy(dtype=float)
+
+
+def _p_or_withheld(ctx: ScoringContext, name: str):
+    """(predictions, None) or (None, {'withheld': True, 'reason'}) for a withheld frozen fit."""
+    try:
+        return _p(ctx, name), None
+    except WithheldPrediction as exc:
+        return None, {"withheld": True, "reason": str(exc)}
 
 
 def _has(ctx: ScoringContext, name: str) -> bool:
@@ -685,8 +783,12 @@ def _plan(ctx: ScoringContext):
 
 
 def _seasons_guard(seasons) -> list[str]:
+    """``foul_analysis.guard``: the run's lock scope in final runs (no git per summary), ``summarize_guard``
+    otherwise."""
+    from whistle_research import foul_analysis
+
     labels = sorted({str(s) for s in ([seasons] if isinstance(seasons, str) else seasons)})
-    foul_lock.summarize_guard(labels)
+    foul_analysis.guard(labels)
     return labels
 
 
@@ -712,7 +814,7 @@ def tabular_models(ctx: ScoringContext) -> dict:
             if model.calibration and name != "main":
                 raise ScoringError(f"{name} carries a Platt map; only the final main model may")
             models[name] = model
-        missing = sorted({"main", "reference"} - set(models))
+        missing = sorted({"main", "reference"} - set(models) - set(withheld_models(directory)))
         if missing:
             raise ScoringError(f"the model manifest lacks {missing}")
         return models
@@ -780,20 +882,20 @@ def training_rows(ctx: ScoringContext) -> dict:
         import pandas as pd
 
         seasons = list(ctx.split.train_seasons)
-        files = ctx.freeze["features"]["files"]
-        directory = Path(ctx.inputs["features"])
-        frame = load_features(directory, seasons, files, "training-season features for secondary analyses")
-        frame = _normalize_keys(frame[frame["season"].astype(str).isin(seasons)])
-        frame = frame.sort_values(list(KEYS), kind="mergesort").reset_index(drop=True)
-        targets = _normalize_keys(ctx.load_targets(seasons, "training rows for secondary analyses"))
+        tables = ctx.cache.get("training_tables")
+        if tables is None:  # not preloaded (hooks run outside the runner): one locked read per table
+            tables = locked_read(ctx, "training features and lineups", lambda: load_feature_tables(
+                Path(ctx.inputs["features"]), seasons, ctx.freeze["features"]["files"],
+                "the training seasons (secondary analyses)"))
+        frame, lineups = tables
+        targets = ctx.cache.get("training_targets")
+        if targets is None:
+            targets = ctx.load_targets(seasons, "training rows for secondary analyses")
+        targets = _normalize_keys(targets)
         cols = [c for c in TARGETS if c in targets.columns]
         aligned = frame[list(KEYS)].merge(targets[[*KEYS, *cols]], on=list(KEYS), how="left", validate="1:1")
         if aligned[PRIMARY_TARGET].isna().any():
             raise ScoringError("training targets do not cover the training feature rows")
-        lineups = _normalize_keys(load_features(directory, seasons, files, "training-season lineups (analysis I)",
-                                                table=foul_freeze.LINEUP_TABLE))
-        lineups = frame[[*KEYS, "season"]].merge(lineups.drop(columns=[c for c in ("season",) if c in lineups.columns]),
-                                                 on=list(KEYS), how="left", validate="1:1")
         oof_path = Path(ctx.model_dir) / OOF_FILE
         if not oof_path.is_file():
             raise ScoringError(f"the frozen {OOF_FILE} is missing")
@@ -805,6 +907,9 @@ def training_rows(ctx: ScoringContext) -> dict:
 
 
 def _oof(ctx: ScoringContext, name: str):
+    withheld = withheld_models(ctx.model_dir, "oof_withheld")
+    if name in withheld:
+        raise WithheldPrediction(f"the out-of-fold {name} fits were withheld: {withheld[name]}")
     train = training_rows(ctx)
     if train["oof"] is None or name not in train["oof"].columns or train["oof"][name].isna().any():
         raise ScoringError(f"no complete out-of-fold training predictions for {name}")
@@ -865,13 +970,14 @@ def step_secondary_metrics(ctx: ScoringContext) -> dict:
 
     _seasons_guard(ctx.season)
     y, games, base = _y(ctx), _games(ctx), _base_rate(ctx)
-    p_model, p_ref = _p(ctx, "main"), _p(ctx, "reference")
+    p_model = _p(ctx, "main")
+    p_ref, withheld = _p_or_withheld(ctx, "reference")
     threshold, k = _threshold(ctx), _k(ctx)
     out = {"season": ctx.season, "threshold": threshold, "coverage_note": coverage_note(ctx.season),
-           "paired_auc": foul_eval.paired_auc_bootstrap(y, p_model, p_ref, games, k, plan=_plan(ctx)),
-           "delong_sensitivity": foul_eval.delong_test(y, p_model, p_ref),
+           "paired_auc": withheld or foul_eval.paired_auc_bootstrap(y, p_model, p_ref, games, k, plan=_plan(ctx)),
+           "delong_sensitivity": withheld or foul_eval.delong_test(y, p_model, p_ref),
            "model": foul_eval.secondary_metrics(y, p_model, base, threshold=threshold),
-           "reference": foul_eval.secondary_metrics(y, p_ref, base, threshold=threshold)}
+           "reference": withheld or foul_eval.secondary_metrics(y, p_ref, base, threshold=threshold)}
     late = foul_eval.endgame_mask(ctx.features["period"], ctx.features["clock"])
     for name, mask in (("endgame", late), ("other", ~late)):
         if mask.sum() == 0 or y[mask].min() == y[mask].max() or len(set(games[mask])) < 2:
@@ -879,12 +985,13 @@ def step_secondary_metrics(ctx: ScoringContext) -> dict:
             continue
         sub = foul_eval.GameBootstrap(games[mask], foul_eval.subset_stream(k, name))
         out[name] = {"available": True,
-                     "bar_rule_values": foul_eval.bar_test(y[mask], p_model[mask], p_ref[mask], games[mask], base,
-                                                           sub.season_index, plan=sub),
-                     "paired_auc": foul_eval.paired_auc_bootstrap(y[mask], p_model[mask], p_ref[mask], games[mask],
-                                                                  sub.season_index, plan=sub),
+                     "bar_rule_values": withheld or foul_eval.bar_test(y[mask], p_model[mask], p_ref[mask],
+                                                                       games[mask], base, sub.season_index, plan=sub),
+                     "paired_auc": withheld or foul_eval.paired_auc_bootstrap(y[mask], p_model[mask], p_ref[mask],
+                                                                              games[mask], sub.season_index, plan=sub),
                      "model": foul_eval.secondary_metrics(y[mask], p_model[mask], base, threshold=threshold),
-                     "reference": foul_eval.secondary_metrics(y[mask], p_ref[mask], base, threshold=threshold)}
+                     "reference": withheld or foul_eval.secondary_metrics(y[mask], p_ref[mask], base,
+                                                                          threshold=threshold)}
     return out
 
 
@@ -1034,21 +1141,26 @@ def step_families(ctx: ScoringContext) -> dict:
 
     _seasons_guard(ctx.season)
     y, games, base, plan = _y(ctx), _games(ctx), _base_rate(ctx), _plan(ctx)
-    missing = [m for m in FAMILY_MODELS if not _has(ctx, m)]
+    withheld_fits = _cached(ctx, "withheld_models", lambda: withheld_models(ctx.model_dir))
+    missing = [m for m in FAMILY_MODELS if not _has(ctx, m) and m not in withheld_fits]
     if missing:
         raise ScoringError(f"model families without frozen predictions: {missing}")
     out = {"season": ctx.season, "probabilities": "raw for every family and network (main: raw)", "models": {},
            "vs_reference": {}, "pairs": {},
            "bar_note": "the decision category comes only from the pre-selected final main model; these bar "
                        "conditions are descriptive", "coverage_note": coverage_note(ctx.season)}
+    p_ref, ref_withheld = _p_or_withheld(ctx, "reference")
     for name in FAMILY_MODELS:
-        p = _p(ctx, name)
+        p, withheld = _p_or_withheld(ctx, name)
+        if withheld:
+            out["models"][name] = out["vs_reference"][name] = withheld
+            continue
         ll = foul_eval.mean_log_loss(y, p)
         skill = foul_eval.mcfadden(ll, foul_eval.base_rate_log_loss(y, base))
-        vs_ref = foul_analysis.paired_comparison(ctx.season, y, p, _p(ctx, "reference"), games, plan=plan)
+        vs_ref = ref_withheld or foul_analysis.paired_comparison(ctx.season, y, p, p_ref, games, plan=plan)
         out["models"][name] = {"log_loss": ll, "mcfadden": skill, "roc_auc": foul_eval.roc_auc(y, p),
                                "pr_auc": foul_eval.pr_auc(y, p),
-                               "bar_conditions_descriptive": foul_spec.season_conditions(
+                               "bar_conditions_descriptive": ref_withheld or foul_spec.season_conditions(
                                    skill, tuple(vs_ref["interval_95"]))}
         out["vs_reference"][name] = vs_ref
     for a, b in FAMILY_PAIRS:
@@ -1196,6 +1308,17 @@ def step_referees(ctx: ScoringContext) -> dict:
                 ctx.season, _y(ctx), _p(ctx, CREW_PBP_VARIANT), _p(ctx, MAIN_RAW), _games(ctx), plan=_plan(ctx))}}
 
 
+def _crowd(ctx: ScoringContext, seasons) -> object:
+    """Crowd rows of ``seasons`` from one locked read of the training seasons and the scored season (cached)."""
+    directory = ctx.inputs.get("crowd")
+    if directory is None:
+        raise ScoringError("the 'crowd' input (Stage 2 crowd directory) is required")
+    every = sorted({*ctx.split.train_seasons, ctx.season})
+    table = _cached(ctx, "crowd", lambda: locked_read(ctx, "crowd", lambda: load_crowd(Path(directory), every)))
+    wanted = [seasons] if isinstance(seasons, str) else list(seasons)
+    return table[table["season"].astype(str).isin(wanted)].reset_index(drop=True)
+
+
 def load_crowd(directory: Path, seasons) -> object:
     """Rows of ``seasons`` of the Stage 2 crowd table (``foul-crowd-v3``: ``locked/crowd/<season>.pkl``).
 
@@ -1219,20 +1342,17 @@ def step_crowd(ctx: ScoringContext) -> dict:
     import pandas as pd
     from whistle_research import foul_analysis
 
-    directory = ctx.inputs.get("crowd")
-    if directory is None:
-        raise ScoringError("the 'crowd' input (Stage 2 crowd directory) is required")
     train = training_rows(ctx)
     y_train = train["targets"][PRIMARY_TARGET].to_numpy(dtype=float)
     out = {"coverage_note": coverage_note(ctx.season),
            "l2m_training": foul_analysis.crowd_l2m_model(train["seasons"], train["frame"], y_train,
-                                                         load_crowd(Path(directory), train["seasons"]))}
+                                                         _crowd(ctx, train["seasons"]))}
     if ctx.mode == "dev" or ctx.season in L2M_FIT_SETS:
         types = L2M_FIT_SETS.get(ctx.season, tuple(foul_spec.GAME_TYPES))
         mask = ctx.features["game_type"].astype(str).isin(types).to_numpy()
         frame = ctx.features[mask].reset_index(drop=True)
         out["l2m_scored"] = {**foul_analysis.crowd_l2m_model(ctx.season, frame, _y(ctx)[mask],
-                                                             load_crowd(Path(directory), ctx.season)),
+                                                             _crowd(ctx, ctx.season)),
                              "fit_set_game_types": list(types),
                              **({"note": "development code path"} if ctx.mode == "dev" else {})}
     else:
@@ -1282,8 +1402,15 @@ def step_learning_curve(ctx: ScoringContext) -> dict:
     expected = len(foul_model.LC_FRACTIONS) * len(foul_model.LC_SEEDS)
     if len(points) != expected:
         raise ScoringError(f"{len(points)} learning-curve models, {expected} declared")
+    substitutions = {}
+    for name, model in tabular_models(ctx).items():
+        if name.startswith("lc:") and model.kind == "tree":
+            frame = model_frame(ctx, model)
+            substitutions[name] = foul_analysis.nan_as_zero_report(model.estimator, frame[list(model.design)],
+                                                                   games=_games(ctx))
     return {"points": points, "fit": foul_analysis.learning_curve(ctx.season, pd.DataFrame(points), k=_k(ctx)),
-            "n_unit": "training possessions", "coverage_note": coverage_note(ctx.season)}
+            "n_unit": "training possessions", "missing_value_handling": substitutions,
+            "coverage_note": coverage_note(ctx.season)}
 
 
 def step_calibration(ctx: ScoringContext) -> dict:
@@ -1306,17 +1433,20 @@ def step_playoffs_alone(ctx: ScoringContext) -> dict:
         raise ScoringError(f"{ctx.season} has no playoff rows")
     frame = ctx.features[mask].reset_index(drop=True)
     y, games = _y(ctx)[mask], _games(ctx)[mask]
-    p_model, p_ref = _p(ctx, "main")[mask], _p(ctx, "reference")[mask]
+    p_model = _p(ctx, "main")[mask]
+    p_ref, withheld = _p_or_withheld(ctx, "reference")
+    p_ref = None if p_ref is None else p_ref[mask]
     _seasons_guard(ctx.season)
     stream = foul_eval.subset_stream(_k(ctx), "playoffs")
     plan = foul_eval.GameBootstrap(games, stream)
     threshold = _threshold(ctx)
     return {"note": "descriptive; not a bar test", "coverage_note": PLAYOFF_GAP_2025_26,
             "games": int(len(set(games))), "rows": int(mask.sum()),
-            "bar_rule_values": foul_eval.bar_test(y, p_model, p_ref, games, _base_rate(ctx), stream, plan=plan),
-            "paired_auc": foul_eval.paired_auc_bootstrap(y, p_model, p_ref, games, stream, plan=plan),
+            "bar_rule_values": withheld or foul_eval.bar_test(y, p_model, p_ref, games, _base_rate(ctx), stream,
+                                                              plan=plan),
+            "paired_auc": withheld or foul_eval.paired_auc_bootstrap(y, p_model, p_ref, games, stream, plan=plan),
             "model": foul_eval.secondary_metrics(y, p_model, _base_rate(ctx), threshold=threshold),
-            "reference": foul_eval.secondary_metrics(y, p_ref, _base_rate(ctx), threshold=threshold),
+            "reference": withheld or foul_eval.secondary_metrics(y, p_ref, _base_rate(ctx), threshold=threshold),
             "calibration": foul_analysis.calibration_report(ctx.season, y, p_model, _base_rate(ctx), frame["period"],
                                                             frame["clock"], threshold=threshold)}
 
@@ -1358,14 +1488,47 @@ def _attempt_marker(season: str) -> Path:
     return foul_freeze._repo_root() / ATTEMPTS_RELDIR / (season + ".json")
 
 
-def check_ledger(season: str, *, remote: bool) -> dict:
-    """Refuse if ``season`` was ever scored (working tree, HEAD, origin/main) or the ledger is uncommitted."""
+def _ledger_history() -> dict:
+    """{commit: entries} for every committed version of the ledger reachable from any local ref or reflog entry (a
+    reset, stash or checkout cannot hide a scoring that was committed in this checkout). Refuses if git cannot tell."""
+    listed = foul_freeze._git("log", "--all", "--reflog", "--format=%H", "--", LEDGER_RELPATH)
+    if listed is None:
+        raise RunnerRefusal("git cannot list the committed versions of the scoring ledger")
+    history = {}
+    for commit in dict.fromkeys(filter(None, listed.split())):
+        if foul_freeze._git("cat-file", "-e", f"{commit}:{LEDGER_RELPATH}") is None:
+            continue  # the commit deleted the file; its parent version is listed too
+        data = foul_freeze._git("cat-file", "blob", f"{commit}:{LEDGER_RELPATH}", binary=True)
+        if data is None:
+            raise RunnerRefusal(f"git cannot read the ledger at {commit}")
+        history[commit] = _parse_ledger(data, f"commit {commit[:12]}")
+    return history
+
+
+def freeze_pin_problems(entries, freeze: Mapping) -> list[str]:
+    """Ledger entries that were not made under ``freeze`` ({manifest_sha256, tag_commit[, spec_sha256]}): one freeze
+    scores both test seasons and the prospective season (spec section 12: no re-freeze)."""
+    problems = []
+    for entry in entries:
+        for key in FREEZE_KEYS:
+            if key in freeze and (key in entry or key != "spec_sha256") and entry.get(key) != freeze[key]:
+                problems.append(f"{entry.get('event')} {entry.get('season')}: {key} {entry.get(key)!r} differs from "
+                                f"the verified freeze ({freeze[key]!r})")
+    return problems
+
+
+def check_ledger(season: str, *, remote: bool, freeze: Mapping | None = None) -> dict:
+    """Refuse if ``season`` was ever scored (working tree, HEAD, any committed version reachable from a local ref or
+    reflog, origin/main) or the ledger is uncommitted; with ``freeze``, also refuse if any entry was made under
+    another freeze."""
     path = ledger_path()
     local = path.read_bytes() if path.is_file() else None
     head = _committed("HEAD")
     if local != head:
         raise RunnerRefusal("the scoring ledger has uncommitted changes; commit it before scoring")
     sources = {"working_tree": _parse_ledger(local, "the working tree"), "HEAD": _parse_ledger(head, "HEAD")}
+    for commit, entries in _ledger_history().items():
+        sources[f"commit {commit[:12]}"] = entries
     if remote:  # a fresh hardened clone of origin's branch tip, never this checkout's refs or configuration
         try:
             found, data = foul_freeze.remote_branch_blob(LEDGER_REMOTE_BRANCH, LEDGER_RELPATH)
@@ -1380,8 +1543,42 @@ def check_ledger(season: str, *, remote: bool) -> dict:
                                 "each test season is scored exactly once")
     if _attempt_marker(season).exists():
         raise RunnerRefusal(f"an attempt marker for {season} exists ({ATTEMPTS_RELDIR}); it was already scored")
+    if freeze is not None:
+        problems = sorted({p for entries in sources.values() for p in freeze_pin_problems(entries, freeze)})
+        if problems:
+            raise RunnerRefusal(f"the ledger records scoring under another freeze: {problems[:5]}")
     return {"ledger_sha256": hashlib.sha256(local).hexdigest() if local is not None else None,
-            "entries": len(sources["working_tree"])}
+            "entries": len(sources["working_tree"]), "committed_versions_checked": len(sources) - 2 - int(remote)}
+
+
+def _git_identity() -> list[str]:
+    """``-c`` settings naming the commit identity: the checkout's own (local configuration) if set, else
+    ``RUNNER_GIT_IDENTITY``; commit signing and hooks are off for these machine commits."""
+    settings = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+    name, email = foul_freeze._git("config", "--get", "user.name"), foul_freeze._git("config", "--get", "user.email")
+    if not (name and name.strip() and email and email.strip()):
+        settings += ["-c", f"user.name={RUNNER_GIT_IDENTITY[0]}", "-c", f"user.email={RUNNER_GIT_IDENTITY[1]}"]
+    return settings
+
+
+def commit_paths(paths, message: str) -> str:
+    """Commit exactly ``paths`` (repository-relative; nothing else staged is included) with the hardened git;
+    returns the new commit id. Raises ``RunnerRefusal`` on any git failure."""
+    paths = [str(p) for p in paths]
+    if foul_freeze._git("add", "--", *paths) is None:
+        raise RunnerRefusal(f"git add failed for {paths}")
+    if foul_freeze._git(*_git_identity(), "commit", "--no-verify", "--quiet", "-m", message, "--only", "--",
+                        *paths) is None:
+        raise RunnerRefusal(f"git commit failed for {paths}")
+    head = foul_freeze._git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if head is None:
+        raise RunnerRefusal("git cannot resolve the new commit")
+    return head.strip()
+
+
+def _marker_rel(season: str) -> str:
+    """Repository-relative path of the runner's attempt marker of ``season``."""
+    return foul_freeze.repo_relative(_attempt_marker(season))
 
 
 def append_ledger(entry: Mapping) -> str:
@@ -1443,11 +1640,23 @@ def _verified_manifest(canonical: Path) -> tuple[dict, dict, bytes]:
     return json.loads(data.decode("utf-8")), report, data
 
 
+def withheld_models(model_dir, key: str = "withheld") -> dict:
+    """{name: reason} of the fit-all manifest's withheld fits (logistic or reference nonconvergence; spec 6, 10F);
+    ``key="oof_withheld"``: withheld out-of-fold predictions."""
+    try:
+        manifest = json.loads((Path(model_dir) / TABULAR_MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    withheld = manifest.get(key) or {}
+    return {str(k): str(v) for k, v in withheld.items()} if isinstance(withheld, Mapping) else {}
+
+
 def frozen_inputs_problems(model_dir, inputs: Mapping) -> list[str]:
     """Everything a one-shot scoring needs, checked before anything is read (fail closed; also at freeze time):
-    every non-sequence registry model in the fit-all manifest, the five sequence networks, the threshold and
-    out-of-fold files (with every out-of-fold variant column and the calibrated main column), and the sequence,
-    crowd and metadata inputs (the sequence and crowd inputs must be the bound Stage 2 runs)."""
+    every non-sequence registry model in the fit-all manifest (or, for the logistic and reference fits only, a
+    recorded withheld entry), the five sequence networks, the threshold and out-of-fold files (with every out-of-fold
+    variant column that was not withheld and the calibrated main column), and the sequence, crowd and metadata inputs
+    (their binding to the committed Stage 1/Stage 2 hashes is ``stage2_binding_problems``)."""
     import pandas as pd
     from whistle_research import foul_model
 
@@ -1458,7 +1667,13 @@ def frozen_inputs_problems(model_dir, inputs: Mapping) -> list[str]:
         listed = set(manifest.get("models", {}))
     except (OSError, ValueError) as exc:
         return [f"the model manifest is unreadable: {exc}"]
-    missing = [n for n in foul_model.default_variant_names() if n not in listed]
+    withheld = withheld_models(directory)
+    oof_withheld = withheld_models(directory, "oof_withheld")
+    wrongly = sorted(n for n in {**withheld, **oof_withheld} if n not in foul_model.VARIANTS
+                     or foul_model.variant(n).kind not in WITHHOLDABLE_KINDS)
+    if wrongly:
+        problems.append(f"only logistic and reference fits may be withheld, not {wrongly}")
+    missing = [n for n in foul_model.default_variant_names() if n not in listed and n not in withheld]
     if missing:
         problems.append(f"the fit-all manifest lacks registry models {missing}")
     for name in foul_model.SEQUENCE_VARIANTS:
@@ -1472,7 +1687,8 @@ def frozen_inputs_problems(model_dir, inputs: Mapping) -> list[str]:
         problems.append(f"{OOF_FILE} is missing")
     else:
         columns = set(pd.read_pickle(oof_path).columns)
-        lacking = [n for n in (*foul_model.OOF_VARIANTS, "main@calibrated") if n not in columns]
+        lacking = [n for n in (*foul_model.OOF_VARIANTS, "main@calibrated") if n not in columns
+                   and n not in withheld and n not in oof_withheld]
         if lacking:
             problems.append(f"{OOF_FILE} lacks out-of-fold columns {lacking}")
     for name in REQUIRED_INPUTS:
@@ -1481,9 +1697,31 @@ def frozen_inputs_problems(model_dir, inputs: Mapping) -> list[str]:
     return problems
 
 
+WITHHOLDABLE_KINDS = ("logistic", "reference")
+
+
+def metadata_binding_problems(path) -> list[str]:
+    """Spec section 2 (owner crew rule): the 'metadata' input must be byte-identical to the bound Stage 1
+    ``game_metadata.csv`` (its sha256 equals the Stage 1 receipt's output entry)."""
+    if path is None:
+        return []
+    target = Path(path)
+    if target.is_dir():
+        target = target / METADATA_FILE
+    try:
+        receipt = json.loads((foul_freeze._repo_root() / STAGE1_RECEIPT_RELPATH).read_text(encoding="utf-8"))
+        expected = receipt["outputs"][METADATA_FILE]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return [f"the Stage 1 receipt does not bind {METADATA_FILE}: {exc!r}"]
+    if not target.is_file() or foul_freeze.sha256_file(target) != expected:
+        return [f"the 'metadata' input is not the bound Stage 1 {METADATA_FILE} ({STAGE1_RECEIPT_RELPATH})"]
+    return []
+
+
 def stage2_binding_problems(features_dir, inputs: Mapping) -> list[str]:
     """Spec section 3: the feature directory, the sequence store and the crowd table must be the bound Stage 2 runs
-    (their receipts' sha256 equal the committed alignment report's)."""
+    (their receipts' sha256 equal the committed alignment report's); the metadata input must be the bound Stage 1
+    ``game_metadata.csv`` (``metadata_binding_problems``)."""
     from whistle_research import foul_model
 
     problems = []
@@ -1500,7 +1738,54 @@ def stage2_binding_problems(features_dir, inputs: Mapping) -> list[str]:
         target = Path(path) / relpath
         if not target.is_file() or foul_freeze.sha256_file(target) != binding.get(key):
             problems.append(f"the '{name}' input is not the bound Stage 2 run ({key})")
+    return problems + metadata_binding_problems(inputs.get("metadata"))
+
+
+def model_binding_problems(model_dir, *, split: str = MODEL_SPLIT_NAMES["final"],
+                           train_seasons=FINAL_TRAIN_SEASONS) -> list[str]:
+    """Every frozen model must come from ``foul_model fit-all --split real`` / ``foul_seqmodel final --split real``
+    and be trained on exactly ``train_seasons``: the fit-all manifest's split, each registry model's sidecar
+    (bytes checked against the manifest) and each network's sidecar (``model.json``). Read from JSON only (no pickle
+    is loaded); the runner re-checks the loaded models at scoring time."""
+    directory = Path(model_dir)
+    expected = sorted(str(s) for s in train_seasons)
+    try:
+        manifest = json.loads((directory / TABULAR_MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"the model manifest is unreadable: {exc}"]
+    problems = []
+    if manifest.get("split") != split:
+        problems.append(f"the models were fitted under split {manifest.get('split')!r}, not {split!r}")
+    for name, entry in sorted((manifest.get("models") or {}).items()):
+        sidecar = directory / TABULAR_SUBDIR / str((entry or {}).get("sidecar"))
+        try:
+            ok = sidecar.is_file() and foul_freeze.sha256_file(sidecar) == entry.get("sidecar_sha256")
+            seasons = sorted(json.loads(sidecar.read_text(encoding="utf-8")).get("train", {}).get("seasons") or []) \
+                if ok else None
+        except (OSError, ValueError, AttributeError):
+            ok, seasons = False, None
+        if not ok:
+            problems.append(f"{name}: the sidecar is missing or differs from the model manifest")
+        elif seasons != expected:
+            problems.append(f"{name} was trained on {seasons}, not {expected}")
+    for network in NETWORKS:
+        sidecar = directory / SEQUENCE_DIR / network / "model.json"
+        try:
+            training = json.loads(sidecar.read_text(encoding="utf-8")).get("training") or {}
+        except (OSError, ValueError, AttributeError):
+            problems.append(f"{SEQUENCE_DIR}/{network}: model.json is missing or unreadable")
+            continue
+        if sorted(training.get("seasons") or []) != expected:
+            problems.append(f"{SEQUENCE_DIR}/{network} was trained on {training.get('seasons')}, not {expected}")
     return problems
+
+
+def freeze_binding_problems(model_dir, features_dir, inputs: Mapping) -> list[str]:
+    """Checked when the freeze manifest is built and by ``foul_freeze.verify_report`` (before the irreversible tag
+    and before every scoring): the Stage 1/Stage 2 input bindings and the frozen models' split and training seasons
+    (review finding L-6)."""
+    return (stage2_binding_problems(features_dir, {"features": features_dir, **dict(inputs)})
+            + model_binding_problems(model_dir))
 
 
 REQUIRED_INPUTS = ("sequences", "crowd", "metadata")
@@ -1508,15 +1793,21 @@ REQUIRED_INPUTS = ("sequences", "crowd", "metadata")
 
 def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
     """Score one season exactly once: refusals and the completeness preflight, then the attempt marker and the
-    ``scoring_started`` ledger entry BEFORE any feature, lineup or target of the season is read, then the run."""
+    ``scoring_started`` ledger entry (committed) BEFORE any feature, lineup or target of the season is read, then the
+    run under the lock state evaluated before the marker."""
+    from whistle_research import foul_analysis
+
     foul_guard.install()
     violations_before, access_before = len(foul_guard.violations()), len(foul_lock.access_log())
+    retries_before = len(_RETRIES)
     started_at, clock = _now(), time.perf_counter()
     output, output_rel = _repo_output(output)
     canonical = _refuse_unless_canonical(freeze_manifest)
     check_ledger(season, remote=False)
     manifest, report, manifest_bytes = _verified_manifest(canonical)
-    ledger_state = check_ledger(season, remote=True)
+    freeze = {"manifest_sha256": report["manifest_sha256"], "tag_commit": report["tag_commit"],
+              "spec_sha256": manifest["spec"]["spec_sha256"]}
+    ledger_state = check_ledger(season, remote=True, freeze=freeze)
     resolved = preflight(PREDICTOR_HOOKS, ANALYSIS_HOOKS, final=True)
     stale = foul_freeze.loaded_module_problems(manifest)
     if stale:
@@ -1527,7 +1818,8 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
     model_dir = foul_freeze.repo_path(manifest["models"]["dir"])
     features_dir = foul_freeze.repo_path(manifest["features"]["dir"])
     inputs = {"features": features_dir, **{k: foul_freeze.repo_path(v["path"]) for k, v in manifest["inputs"].items()}}
-    missing = frozen_inputs_problems(model_dir, manifest["inputs"]) + stage2_binding_problems(features_dir, inputs)
+    missing = (frozen_inputs_problems(model_dir, manifest["inputs"])
+               + freeze_binding_problems(model_dir, features_dir, {k: v for k, v in inputs.items() if k != "features"}))
     if missing:
         raise RunnerRefusal(f"frozen inputs are incomplete or unbound: {missing}")
     unclean = foul_freeze.clean_tag_checkout_problems(extra_allowed=(LEDGER_RELPATH, ATTEMPTS_RELDIR, output_rel,
@@ -1537,29 +1829,39 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
         raise RunnerRefusal(f"scoring runs from a clean checkout of the freeze tag: {unclean}")
     split = final_split(season)
     attempt = uuid.uuid4().hex
-    common = {"season": season, "attempt_id": attempt, "runner_version": RUNNER_VERSION, "mode": mode,
-              "manifest_sha256": report["manifest_sha256"], "tag_commit": report["tag_commit"],
-              "spec_sha256": manifest["spec"]["spec_sha256"], "output": output_rel}
+    common = {"season": season, "attempt_id": attempt, "runner_version": RUNNER_VERSION, "mode": mode, **freeze,
+              "output": output_rel}
     output.mkdir(parents=True)
     entry = {"event": "scoring_started", **common, "at_utc": _now()}
     marker = _attempt_marker(season)
     marker.parent.mkdir(parents=True, exist_ok=True)
     with marker.open("x", encoding="utf-8") as stream:  # exclusive: a concurrent or repeated run fails here
-        json.dump(_jsonable(entry), stream, indent=2, sort_keys=True)
+        json.dump(_jsonable({**entry, "pid": os.getpid()}), stream, indent=2, sort_keys=True)
         stream.write("\n")
     started = {"ledger_sha256": append_ledger(entry), "at_utc": entry["at_utc"]}
-    ctx = None
+    ctx, scope, commits = None, None, {}
     try:
-        load_start = time.perf_counter()
-        features, lineups = load_season_inputs(features_dir, season, manifest["features"]["files"])
-        load_seconds = round(time.perf_counter() - load_start, 3)
-        ctx = ScoringContext(mode=mode, season=season, split=split, model_dir=model_dir, inputs=inputs,
-                             features=features, lineups=lineups, freeze=manifest)
-        run = _execute(ctx, resolved, output)
+        # Committed before any row is read: a reset of the working tree cannot hide the start (review finding L-8).
+        commits["scoring_started"] = commit_paths([LEDGER_RELPATH, _marker_rel(season)],
+                                                  f"foul-runner: scoring_started {season} ({attempt})")
+        with foul_analysis.lock_scope(lock) as scope:
+            load_start = time.perf_counter()
+            tables = load_run_inputs(mode, features_dir, season, split.train_seasons, manifest["features"]["files"])
+            features, lineups = tables["season"]
+            ctx = ScoringContext(mode=mode, season=season, split=split, model_dir=model_dir, inputs=inputs,
+                                 features=features, lineups=lineups, freeze=manifest, lock_state=lock,
+                                 cache={"training_tables": tables["training"]})
+            ctx.cache["sequence_store"] = locked_read(mode, "sequences", lambda: _load_sequence_store(ctx))
+            load_seconds = round(time.perf_counter() - load_start, 3)
+            run = _execute(ctx, resolved, output)
     except BaseException as exc:  # the season stays scored, with the failure on record
         append_ledger({"event": "scoring_completed", **common, "at_utc": _now(), "status": "aborted",
                        "error": f"{type(exc).__name__}: {exc}", "output_files": _output_hashes(output),
                        "failed_steps": [], "integrity_problems": []})
+        try:
+            commit_paths([LEDGER_RELPATH], f"foul-runner: scoring_completed {season} aborted ({attempt})")
+        except RunnerRefusal:
+            pass  # the entry is in the working tree; check_ledger refuses until it is committed
         raise
     run["started"] = started
     problems = _integrity(ctx, violations_before, access_before, run["predictions"]["access_index"])
@@ -1575,35 +1877,62 @@ def _score_season(season: str, freeze_manifest, output, *, mode: str) -> dict:
         problems.append(f"imported modules differ from the frozen bytes: {stale}")
     failed = sorted(k for k, v in run["steps"].items() if v["status"] == "failed")
     status = "invalid" if problems else ("completed_with_failures" if failed else "completed")
+    access = foul_lock.access_log()[access_before:]
     receipt = {
         "runner_version": RUNNER_VERSION, "mode": mode, "status": status, "season": season,
         "attempt_id": attempt, "split": split.as_dict(), "started_at_utc": started_at, "completed_at_utc": _now(),
         "coverage_note": coverage_note(season),
         "freeze": {"manifest": foul_freeze.MANIFEST_RELPATH, "manifest_sha256": report["manifest_sha256"],
                    "tag": foul_freeze.FREEZE_TAG, "tag_commit": report["tag_commit"],
+                   "spec_sha256": freeze["spec_sha256"],
                    "verify_checks": {k: v["ok"] for k, v in report["checks"].items()}},
-        "lock": {k: lock[k] for k in ("lock_version", "phase_in_force", "locked_seasons", "repo_head")},
-        "ledger_before": ledger_state, "hooks": hook_table(), "secondary_analyses": secondary_analysis_list(),
+        "lock": {**{k: lock[k] for k in ("lock_version", "phase_in_force", "locked_seasons", "repo_head")},
+                 "evaluated_before_marker": lock.get("checked_at_utc"),
+                 "locked_reads": len(access),
+                 "lock_evaluations_after_marker": sum(1 for r in access if r.get("lock_evaluated")),
+                 "summaries_served_by_run_scope": scope["checks"] if scope else 0,
+                 "retries": _RETRIES[retries_before:]},
+        "ledger_before": ledger_state, "commits": commits, "hooks": hook_table(),
+        "secondary_analyses": secondary_analysis_list(),
         "inputs": {k: _display(v) for k, v in inputs.items()}, "model_dir": _display(model_dir),
+        "withheld_models": withheld_models(model_dir),
         **run, "failed_steps": failed, "integrity_problems": problems,
         "timing_seconds": {**run["timing_seconds"], "load_inputs": load_seconds,
                            "total": round(time.perf_counter() - clock, 3)},
-        "libraries": foul_freeze.library_versions(),
+        "libraries": foul_freeze.library_versions(), "threads": _thread_record(),
         "output_files": _output_hashes(output),
     }
     if mode == "prospective":
         primary = run["steps"].get(PRIMARY_STEP, {})
-        receipt["prospective_state"] = (prospective_state(json.loads((output / PRIMARY_STEP / "result.json")
-                                                                     .read_text(encoding="utf-8")))
-                                        if primary.get("status") == "ok" else {"state": "withheld",
-                                                                                "reason": "primary step failed"})
+        result = (json.loads((output / PRIMARY_STEP / "result.json").read_text(encoding="utf-8"))
+                  if primary.get("status") in ("ok", "withheld") else {})
+        receipt["prospective_state"] = (prospective_state(result) if primary.get("status") == "ok"
+                                        and not result.get("withheld") else
+                                        {"state": "withheld", "reason": result.get("reason") or "primary step failed"})
         receipt["output_files"] = _output_hashes(output)
     receipt_sha = _write_json(output / "receipt.json", receipt)
     append_ledger({"event": "scoring_completed", **common, "at_utc": _now(), "status": status,
                    "receipt_sha256": receipt_sha, "output_files": receipt["output_files"], "failed_steps": failed,
                    "integrity_problems": problems,
                    **({"prospective_state": receipt["prospective_state"]} if mode == "prospective" else {})})
+    try:
+        receipt["ledger_commit"] = commit_paths([LEDGER_RELPATH],
+                                                f"foul-runner: scoring_completed {season} {status} ({attempt})")
+    except RunnerRefusal as exc:  # nothing is lost: the entry is in the working tree; commit it by hand
+        receipt["ledger_commit"] = f"not committed: {exc}"
     return receipt
+
+
+def _load_sequence_store(ctx: ScoringContext):
+    """The scored season's event store (one locked read), for ``foul_seqmodel.predict_frozen``."""
+    from whistle_research import foul_seqmodel, foul_sequences
+
+    sequences = ctx.inputs.get("sequences")
+    if sequences is None:
+        raise ScoringError("the 'sequences' input (Stage 2 sequence store) is required")
+    return foul_sequences.SequenceStore.load(Path(sequences), [str(ctx.season)],
+                                             f"{foul_seqmodel.SEQMODEL_VERSION}: event history of the scored season "
+                                             f"{ctx.season}", verify=True)
 
 
 def score(season: str, freeze_manifest, output) -> dict:
@@ -1677,14 +2006,22 @@ def score_prospective(freeze_manifest, output) -> dict:
 
 # --- decision ------------------------------------------------------------------------
 
-def completed_primary(entries: list[dict]) -> dict:
-    """{season: primary result} for each test season scored once and completed; hashes checked."""
+def completed_primary(entries: list[dict], freeze: Mapping | None = None) -> dict:
+    """{season: primary result} for each test season scored once and completed; hashes checked. With ``freeze``
+    ({manifest_sha256, tag_commit}: the currently verified freeze), both seasons' entries must carry it."""
     results = {}
     for season in TEST_SEASONS:
         started = [e for e in entries if e.get("season") == season and e["event"] == "scoring_started"]
         done = [e for e in entries if e.get("season") == season and e["event"] == "scoring_completed"]
+        if len(started) == 1 and not done:
+            raise RunnerRefusal(f"{season} has a scoring_started entry but no scoring_completed entry: if its scoring "
+                                f"process ended without one (hard kill), record that with --abandon {season}")
         if len(started) != 1 or len(done) != 1 or done[0].get("attempt_id") != started[0].get("attempt_id"):
             raise RunnerRefusal(f"{season} does not have exactly one completed scoring")
+        if freeze is not None:
+            pinned = freeze_pin_problems([*started, *done], freeze)
+            if pinned:
+                raise RunnerRefusal(f"{season} was not scored under the verified freeze: {pinned}")
         if done[0].get("status") == "invalid":
             raise RunnerRefusal(f"the {season} scoring is marked invalid")
         if done[0].get("status") == "aborted" or PRIMARY_STEP in (done[0].get("failed_steps") or []):
@@ -1695,12 +2032,16 @@ def completed_primary(entries: list[dict]) -> dict:
         path = foul_freeze.repo_path(done[0]["output"]) / rel
         if expected is None or not path.is_file() or foul_freeze.sha256_file(path) != expected:
             raise RunnerRefusal(f"the {season} primary result is missing or differs from its ledger hash")
-        results[season] = json.loads(path.read_text(encoding="utf-8"))
+        result = json.loads(path.read_text(encoding="utf-8"))
+        if result.get("withheld"):  # the reference fit was withheld (nonconvergence): the comparison is withheld
+            results[season] = {"withheld": True, "reason": result.get("reason") or "primary comparison withheld"}
+            continue
+        results[season] = result
     return results
 
 
 def decide(freeze_manifest, output) -> dict:
-    """Record the bar decision across both test seasons, once."""
+    """Record the bar decision across both test seasons, once (both scored under the currently verified freeze)."""
     foul_guard.install()
     output, output_rel = _repo_output(output)
     canonical = _refuse_unless_canonical(freeze_manifest)
@@ -1710,7 +2051,9 @@ def decide(freeze_manifest, output) -> dict:
     if any(e["event"] == "decision_recorded" for e in entries):
         raise RunnerRefusal("a decision is already recorded")
     manifest, report, _ = _verified_manifest(canonical)
-    per_season = completed_primary(entries)
+    freeze = {"manifest_sha256": report["manifest_sha256"], "tag_commit": report["tag_commit"],
+              "spec_sha256": manifest["spec"]["spec_sha256"]}
+    per_season = completed_primary(entries, freeze)
     func = _resolve(Hook("decision", DECISION_HOOK, ("8",)), final=True)
     stale = foul_freeze.loaded_module_problems(manifest)
     if stale:
@@ -1721,11 +2064,77 @@ def decide(freeze_manifest, output) -> dict:
         raise ScoringError("the decision hook did not return a mapping")
     sha = _write_json(output / "decision.json", {"runner_version": RUNNER_VERSION, "decided_at_utc": _now(),
                                                   "manifest_sha256": report["manifest_sha256"],
-                                                  "tag_commit": report["tag_commit"], "decision": result})
+                                                  "tag_commit": report["tag_commit"], "decision": result,
+                                                  "threads": _thread_record()})
     append_ledger({"event": "decision_recorded", "season": None, "runner_version": RUNNER_VERSION, "at_utc": _now(),
                    "manifest_sha256": report["manifest_sha256"], "tag_commit": report["tag_commit"],
                    "output": output_rel, "decision_sha256": sha})
+    try:
+        commit_paths([LEDGER_RELPATH], "foul-runner: decision_recorded")
+    except RunnerRefusal:
+        pass  # the entry is in the working tree; commit it by hand
     return result
+
+
+def _runner_process_alive(pid) -> bool:
+    """True when process ``pid`` may still be a runner (alive and its command line names foul_runner, or unknown)."""
+    import subprocess
+
+    try:
+        pid = int(pid)
+        os.kill(pid, 0)
+    except (TypeError, ValueError):
+        return False
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    try:
+        done = subprocess.run(["/bin/ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True,
+                              timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    if done.returncode != 0:  # ps -p exits non-zero when there is no such process
+        return False
+    return "foul_runner" in done.stdout
+
+
+def abandon(season: str) -> dict:
+    """Record a scoring whose process ended without a ``scoring_completed`` entry (hard kill, power loss) as aborted.
+
+    Refuses unless the committed ledger holds exactly one ``scoring_started`` and no ``scoring_completed`` entry for
+    ``season``, its attempt marker exists with the same attempt id, and the process that wrote it is no longer running
+    a runner. The appended ``scoring_completed`` entry (status ``aborted``) withholds the season's comparison; the
+    season is never rescored (review finding R8)."""
+    foul_guard.install()
+    if season not in TEST_SEASONS and season != PROSPECTIVE_SEASON:
+        raise RunnerRefusal(f"{season} is not a scored season")
+    if _committed("HEAD") != (ledger_path().read_bytes() if ledger_path().is_file() else None):
+        raise RunnerRefusal("the scoring ledger has uncommitted changes; commit it first")
+    entries = ledger_entries()
+    started = [e for e in entries if e.get("season") == season and e["event"] == "scoring_started"]
+    done = [e for e in entries if e.get("season") == season and e["event"] == "scoring_completed"]
+    if len(started) != 1 or done:
+        raise RunnerRefusal(f"{season} has no single unfinished scoring to abandon")
+    marker = _attempt_marker(season)
+    try:
+        record = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise RunnerRefusal(f"the attempt marker of {season} is missing or unreadable") from None
+    if record.get("attempt_id") != started[0].get("attempt_id"):
+        raise RunnerRefusal("the attempt marker and the ledger name different attempts")
+    if _runner_process_alive(record.get("pid")):
+        raise RunnerRefusal(f"process {record.get('pid')} (the scoring run) may still be running; wait for it")
+    common = {k: started[0].get(k) for k in ("season", "attempt_id", "runner_version", "mode", *FREEZE_KEYS, "output")}
+    output = foul_freeze.repo_path(started[0]["output"]) if started[0].get("output") else None
+    entry = {"event": "scoring_completed", **common, "at_utc": _now(), "status": "aborted", "abandoned": True,
+             "error": "scoring started but never completed (the scoring process ended without a scoring_completed "
+                      "entry; recorded with --abandon)",
+             "output_files": _output_hashes(output) if output is not None and output.is_dir() else {},
+             "failed_steps": [], "integrity_problems": []}
+    sha = append_ledger(entry)
+    commit = commit_paths([LEDGER_RELPATH], f"foul-runner: scoring_completed {season} aborted (abandoned)")
+    return {"season": season, "status": "aborted", "ledger_sha256": sha, "commit": commit}
 
 
 # --- development run -------------------------------------------------------------------
@@ -1765,11 +2174,13 @@ def run_dev(model_dir, features_dir, output, *, inputs: Mapping | None = None,
     snapshot = _dev_snapshot(model_dir, features_dir, extra)
     output.mkdir(parents=True)
     load_start = time.perf_counter()
-    features, lineups = load_season_inputs(features_dir, DEV_SPLIT.score_season, snapshot["features"]["files"])
+    tables = load_run_inputs("dev", features_dir, DEV_SPLIT.score_season, DEV_SPLIT.train_seasons,
+                             snapshot["features"]["files"])
+    features, lineups = tables["season"]
     load_seconds = round(time.perf_counter() - load_start, 3)
     ctx = ScoringContext(mode="dev", season=DEV_SPLIT.score_season, split=DEV_SPLIT, model_dir=model_dir,
                          inputs={"features": features_dir, **extra}, features=features, lineups=lineups,
-                         freeze=snapshot)
+                         freeze=snapshot, cache={"training_tables": tables["training"]})
     run = _execute(ctx, resolved, output)
     problems = _integrity(ctx, violations_before, access_before, run["predictions"]["access_index"])
     failed = sorted(k for k, v in run["steps"].items() if v["status"] == "failed")
@@ -1783,10 +2194,18 @@ def run_dev(model_dir, features_dir, output, *, inputs: Mapping | None = None,
         **run, "failed_steps": failed, "integrity_problems": problems,
         "timing_seconds": {**run["timing_seconds"], "load_inputs": load_seconds,
                            "total": round(time.perf_counter() - clock, 3)},
-        "output_files": _output_hashes(output),
+        "lock": {"locked_reads": len(foul_lock.access_log()[access_before:]),
+                 "lock_evaluations": sum(1 for r in foul_lock.access_log()[access_before:] if r.get("lock_evaluated"))},
+        "threads": _thread_record(), "output_files": _output_hashes(output),
     }
     _write_json(output / "receipt.json", receipt)
     return receipt
+
+
+def _thread_record() -> dict:
+    from whistle_research import foul_model
+
+    return foul_model.thread_record()
 
 
 # --- CLI ---------------------------------------------------------------------------------
@@ -1826,6 +2245,8 @@ def main(argv=None) -> int:
     mode.add_argument("--status", action="store_true", help="print the ledger and the freeze verification")
     mode.add_argument("--prospective", action="store_true",
                       help="score 2026-27 once from the verified prospective registry (clean freeze-tag checkout)")
+    mode.add_argument("--abandon", metavar="SEASON",
+                      help="record a scoring whose process ended without scoring_completed (hard kill) as aborted")
     parser.add_argument("--season", help=f"test season to score, one of {list(TEST_SEASONS)}")
     parser.add_argument("--manifest", type=Path,
                         help=f"freeze manifest ({foul_freeze.MANIFEST_RELPATH})")
@@ -1838,6 +2259,13 @@ def main(argv=None) -> int:
     if args.status:
         report = foul_freeze.verify_report()
         print(json.dumps({"ledger": ledger_entries(), "verify": report}, indent=2, sort_keys=True))
+        return 0
+    if args.abandon:
+        try:
+            print(json.dumps(abandon(args.abandon), indent=2, sort_keys=True))
+        except RunnerRefusal as exc:
+            print(json.dumps({"refused": str(exc)}, indent=2))
+            return 3
         return 0
     if args.output is None:
         parser.error("--output is required")
@@ -1866,7 +2294,9 @@ def main(argv=None) -> int:
     # Status, step outcomes and timing only; results are in the output directory.
     print(json.dumps({"status": receipt["status"], "season": receipt["season"], "mode": receipt["mode"],
                       "failed_steps": receipt["failed_steps"], "integrity_problems": receipt["integrity_problems"],
-                      "timing_seconds": receipt["timing_seconds"], "output": _display(args.output)}, indent=2))
+                      "timing_seconds": receipt["timing_seconds"], "output": _display(args.output),
+                      **({"ledger_commit": receipt["ledger_commit"]} if "ledger_commit" in receipt else {})},
+                     indent=2))
     return 0 if receipt["status"] == "completed" else 4
 
 

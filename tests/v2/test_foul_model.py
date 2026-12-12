@@ -686,3 +686,67 @@ def test_cli_tune_fit_all_previews_predict_on_dev_split(tables, tmp_path):
     done = _cli("predict", "--split", "dev", "--features", tables, "--models", tmp_path / "fit", "--output",
                 tmp_path / "pred_in_sample", "--part", "train", ok=False)
     assert done.returncode != 0 and "in-sample" in done.stderr and not (tmp_path / "pred_in_sample").exists()
+
+
+# --- Stage 4 review fixes (2026-12-12) --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("part", ["tests", None])
+def test_predict_refuses_test_seasons_before_any_read(part, monkeypatch, tmp_path):
+    """L-1: test seasons are scored only by foul_runner under the ledger; predict refuses before any manifest,
+    feature or lock access (the default part is no longer the test seasons)."""
+    import argparse
+
+    args = fm._parser().parse_args(["predict", "--split", "real", "--features", str(tmp_path / "f"), "--models",
+                                    str(tmp_path / "m"), "--output", str(tmp_path / "o"),
+                                    *(["--part", part] if part else [])])
+    if part is None:
+        assert args.part == "tune_eval"  # 2023-24: a training season of the real split
+        return
+    for name in ("load_frame", "verify_features_dir"):
+        monkeypatch.setattr(fm, name, lambda *a, **k: pytest.fail(f"{name} reached"))
+    monkeypatch.setattr(foul_lock, "lock_state", lambda: pytest.fail("lock consulted"))
+    with pytest.raises(fm.ModelError, match="scored only by foul_runner"):
+        fm.cmd_predict(args)
+    assert not (tmp_path / "o").exists() and isinstance(args, argparse.Namespace)
+
+
+def test_load_data_refuses_an_unbound_target_store(tables, tmp_path):
+    """L-7: the target store read for fitting must be the one the bound feature receipt names
+    (targets_manifest_sha256)."""
+    split = fm.SPLITS["dev"]
+    assert fm.check_target_store(tables) == Path(tables)
+    assert fm.check_target_store(tables, Path(tables) / foul_lock.TARGET_SUBDIR) == Path(tables) / "targets"
+    other = tmp_path / "other"
+    frame, targets = synthetic_tables(seed=9)
+    write_tables(other, frame, targets)  # same keys and seasons, other outcomes
+    with pytest.raises(fm.ModelError, match="not the target store bound"):
+        fm.load_data(tables, other, split.part("tune_train"))
+    receipt = json.loads((Path(tables) / "receipt.json").read_text())
+    unbound = tmp_path / "unbound"
+    import shutil
+    shutil.copytree(tables, unbound)
+    (unbound / "receipt.json").write_text(json.dumps({k: v for k, v in receipt.items()
+                                                      if k != "targets_manifest_sha256"}))
+    fm._SOURCE_CACHE.clear()
+    with pytest.raises(fm.ModelError, match="no targets_manifest_sha256"):
+        fm.load_data(unbound, None, split.part("tune_train"))
+
+
+def test_fit_all_withholds_nonconverging_logistic_and_reference_fits(dev, monkeypatch):
+    """R6 (spec 6, 10F): a logistic or reference fit that does not converge is recorded as withheld (final and
+    out-of-fold), never aborting the fit-all; a tree failure still stops it."""
+    data = dev["tune_train"]
+
+    def nonconverging(*args, **kwargs):
+        raise fm.ModelError("reference fit withheld: did not converge")
+    monkeypatch.setattr(fm, "_fit_reference", nonconverging)
+    out = fm.fit_all(selection(), data, data, dev["tune_eval"], names=["main", "reference"], tuning_curve=False)
+    assert "reference" not in out["models"] and "did not converge" in out["withheld"]["reference"]
+    assert "reference" in out["oof_withheld"] and "reference" not in out["oof"].columns
+    assert "main" in out["models"] and out["oof"]["main"].notna().all()
+    no_logistic = {k: v for k, v in selection().items() if k != "logistic_best"}
+    out = fm.fit_all(no_logistic, data, data, dev["tune_eval"], names=["main", "logistic_all"], tuning_curve=False)
+    assert "every C withheld" in out["withheld"]["logistic_all"] and "main" in out["models"]
+    monkeypatch.setattr(fm, "_tree_fit", lambda *a, **k: (_ for _ in ()).throw(fm.ModelError("tree failed")))
+    with pytest.raises(fm.ModelError, match="tree failed"):
+        fm.fit_all(selection(), data, data, dev["tune_eval"], names=["main"], tuning_curve=False)

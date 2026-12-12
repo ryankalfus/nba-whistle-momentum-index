@@ -602,6 +602,40 @@ def test_laplace_matches_glm_with_fixed_effects_when_variance_is_large():
     np.testing.assert_allclose(effects, glm.params, atol=2e-3)
 
 
+def test_laplace_is_maximum_likelihood_with_random_effect_log_determinant_only():
+    """Review finding STAT-1: glmer's Laplace term covers the random effects only (b0 at the joint mode, never
+    integrated); the conditional variances hold b0 fixed. Checked against a dense brute-force computation."""
+    from scipy import sparse
+
+    rng = np.random.default_rng(21)
+    n, k, g = 900, 6, 40
+    games = rng.integers(0, g, n)
+    crew = np.stack([rng.choice(k, 3, replace=False) for _ in range(g)])
+    rows, cols = np.repeat(np.arange(n), 3), crew[games].ravel()
+    z_off = sparse.csr_matrix((np.ones(3 * n), (rows, cols)), shape=(n, k))
+    z_game = sparse.csr_matrix((np.ones(n), (np.arange(n), games)), shape=(n, g))
+    offset = rng.normal(-1.4, 0.4, n)
+    y = (rng.random(n) < special.expit(offset + z_off @ rng.normal(0, 0.3, k))).astype(float)
+    so, sg = 0.3, 0.2
+    model = fa._Laplace(y, offset, z_off, z_game)
+    mode = model.mode(so, sg)
+    theta = mode["theta"]
+    design = np.hstack([np.ones((n, 1)), so * z_off.toarray(), sg * z_game.toarray()])
+    eta = offset + design @ theta
+    mu = special.expit(eta)
+    f = float(np.sum(y * eta - np.logaddexp(0.0, eta)) - 0.5 * theta[1:] @ theta[1:])
+    hessian = design.T @ (design * (mu * (1 - mu))[:, None]) + np.diag([0.0, *np.ones(k + g)])
+    h_vv = hessian[1:, 1:]                                   # random effects only (official and game blocks)
+    with np.errstate(all="ignore"):                          # spurious BLAS floating-point flags on some builds
+        sign, logdet_vv = np.linalg.slogdet(h_vv)
+        _, logdet_all = np.linalg.slogdet(hessian)            # the REML-type variant must differ
+    assert sign > 0
+    assert mode["loglik"] == pytest.approx(f - 0.5 * logdet_vv, abs=1e-8)
+    assert abs((f - 0.5 * logdet_all) - mode["loglik"]) > 1e-3
+    inverse = np.linalg.inv(mode["random_cholesky"])
+    np.testing.assert_allclose(np.sum(inverse ** 2, axis=0), np.diag(np.linalg.inv(h_vv))[:k], rtol=1e-8)
+
+
 # --- [K] crowd ------------------------------------------------------------------------------------------------------
 
 def test_crowd_model_centres_attendance_and_has_no_empty_arena_term():
@@ -778,3 +812,35 @@ def test_lightgbm_interactions_pass_additivity_with_nan_in_a_column_unseen_missi
                                              booster.predict(test, raw_score=True))
     inter = fa.tree_shap_interaction_values(booster, test, workers=1)
     assert inter["row_sum_error"] <= fa.SHAP_ADDITIVITY_TOL and inter["lightgbm_nan_as_zero_columns"] == [2]
+
+
+def test_nan_as_zero_report_states_the_substitution_without_changing_anything():
+    """STAT-3: a LightGBM model trained without missing crew values reads a NaN there as 0.0; the report lists the
+    columns, rows and games affected (HGB: NaN counts and scikit-learn's rule), and never raises."""
+    _need_lightgbm()
+    import lightgbm as lgb
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    rng = np.random.default_rng(31)
+    n = 2000
+    x = pd.DataFrame({"crew_rate_mean": rng.uniform(0.16, 0.19, n), "clock": rng.uniform(0, 720, n),
+                      "lineup": rng.normal(size=n)})
+    x.loc[rng.random(n) < 0.1, "lineup"] = np.nan  # missing in training: LightGBM learns a missing path
+    y = (rng.random(n) < special.expit(-1.5 + 20 * (x["crew_rate_mean"] - 0.175))).astype(int)
+    booster = lgb.train({"objective": "binary", "verbosity": -1, "num_threads": 2, "seed": 3, "num_leaves": 7},
+                        lgb.Dataset(x.to_numpy(), label=y), num_boost_round=20)
+    scored = x.iloc[:200].copy()
+    scored.iloc[:15, 0] = np.nan  # unknown crew at scoring
+    games = np.repeat(np.arange(20), 10)
+    report = fa.nan_as_zero_report(booster, scored, games=games)
+    assert report["family"] == "lightgbm" and report["nan_as_zero_columns"] == ["crew_rate_mean"]
+    assert report["nan_as_zero_rows_by_column"] == {"crew_rate_mean": 15}
+    assert report["nan_as_zero_rows"] == 15 and report["nan_as_zero_games"] == 2
+    filled = scored.copy()
+    filled.iloc[:15, 0] = 0.0
+    assert np.array_equal(booster.predict(scored.to_numpy(), raw_score=True),
+                          booster.predict(filled.to_numpy(), raw_score=True))
+    assert fa.nan_as_zero_report(booster, x.iloc[:200])["nan_as_zero_rows"] == 0
+    hgb = HistGradientBoostingClassifier(max_iter=5).fit(x.to_numpy(), y)
+    report = fa.nan_as_zero_report(hgb, scored)
+    assert report["family"] == "hgb" and report["missing_by_column"]["crew_rate_mean"] == 15

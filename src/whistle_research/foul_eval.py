@@ -366,7 +366,6 @@ def secondary_metrics(y, p, base_rate, *, threshold: float | None = None) -> dic
     record = {"rows": len(outcomes), "positives": int(outcomes.sum()), "prevalence": prevalence,
               "base_rate": float(base_rate), "log_loss": ll, "base_log_loss": ll_base,
               "mcfadden": mcfadden(ll, ll_base),
-              "mcfadden_subset_rate": mcfadden(ll, base_rate_log_loss(outcomes, prevalence)),
               "roc_auc": roc_auc(outcomes, probs), "pr_auc": average_precision,
               "pr_auc_lift": average_precision / prevalence, "brier": brier(outcomes, probs),
               "brier_skill": brier_skill(outcomes, probs, base_rate), "calibration": calibration(outcomes, probs),
@@ -596,6 +595,10 @@ def delong_test(y, p_model, p_reference) -> dict:
 
 # --- the bar ----------------------------------------------------------------------------------------------------
 
+UNDECLARED_SKILL_INTERVAL = ("percentile interval of the McFadden skill over the same whole-game draws; fixed in "
+                             "code, not declared by the specification and not part of the bar (descriptive only)")
+
+
 def bar_test(y, p_model, p_ref, games, base_rate, season_index: int, *, resamples: int = RESAMPLES,
              seed: int = SEED, plan: GameBootstrap | None = None) -> dict:
     """The approved bar on one test season: McFadden skill over the GIVEN base rate and the paired
@@ -623,7 +626,9 @@ def bar_test(y, p_model, p_ref, games, base_rate, season_index: int, *, resample
             "delta_interval_99_5": delta["interval_99_5"], "p_value": delta["p_value"],
             "share_le_0": delta["share_le_0"], "share_ge_0": delta["share_ge_0"],
             **foul_spec.season_conditions(skill, tuple(interval)),
-            "practical_threshold": PRACTICAL_SKILL, "level": PRIMARY_LEVEL, **plan.describe()}
+            "practical_threshold": PRACTICAL_SKILL, "level": PRIMARY_LEVEL, **plan.describe(),
+            "undeclared_descriptive": {"keys": ["skill_interval_95", "reference_skill_interval_95"],
+                                       "note": UNDECLARED_SKILL_INTERVAL}}
 
 
 def decide(season_results: Mapping) -> str:

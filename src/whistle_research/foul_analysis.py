@@ -50,6 +50,8 @@ development size (no outcome is read); ``constants`` prints every constant.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import contextvars
 import hashlib
 import json
 import platform
@@ -187,15 +189,63 @@ def constants() -> dict:
 
 # --- outcome lock -------------------------------------------------------------------------------------------------
 
+_RUN_LOCK: contextvars.ContextVar = contextvars.ContextVar("foul_analysis_run_lock", default=None)
+
+
+@contextlib.contextmanager
+def lock_scope(state: Mapping):
+    """Run-scoped outcome lock for ``guard`` (``foul_runner``, review finding L-4).
+
+    Inside the block, ``guard`` checks non-development seasons against ``state`` (a ``foul_lock.lock_state()`` the
+    runner evaluated once, before its attempt marker) instead of re-deriving the lock from git at every summary: the
+    seasons must be known, readable in ``state`` and not locked, and while a phase is in force
+    ``foul_guard.assert_no_protected_summary`` still applies. Development seasons still go through
+    ``foul_lock.summarize_guard`` (no git). Yields a counter dict (``checks``: summaries served by the scope).
+    """
+    if not isinstance(state, Mapping) or not {"phase_in_force", "locked_seasons", "readable_seasons"} <= set(state):
+        raise AnalysisError("lock_scope needs a foul_lock.lock_state() mapping")
+    scope = {"phase_in_force": state["phase_in_force"], "locked_seasons": tuple(state["locked_seasons"]),
+             "readable_seasons": tuple(state["readable_seasons"]), "checks": 0}
+    token = _RUN_LOCK.set(scope)
+    try:
+        yield scope
+    finally:
+        _RUN_LOCK.reset(token)
+
+
+def _scoped_labels(requested: list, scope: dict) -> tuple[str, ...]:
+    labels = sorted({str(s) for s in requested})
+    if not labels:
+        raise foul_lock.OutcomeLocked("no seasons declared; refusing")
+    unknown = [s for s in labels if s not in foul_lock.SEASONS]
+    if unknown:
+        raise foul_lock.OutcomeLocked(f"unknown seasons {unknown}; the study has {list(foul_lock.SEASONS)}")
+    locked = sorted(set(labels) & set(scope["locked_seasons"]) | (set(labels) - set(scope["readable_seasons"])))
+    if locked:
+        raise foul_lock.OutcomeLocked(f"outcome lock phase {scope['phase_in_force']}: {locked} are locked (run scope)")
+    if scope["phase_in_force"] is not None:
+        try:
+            foul_guard.assert_no_protected_summary(None, labels, phase=scope["phase_in_force"])
+        except foul_guard.ProtectedOutcomeSummary as exc:
+            raise foul_lock.OutcomeLocked(str(exc)) from exc
+    scope["checks"] += 1
+    return tuple(labels)
+
+
 def guard(season, *frames) -> tuple[str, ...]:
-    """Declared season labels after ``foul_lock.summarize_guard``; refuses frames holding other seasons.
+    """Declared season labels after ``foul_lock.summarize_guard`` (or the run's ``lock_scope``); refuses frames
+    holding other seasons.
 
     ``season`` is a label or a sequence of labels. Every frame passed must carry a ``season`` column holding only
     declared seasons (fail closed: a frame without one is refused); arrays carry no season and are covered by the
     declaration.
     """
-    check = foul_lock.summarize_guard([season] if isinstance(season, str) else list(season))
-    labels = tuple(check.seasons)
+    requested = [season] if isinstance(season, str) else list(season)
+    scope = _RUN_LOCK.get()
+    if scope is None or (requested and {str(s) for s in requested} <= set(foul_lock.ALWAYS_READABLE)):
+        labels = tuple(foul_lock.summarize_guard(requested).seasons)
+    else:
+        labels = _scoped_labels(requested, scope)
     for frame in frames:
         found = foul_guard._seasons_in(frame) if hasattr(frame, "columns") else None
         if found is None:
@@ -456,12 +506,20 @@ def _matrix(X) -> np.ndarray:
 
 
 def raw_margin(model, X) -> np.ndarray:
-    """The booster's raw log-odds margin (before any Platt map)."""
+    """The booster's raw log-odds margin (before any Platt map); HGB inside ``threadpool_limits(THREADS)``."""
     x = _matrix(X)
     booster = _booster(model)
     if booster is None:
-        return np.asarray(model.decision_function(x), dtype=float)
+        with _thread_limit():
+            return np.asarray(model.decision_function(x), dtype=float)
     return np.asarray(booster.predict(x, raw_score=True), dtype=float)
+
+
+def _thread_limit():
+    """Spec section 3: every HistGradientBoosting predict runs inside ``threadpool_limits(foul_spec.THREADS)``."""
+    from threadpoolctl import threadpool_limits
+
+    return threadpool_limits(limits=foul_spec.THREADS)
 
 
 def tree_shap_values(model, X) -> dict:
@@ -529,6 +587,20 @@ def lightgbm_missing_as_zero(model, x: np.ndarray) -> tuple[np.ndarray, list[int
     booster = _booster(model)
     if booster is None or not np.isnan(x).any():
         return x, []
+    columns = [j for j in _none_missing_columns(booster) if np.isnan(x[:, j]).any()]
+    if not columns:
+        return x, []
+    mapped = x.copy()
+    for j in columns:
+        mapped[np.isnan(mapped[:, j]), j] = 0.0
+    if not np.array_equal(booster.predict(mapped, raw_score=True), booster.predict(x, raw_score=True)):
+        raise SHAPWithheld("setting NaN to 0 in LightGBM missing_type None columns changed a prediction")
+    return mapped, columns
+
+
+def _none_missing_columns(booster) -> list[int]:
+    """Columns every split of which has LightGBM ``missing_type`` "None" (no missing value in the training data):
+    LightGBM reads a NaN there as 0.0 at prediction time."""
     kinds: dict[int, set] = {}
 
     def walk(node):
@@ -538,15 +610,34 @@ def lightgbm_missing_as_zero(model, x: np.ndarray) -> tuple[np.ndarray, list[int
             walk(node["right_child"])
     for tree in booster.dump_model()["tree_info"]:
         walk(tree["tree_structure"])
-    columns = [j for j, found in sorted(kinds.items()) if found == {"None"} and np.isnan(x[:, j]).any()]
-    if not columns:
-        return x, []
-    mapped = x.copy()
-    for j in columns:
-        mapped[np.isnan(mapped[:, j]), j] = 0.0
-    if not np.array_equal(booster.predict(mapped, raw_score=True), booster.predict(x, raw_score=True)):
-        raise SHAPWithheld("setting NaN to 0 in LightGBM missing_type None columns changed a prediction")
-    return mapped, columns
+    return [j for j, found in sorted(kinds.items()) if found == {"None"}]
+
+
+def nan_as_zero_report(model, X, games=None) -> dict:
+    """Which scored rows a frozen tree model reads with a substituted value for a missing feature (never raises;
+    review finding STAT-3). LightGBM: columns whose every split has ``missing_type`` "None" and that are NaN in ``X``
+    are read as 0.0 (``nan_as_zero_columns``, with the affected rows and games). HistGradientBoosting: a feature with
+    no missing value in its training data sends NaN to the child with more training samples (scikit-learn), so only
+    the NaN counts per column are reported."""
+    x = _matrix(X)
+    columns = [str(c) for c in X.columns] if hasattr(X, "columns") else [str(j) for j in range(x.shape[1])]
+    nan = np.isnan(x)
+    out = {"rows": int(len(x)), "rows_with_any_missing": int(nan.any(axis=1).sum())}
+    booster = _booster(model)
+    if booster is None:
+        return {**out, "family": "hgb", "rule": "scikit-learn: NaN follows the training missing-value path, or the "
+                "child with more samples when the feature had no missing value in training",
+                "missing_by_column": {columns[j]: int(nan[:, j].sum()) for j in range(x.shape[1]) if nan[:, j].any()}}
+    zero = [j for j in _none_missing_columns(booster) if nan[:, j].any()]
+    affected = nan[:, zero].any(axis=1) if zero else np.zeros(len(x), dtype=bool)
+    out.update(family="lightgbm", rule="LightGBM: NaN in a column whose splits all have missing_type None is read as "
+               "0.0 (descriptive record of that substitution; predictions unchanged)",
+               nan_as_zero_columns=[columns[j] for j in zero],
+               nan_as_zero_rows_by_column={columns[j]: int(nan[:, j].sum()) for j in zero},
+               nan_as_zero_rows=int(affected.sum()))
+    if games is not None:
+        out["nan_as_zero_games"] = int(len(set(np.asarray(games)[affected])))
+    return out
 
 
 def tree_shap_interaction_values(model, X, *, workers: int = SHAP_WORKERS) -> dict:
@@ -681,7 +772,8 @@ def _platt(p: np.ndarray, platt) -> np.ndarray:
 
 
 def _predict_matrix(model, X: pd.DataFrame) -> np.ndarray:
-    return np.asarray(model.predict_proba(X)[:, 1], dtype=float)
+    with _thread_limit():
+        return np.asarray(model.predict_proba(X)[:, 1], dtype=float)
 
 
 def _ice(model, X: pd.DataFrame, name: str, features: Sequence[str]) -> tuple[list, np.ndarray, bool]:
@@ -705,8 +797,9 @@ def _ice(model, X: pd.DataFrame, name: str, features: Sequence[str]) -> tuple[li
     if name not in X.columns:
         raise AnalysisError(f"{name!r} is not a model feature")
     grid = foul_spec.pd_grid(X[name].to_numpy(dtype=float))
-    result = partial_dependence(model, X, [name], kind="both", method="brute", custom_values={name: np.asarray(grid)},
-                                response_method="predict_proba")
+    with _thread_limit():
+        result = partial_dependence(model, X, [name], kind="both", method="brute",
+                                    custom_values={name: np.asarray(grid)}, response_method="predict_proba")
     return [float(v) for v in result["grid_values"][0]], np.asarray(result["individual"][0], dtype=float), False
 
 
@@ -934,7 +1027,9 @@ def feature_profile_summary(season, shap_values: np.ndarray, X: pd.DataFrame, fe
         record["missing_rows"] = int((~known).sum())
         record["bins"] = binned
         rows.append(record)
-    return {"seasons": list(labels), "rows": int(len(X)), "table": rows}
+    return {"seasons": list(labels), "rows": int(len(X)), "table": rows,
+            "undeclared_descriptive": {"keys": ["bins"], "note": f"mean SHAP by {bins} equal-count value bins; fixed "
+                                       "in code, not declared by the specification (descriptive only)"}}
 
 
 def calibration_report(season, y, p, base_rate: float, period, clock, *, threshold: float | None = None) -> dict:
@@ -1182,12 +1277,17 @@ def official_design(games, crews: Mapping) -> dict:
 
 
 class _Laplace:
-    """Laplace-approximate marginal likelihood of the multi-membership model (lme4 ``glmer`` style).
+    """Laplace-approximate marginal likelihood of the multi-membership model (lme4 ``glmer`` style, maximum likelihood).
 
     eta = offset + b0 + Z_o L_o v_o + Z_g L_g v_g with v ~ N(0, I), L_o = s_o I, L_g = s_g I (u = s v), so the model
-    stays well defined as s -> 0. For fixed (s_o, s_g) the joint mode of (b0, v) is found by damped Newton steps (b0
-    has a flat prior and is integrated with v); the log marginal likelihood is f(mode) - 1/2 log|H| (+ constant), H
-    the negative Hessian. The game block of H is diagonal, so H is solved through the Schur complement of that block.
+    stays well defined as s -> 0. For fixed (s_o, s_g) the joint mode of (b0, v) is found by damped Newton steps; b0
+    is a parameter held at that joint mode (as glmer with nAGQ = 0 estimates fixed effects within PIRLS), not
+    integrated. The log marginal
+    likelihood is f(mode) - 1/2 log|H_vv| (+ constant), H_vv the negative Hessian of the random effects v only (glmer's
+    Laplace term covers the random effects; review finding STAT-1). The game block of H is diagonal, so H is solved
+    through the Schur complement of that block; the conditional variances of the official effects are the diagonal of
+    the inverse of the official block of that Schur complement (b0 and the variance parameters fixed, as lme4's
+    ``condVar``).
     """
 
     def __init__(self, y, offset, z_off, z_game):
@@ -1250,10 +1350,13 @@ class _Laplace:
             theta, value, eta = candidate, new_value, new_eta
         else:
             raise AnalysisError("Newton iterations for the random-effect mode did not converge")
-        logdet = 2 * np.log(np.diag(chol)).sum() + (np.log(c).sum() if self.g else 0.0)
+        # Random effects only (b0 excluded): |H_vv| = prod(c) * |S_vv|, S_vv the official block of the Schur
+        # complement of the game block (a[1:, 1:] - b[1:] diag(1/c) b[1:]').
+        random_chol = np.linalg.cholesky(schur[1:, 1:])
+        logdet = 2 * np.log(np.diag(random_chol)).sum() + (np.log(c).sum() if self.g else 0.0)
         self.state = theta
         self.evaluations += 1
-        return {"theta": theta, "loglik": value - 0.5 * logdet, "schur_cholesky": chol}
+        return {"theta": theta, "loglik": value - 0.5 * logdet, "random_cholesky": random_chol}
 
     def loglik(self, log_so: float, log_sg: float) -> float:
         return self.mode(float(np.exp(log_so)), float(np.exp(log_sg)) if self.g else 0.0)["loglik"]
@@ -1292,8 +1395,10 @@ def _fit_laplace(y, offset, z_off, z_game) -> dict:
     so, sg = float(np.exp(best[0])), (float(np.exp(best[1])) if model.g else 0.0)
     final = model.mode(so, sg)
     k = model.k
-    inverse = np.linalg.inv(final["schur_cholesky"])
-    cond_var = np.sum(inverse ** 2, axis=0)[1:1 + k]   # diag of (L L')^-1 = diag of S^-1 (official block)
+    inverse = np.linalg.inv(final["random_cholesky"])
+    cond_var = np.sum(inverse ** 2, axis=0)   # diag of (L L')^-1 = diag of S_vv^-1 (official block, b0 fixed)
+    if cond_var.shape != (k,):
+        raise AnalysisError("conditional variances do not match the official count")
     return {"so": so, "sg": sg, "loglik": float(final["loglik"]), "converged": converged,
             "sd_interval_95": [lower, upper], "so_at_lower_bound": bool(best[0] <= lo + 1e-3),
             "sg_at_lower_bound": bool(model.g and best[1] <= lo + 1e-3),

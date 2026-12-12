@@ -175,7 +175,9 @@ def test_secondary_metrics_bundle():
     record = fe.secondary_metrics(y, a, 0.2, threshold=0.3)
     assert record["roc_auc"] == pytest.approx(fe.roc_auc(y, a))
     assert record["mcfadden"] == pytest.approx(1 - fe.mean_log_loss(y, a) / fe.base_rate_log_loss(y, 0.2))
-    assert record["mcfadden_subset_rate"] == pytest.approx(1 - fe.mean_log_loss(y, a) / fe.base_rate_log_loss(y, y.mean()))
+    # No undeclared skill over the scored rows' own prevalence (the base rate is the pooled training rate; G owns the
+    # training-subset base rate): review finding STAT-2 / R9.
+    assert not any(k.startswith("mcfadden_") for k in record)
     assert record["classification"]["threshold"] == 0.3
     assert len(record["reliability"]["equal_count"]) == 10
     json.dumps(record)

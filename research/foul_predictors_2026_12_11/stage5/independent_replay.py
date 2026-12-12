@@ -31,8 +31,12 @@ analysis code, not the reconstruction.
   endpoints within 0.0005 (float slack 1e-12). A failed agreement is reported next to the runner's result as "not
   reproduced"; it never replaces it.
 * **Timing (final split).** Once per test season, after that season's runner receipt (`scoring_completed` in the
-  results ledger): `foul_freeze verify --deep` must pass (child interpreter), this script's bytes must equal the freeze
-  manifest's entry, and a one-time attempt marker per season is created exclusively (`REPLAY_ATTEMPTS_RELDIR`). The
+  results ledger, made under this freeze): the outcome lock (child interpreter) must have lifted phase 2, which
+  `foul_lock` does only through the verified freeze tag and `foul_freeze.verify()` (the replay never imports
+  `foul_freeze`), and this script's bytes must equal the freeze manifest's entry. Only after every argument and input
+  check (cohort, metadata, archives, runner results, prior receipt, output directory) is a one-time marker per season
+  created exclusively (`REPLAY_ATTEMPTS_RELDIR/replay-<season>.json`, the runner's attempt directory, so the marker
+  never blocks the runner's next season); on macOS the LightGBM re-exec happens in `main` before any check. The
   decision is computed when both test seasons are available (this run plus `--prior-receipt`).
 
 Output: `<output>/replay_receipt.json` and `replay_features.pkl` (keys and features only; no targets).
@@ -79,7 +83,11 @@ SRC_ROOT = Path(foul_lock.__file__).resolve().parents[1]
 FREEZE_MANIFEST_RELPATH = "research/foul_predictors_2026_12_11/freeze/freeze_manifest.json"
 RESULTS_LEDGER_RELPATH = "research/foul_predictors_2026_12_11/results/scoring_ledger.json"
 SCRIPT_RELPATH = "research/foul_predictors_2026_12_11/stage5/independent_replay.py"
-REPLAY_ATTEMPTS_RELDIR = "research/foul_predictors_2026_12_11/results/replay_attempts"
+# One-time replay markers share the runner's attempt directory (foul_runner.ATTEMPTS_RELDIR, test_foul_replay checks
+# the equality), so a marker never blocks the runner's clean-checkout check of the next season (review L-3/R2); the
+# "replay-" prefix cannot collide with the runner's "<season>.json" markers.
+REPLAY_ATTEMPTS_RELDIR = "research/foul_predictors_2026_12_11/results/attempts"
+MARKER_PREFIX = "replay-"
 MARKER_SUFFIX = ".json"
 CHILD_TIMEOUT = 3600
 
@@ -292,8 +300,10 @@ def assert_independent(stage: str) -> None:
 
 
 # A separate guarded interpreter (-I: no PYTHON* variables, no script directory on the path) evaluates the outcome
-# lock: foul_lock imports foul_spec / foul_freeze (and through them the feature and runner modules) to decide it.
-# It returns only the lock decision, its access log and the target columns the replay needs.
+# lock: foul_lock imports foul_spec / foul_freeze (and through them the feature and runner modules) to decide it; on
+# the final split phase 2 lifts only when foul_freeze.verify() passes (the replay itself never imports foul_freeze,
+# spec 10P). It returns only the lock decision (phase, tag commit, verify flag), its access log and the target columns
+# the replay needs.
 LOCK_CHILD = r"""
 import json, pickle, sys
 sys.path.insert(0, sys.argv[1])
@@ -301,8 +311,12 @@ from whistle_research import foul_guard
 foul_guard.install()
 from whistle_research import foul_lock
 request = json.loads(sys.argv[2])
-foul_lock.summarize_guard(request["seasons"])
-out = {"seasons": request["seasons"]}
+state = foul_lock.summarize_guard(request["seasons"]).state
+phase2 = state.get("phase2") or {}
+out = {"seasons": request["seasons"],
+       "lock_state": {"lock_evaluated": state.get("lock_evaluated"), "phase_in_force": state.get("phase_in_force"),
+                      "locked_seasons": state.get("locked_seasons"),
+                      "phase2": {k: phase2.get(k) for k in ("lifted", "tag_commit", "verify")}}}
 if request["action"] == "load_targets":
     frame = foul_lock.load_targets(request["targets"], request["seasons"], purpose=request["purpose"])
     columns = [c for c in ("game_id", "possession_number", "season", "game_type", "y_any") if c in frame.columns]
@@ -311,19 +325,6 @@ if request["action"] == "load_targets":
 out["access_log"] = foul_lock.access_log()
 sys.stdout.buffer.write(pickle.dumps(out, protocol=pickle.HIGHEST_PROTOCOL))
 """
-FREEZE_CHILD = r"""
-import json, sys
-sys.path.insert(0, sys.argv[1])
-from whistle_research import foul_guard
-foul_guard.install()
-from whistle_research import foul_freeze
-report = foul_freeze.verify_report(deep=True)
-print(json.dumps({"ok": report["ok"] is True, "manifest_sha256": report["manifest_sha256"],
-                  "tag_commit": report["tag_commit"],
-                  "failed": sorted(k for k, v in report["checks"].items() if not v["ok"])}))
-"""
-
-
 def _child(code: str, *args: str, binary: bool = False):
     """Run ``code`` in a separate isolated interpreter on this package's source tree; stdout or ReplayError."""
     import subprocess
@@ -355,7 +356,7 @@ def repo_root() -> Path:
 
 def frozen_config(manifest_sha256: str, root: Path | None = None) -> tuple[dict, dict]:
     """(source, configuration) from the freeze manifest's ``main_model`` block; the manifest bytes must be the ones
-    ``foul_freeze verify --deep`` just verified."""
+    the lock check just accepted (``final_verification``)."""
     path = (repo_root() if root is None else Path(root)) / FREEZE_MANIFEST_RELPATH
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != manifest_sha256:
@@ -377,38 +378,58 @@ def _ledger_completed(root: Path, season: str) -> dict:
             and e.get("event") == "scoring_completed"]
     if len(done) != 1 or done[0].get("status") not in ("completed", "completed_with_failures"):
         raise ReplayError(f"{season} has no completed runner scoring in the ledger; the replay runs after it")
-    return {"season": season, "attempt_id": done[0].get("attempt_id"), "receipt_sha256": done[0].get("receipt_sha256")}
+    return {"season": season, "attempt_id": done[0].get("attempt_id"), "receipt_sha256": done[0].get("receipt_sha256"),
+            "manifest_sha256": done[0].get("manifest_sha256"), "tag_commit": done[0].get("tag_commit")}
 
 
 def _replay_marker(season: str) -> str:
     """Repository-relative path of the one-time replay marker of ``season``."""
-    return REPLAY_ATTEMPTS_RELDIR + "/" + str(season) + MARKER_SUFFIX
+    return REPLAY_ATTEMPTS_RELDIR + "/" + MARKER_PREFIX + str(season) + MARKER_SUFFIX
 
 
-def final_preconditions(seasons, root: Path | None = None) -> dict:
-    """``--split final`` only, before any outcome is read: ``foul_freeze verify --deep`` must pass (in a child
-    interpreter), this script's bytes must equal the freeze manifest's entry, each season's runner receipt must be in
-    the results ledger, and a one-time attempt marker per season is created exclusively (each test season is replayed
-    once)."""
+def final_verification(seasons, target_seasons, targets_dir, root: Path | None = None) -> dict:
+    """``--split final`` only, before any outcome is read and before any marker: the outcome lock (evaluated in the
+    guarded child, ``LOCK_CHILD``) must have lifted phase 2, which ``foul_lock`` does only when the freeze tag on origin
+    is verified and ``foul_freeze.verify()`` passes; this script's bytes must equal the freeze manifest's ``files``
+    entry; each season's runner scoring must be completed in the results ledger under this freeze (manifest sha256 and
+    tag commit). The replay never imports ``foul_freeze`` (spec 10P; review finding R5)."""
     root = repo_root() if root is None else Path(root)
-    verified = json.loads(_child(FREEZE_CHILD))
-    if not verified.get("ok"):
-        raise ReplayError(f"foul_freeze verify --deep failed: {verified.get('failed')}")
-    manifest_path = root / FREEZE_MANIFEST_RELPATH
-    data = manifest_path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != verified.get("manifest_sha256"):
-        raise ReplayError("the freeze manifest changed between verification and the replay")
+    check = locked_targets(targets_dir, target_seasons, f"{REPLAY_VERSION} lock check", check_only=True)
+    state = check.get("lock_state") or {}
+    phase2 = state.get("phase2") or {}
+    if state.get("phase_in_force") is not None or phase2.get("lifted") is not True or phase2.get("verify") is not True:
+        raise ReplayError("the outcome lock has not lifted phase 2 through the verified freeze (foul_lock: tag on "
+                          "origin and foul_freeze.verify()); the final replay refuses")
+    data = (root / FREEZE_MANIFEST_RELPATH).read_bytes()
+    manifest_sha256 = hashlib.sha256(data).hexdigest()
     entry = (json.loads(data.decode("utf-8")).get("files") or {}).get(SCRIPT_RELPATH)
     own = _sha256_file(Path(__file__).resolve())
     if not entry or entry.get("sha256") != own:
         raise ReplayError("this replay script is not the frozen one (freeze manifest 'files' entry)")
     runner = [_ledger_completed(root, season) for season in seasons]
+    for record in runner:
+        if record["manifest_sha256"] != manifest_sha256 or record["tag_commit"] != phase2.get("tag_commit"):
+            raise ReplayError(f"the {record['season']} runner scoring was made under another freeze")
+    for season in seasons:
+        if (root / _replay_marker(season)).exists():
+            raise ReplayError(f"{season} was already replayed ({_replay_marker(season)}); each test season is "
+                              "replayed once")
+    return {"script_sha256": own, "manifest_sha256": manifest_sha256, "tag_commit": phase2.get("tag_commit"),
+            "runner_receipts": runner, "lock_check": check}
+
+
+def create_markers(seasons, verification: dict, root: Path | None = None) -> list[str]:
+    """The one-time replay marker of each season, created exclusively AFTER every argument and input check and
+    immediately before the first target derivation (review finding R1): a refused or failed check never uses up a
+    season's single replay."""
+    root = repo_root() if root is None else Path(root)
     markers = []
     for season in seasons:
         marker = root / _replay_marker(season)
         marker.parent.mkdir(parents=True, exist_ok=True)
-        record = {"season": season, "script_sha256": own, "manifest_sha256": verified["manifest_sha256"],
-                  "tag_commit": verified["tag_commit"], "started_unix": time.time()}
+        record = {"season": season, "script_sha256": verification["script_sha256"],
+                  "manifest_sha256": verification["manifest_sha256"], "tag_commit": verification["tag_commit"],
+                  "started_unix": time.time(), "pid": os.getpid()}
         try:
             with marker.open("x", encoding="utf-8") as stream:
                 json.dump(record, stream, indent=2, sort_keys=True)
@@ -417,8 +438,17 @@ def final_preconditions(seasons, root: Path | None = None) -> dict:
             raise ReplayError(f"{season} was already replayed ({_replay_marker(season)}); each test season is "
                               "replayed once") from None
         markers.append(_replay_marker(season))
-    return {"script_sha256": own, "manifest_sha256": verified["manifest_sha256"], "tag_commit": verified["tag_commit"],
-            "runner_receipts": runner, "markers": markers}
+    return markers
+
+
+def frozen_family(root: Path | None = None) -> str | None:
+    """The frozen main model's family from the freeze manifest (read only to decide the LightGBM re-exec before any
+    marker exists; the run verifies the manifest itself). None if unreadable."""
+    try:
+        data = ((repo_root() if root is None else Path(root)) / FREEZE_MANIFEST_RELPATH).read_bytes()
+        return str(json.loads(data.decode("utf-8"))["main_model"]["family"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def ensure_lightgbm_runtime() -> None:
@@ -1129,6 +1159,18 @@ FRAME_COLUMNS = {
     "games": ("game_id", "date", "possessions", "fouls", "home_fouls", "away_fouls"),
     "selfcheck": ("game_id", "possession_number", "n_counted", "n_counted_parser"),
 }
+
+
+def check_archives(universe: dict, root: Path) -> None:
+    """Every archive the replay will stream is declared, in its manifest and cache, and matches the metadata sha256
+    (checked before the final replay's marker; ``replay_archives`` verifies each archive's bytes when streamed)."""
+    by_archive = defaultdict(set)
+    for gid, meta in universe.items():
+        by_archive[meta["archive"]].add(gid)
+    for name, games in sorted(by_archive.items()):
+        entry = archive_entry(name, root)
+        if any(universe[g]["archive_sha256"] != entry["sha256"] for g in games):
+            raise ReplayError(f"metadata archive_sha256 differs from the manifest for archive {name}")
 
 
 def replay_archives(universe: dict, cohort: Path, root: Path, workers: int) -> dict:
@@ -2004,40 +2046,45 @@ def run(args) -> dict:
     if out_dir.exists():
         raise ReplayError("output exists; choose a new directory")
     assert_independent("start")
-    preconditions, config_source = None, None
-    if split.name == "final":
-        if args.config is not None:
-            raise ReplayError("the final replay reads its configuration from the verified freeze manifest only "
-                              "(no --config)")
-        preconditions = final_preconditions(seasons_scored)
-        config_source, config = frozen_config(preconditions["manifest_sha256"])
-    elif args.config is not None:
-        config_source = {"path": str(args.config), "sha256": _sha256_file(args.config)}
-        config = resolve_config(json.loads(Path(args.config).read_text(encoding="utf-8")))
-    else:
-        config = resolve_config(DEV_FALLBACK_CONFIG)
-    if split.name == "final" and config["n_iter"] is None:
-        raise ReplayError("the frozen configuration lacks an iteration count")
-    if config["family"] == "lightgbm":
-        ensure_lightgbm_runtime()
     target_seasons = tuple(sorted(set(split.train) | set(seasons_scored) | set(split.tune_train)
                                   | {split.tune_evaluate}))
     if args.feature_crosscheck and not set(target_seasons) <= set(foul_archives.DEVELOPMENT):
         raise ReplayError("--feature-crosscheck is a development diagnostic (development seasons only)")
-    # Fail fast: a locked season refuses here, in the child, before any archive is read or target derived.
-    lock_check = locked_targets(args.targets, target_seasons, f"{REPLAY_VERSION} lock check", check_only=True)
+    preconditions, config_source, verification = None, None, None
+    if split.name == "final":
+        if args.config is not None:
+            raise ReplayError("the final replay reads its configuration from the verified freeze manifest only "
+                              "(no --config)")
+        # Fail fast: a locked season refuses here, in the child, before any archive is read or target derived.
+        verification = final_verification(seasons_scored, target_seasons, args.targets)
+        lock_check = verification.pop("lock_check")
+        config_source, config = frozen_config(verification["manifest_sha256"])
+    else:
+        if args.config is not None:
+            config_source = {"path": str(args.config), "sha256": _sha256_file(args.config)}
+            config = resolve_config(json.loads(Path(args.config).read_text(encoding="utf-8")))
+        else:
+            config = resolve_config(DEV_FALLBACK_CONFIG)
+        lock_check = locked_targets(args.targets, target_seasons, f"{REPLAY_VERSION} lock check", check_only=True)
+    if split.name == "final" and config["n_iter"] is None:
+        raise ReplayError("the frozen configuration lacks an iteration count")
+    if config["family"] == "lightgbm":
+        ensure_lightgbm_runtime()  # main() already re-executed before any marker; here it only imports
     assert_independent("after the lock check")
     runner = None
     if args.runner_results:
         runner = normalize_runner_results([json.loads(Path(p).read_text(encoding="utf-8"))
                                            for p in args.runner_results])
     prior = _prior_seasons(args.prior_receipt, split, config_source) if args.prior_receipt else {}
-    out_dir.mkdir(parents=True)
 
     cohort, metadata, root = Path(args.cohort), Path(args.metadata), Path(args.root)
     inputs = {"cohort": str(cohort), "metadata": str(metadata), "cohort_files_sha256": verify_cohort(cohort, metadata)}
     meta = read_metadata(metadata)
     universe = _universe(meta, included_games(cohort / "cohort_ledger.csv"), max(target_seasons))
+    check_archives(universe, root)
+    out_dir.mkdir(parents=True)
+    if verification is not None:  # every check passed: the single replay of each season starts here
+        preconditions = {**verification, "markers": create_markers(seasons_scored, verification)}
     timing["inputs_seconds"] = round(time.time() - started, 1)
 
     t0 = time.time()
@@ -2272,6 +2319,8 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     if args.bootstrap_seed != BOOTSTRAP_SEED and args.split == "final":
         raise ReplayError("the final replay uses the spec's SEED")
+    if args.split == "final" and frozen_family() == "lightgbm":
+        ensure_lightgbm_runtime()  # may re-execute this process: done before any check or marker (review R1)
     receipt = run(args)
     summary = {"output": str(Path(args.output) / "replay_receipt.json"), "decision": receipt["decision"],
                "seasons": {s: {"mcfadden": round(v["mcfadden"], 5), "delta_ci95": [round(x, 5) for x in v["ci95"]]}

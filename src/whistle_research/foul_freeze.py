@@ -35,11 +35,17 @@ sha256 everything the Stage 5 runner and the replay may use to score a test seas
   importing them) and the Python version.
 
 ``build_manifest`` writes the manifest once (an existing manifest is refused)
-and fails closed on any missing or inconsistent input. ``verify()`` recomputes
-every hash from disk and returns ``True`` only if all of them match AND the tag
+and fails closed on any missing or inconsistent input, on inputs not bound to the
+committed Stage 1/Stage 2 hashes or models not fitted under split ``real`` on the
+training seasons (``foul_runner.freeze_binding_problems``), and on model files the
+commit policy (``model_commit_block``: every file up to 50 MB in total, otherwise the
+non-reproducible ones) requires but git ignores. ``verify()`` recomputes
+every hash from disk, re-runs those binding checks, and returns ``True`` only if all of
+them pass AND the tag
 ``foul-spec-v1-freeze`` on ``origin``, fetched into a fresh temporary repository,
 holds these exact manifest bytes and, for every bound path (modules, replay files,
-specification, committed model files), a blob whose sha256 equals the manifest's,
+specification, committed model files, and at least every model file the commit policy
+requires), a blob whose sha256 equals the manifest's,
 and every local bound file is identical to its blob at the tag (object ids,
 ``foul_lock.unpublished_files``). Any error, missing file or git failure makes it
 return ``False``; it never raises. ``foul_lock`` verifies the tag and the
@@ -113,6 +119,14 @@ TARGETS_MANIFEST = f"{foul_lock.TARGET_SUBDIR}/{foul_lock.MANIFEST}"
 TRAINING_SEASONS = tuple(foul_archives.TRAINING)
 # Finder metadata only; never read by any study code.
 IGNORED_NAMES = frozenset({".DS_Store"})
+# Spec section 12: the freeze commit holds the final model files and every variant file, or, when the model directory
+# exceeds MODEL_COMMIT_LIMIT_BYTES (50 MB, decimal), only the files that cannot be rebuilt bit for bit (the fit-all
+# manifest, threshold, main and reference models with their sidecars, and every sequence-network file: MPS weights are
+# not bit-reproducible, spec 10F); the rest are bound by sha256 and deterministically reproducible.
+MODEL_COMMIT_LIMIT_BYTES = 50_000_000
+MODEL_ALWAYS_COMMITTED = ("manifest.json", "threshold.json")
+MODEL_COMMITTED_NAMES = ("main", "reference")
+MODEL_SEQUENCE_PREFIX = "seqmodel/"
 HASH_CHUNK = 1 << 20
 
 assert FREEZE_TAG == foul_spec.FREEZE_TAG == "foul-spec-v1-freeze"
@@ -640,11 +654,43 @@ def main_model_block(model_dir) -> dict:
             "sidecar_file": f"models/{entry['sidecar']}", "sidecar_sha256": entry["sidecar_sha256"]}
 
 
+def model_commit_block(model_dir, files: Mapping) -> dict:
+    """The model-file commit policy of spec section 12 for ``files`` (``hash_tree`` of the model directory):
+    ``policy`` "all" (every file is committed) when the total is at most ``MODEL_COMMIT_LIMIT_BYTES``, else
+    "required" (only ``required`` is committed; the rest are bound by sha256 and reproducible)."""
+    fit = json.loads((Path(model_dir) / "manifest.json").read_text(encoding="utf-8"))
+    required = {name for name in MODEL_ALWAYS_COMMITTED if name in files}
+    for name in MODEL_COMMITTED_NAMES:
+        entry = (fit.get("models") or {}).get(name)
+        if isinstance(entry, Mapping):
+            required.update(f"models/{entry[k]}" for k in ("file", "sidecar") if entry.get(k))
+    required.update(p for p in files if p.startswith(MODEL_SEQUENCE_PREFIX))
+    total = sum(int(entry.get("bytes") or 0) for entry in files.values())
+    policy = "all" if total <= MODEL_COMMIT_LIMIT_BYTES else "required"
+    return {"total_bytes": total, "limit_bytes": MODEL_COMMIT_LIMIT_BYTES, "policy": policy,
+            "committed": sorted(files) if policy == "all" else sorted(required),
+            "rule": "spec section 12: every model file when the total is at most 50 MB; otherwise the manifest, "
+                    "threshold, main and reference models with sidecars and every sequence-network file (not "
+                    "bit-reproducible on MPS), the rest bound by sha256 and deterministically reproducible"}
+
+
+def _ignored_paths(relpaths) -> list[str]:
+    """Repository paths git would ignore (they could not be committed in the freeze commit)."""
+    paths = list(relpaths)
+    if not paths:
+        return []
+    listed = _git("check-ignore", "--no-index", "--", *paths)
+    return sorted(filter(None, (listed or "").splitlines()))
+
+
 def build_manifest(model_dir, features_dir, spec=None, *, inputs: Mapping | None = None) -> dict:
     """Write the freeze manifest once; refuse an existing one. Returns the manifest.
 
     ``spec`` is the specification document (default ``docs/FOUL_PREDICTOR_SPEC.md``);
-    ``inputs`` names further files or directories to bind (for example ``{"sequences": ...}``).
+    ``inputs`` names further files or directories to bind (for example ``{"sequences": ...}``). Before anything is
+    written it refuses incomplete inputs (``foul_runner.frozen_inputs_problems``), unbound inputs or models not
+    fitted under split ``real`` on the training seasons (``foul_runner.freeze_binding_problems``), and model files
+    the commit policy (``model_commit_block``) requires but git would ignore.
     """
     foul_guard.install()
     target = manifest_path()
@@ -654,12 +700,21 @@ def build_manifest(model_dir, features_dir, spec=None, *, inputs: Mapping | None
     missing = runner.frozen_inputs_problems(model_dir, dict(inputs or {}))
     if missing:
         raise FreezeError(f"the frozen inputs are incomplete: {missing}")
+    unbound = runner.freeze_binding_problems(model_dir, features_dir, dict(inputs or {}))
+    if unbound:
+        raise FreezeError(f"the frozen inputs or models are not the bound ones: {unbound}")
+    bound = snapshot(model_dir, features_dir, inputs)
+    commit = model_commit_block(model_dir, bound["models"]["files"])
+    ignored = _ignored_paths(f"{bound['models']['dir']}/{rel}" for rel in commit["committed"])
+    if ignored:
+        raise FreezeError(f"model files the freeze commit must hold are ignored by git: {ignored[:5]}")
     manifest = {
         "freeze_version": FREEZE_VERSION, "study": STUDY, "freeze_tag": FREEZE_TAG,
         "created_at_utc": _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seasons": {"training": list(foul_archives.TRAINING), "tuning": foul_archives.TUNING,
                     "test": list(foul_archives.TEST), "development": list(foul_archives.DEVELOPMENT)},
-        **snapshot(model_dir, features_dir, inputs),
+        **bound,
+        "model_commit": commit,
         "main_model": main_model_block(model_dir),
         "spec": spec_block(spec),
         **_runner_declarations(),
@@ -940,10 +995,22 @@ def verify_report(manifest=None, *, deep: bool = False, check_git: bool = True) 
                     "test": list(foul_archives.TEST), "development": list(foul_archives.DEVELOPMENT)}
         return _compare(frozen["seasons"], expected)
 
+    def model_commit():
+        if not isinstance(frozen.get("model_commit"), Mapping):
+            return ["the manifest records no model commit policy"]
+        return _compare(frozen["model_commit"], model_commit_block(repo_path(frozen["models"]["dir"]),
+                                                                   frozen["models"]["files"]))
+
+    def bindings():
+        runner = importlib.import_module(RUNNER_MODULE)
+        return runner.freeze_binding_problems(repo_path(frozen["models"]["dir"]), repo_path(frozen["features"]["dir"]),
+                                              {name: repo_path(block["path"]) for name, block in
+                                               frozen["inputs"].items()})
+
     for name, func in (("modules", modules), ("files", files), ("models", models), ("features", features),
                        ("inputs", inputs), ("main_model", main_model),
                        ("training_targets", targets), ("spec", spec), ("libraries", libraries),
-                       ("seasons", seasons)):
+                       ("seasons", seasons), ("model_commit", model_commit), ("bindings", bindings)):
         _check(checks, name, func)
 
     if check_git:
@@ -994,6 +1061,12 @@ def verify_report(manifest=None, *, deep: bool = False, check_git: bool = True) 
                     blob = tree[path]
                     if entry is None or blob is None or sha256_bytes(blob) != entry["sha256"]:
                         problems.append(f"model file {path} in the tagged commit differs from the manifest")
+                # Spec section 12: the commit holds the model files its policy requires (review finding R4).
+                required = (frozen.get("model_commit") or {}).get("committed") or []
+                absent = sorted(set(prefix + rel for rel in required) - set(committed_models))
+                if not required:
+                    problems.append("the manifest names no model files the freeze commit must hold")
+                problems += [f"the tagged commit lacks model file {path}" for path in absent]
                 return problems
 
             _check(checks, "tag_on_origin", tag)

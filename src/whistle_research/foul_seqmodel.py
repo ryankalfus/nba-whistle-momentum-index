@@ -980,9 +980,14 @@ def predict_frozen(ctx) -> pd.DataFrame:
     sequences = (getattr(ctx, "inputs", None) or {}).get("sequences")
     if sequences is None:
         raise SeqModelError("the scoring context has no 'sequences' input directory")
-    store = foul_sequences.SequenceStore.load(Path(sequences), [str(ctx.season)],
-                                              f"{SEQMODEL_VERSION}: event history of the scored season {ctx.season}",
-                                              verify=True)
+    store = (getattr(ctx, "cache", None) or {}).get("sequence_store")  # the runner's one locked read, if made
+    if store is None:
+        store = foul_sequences.SequenceStore.load(Path(sequences), [str(ctx.season)],
+                                                  f"{SEQMODEL_VERSION}: event history of the scored season "
+                                                  f"{ctx.season}", verify=True)
+    elif not isinstance(store, foul_sequences.SequenceStore) or \
+            not {str(ctx.season)} <= set(np.asarray(store.index["season"]).astype(str)):
+        raise SeqModelError("the preloaded sequence store does not hold the scored season")
     frame = ctx.features
     expected = sorted(str(s) for s in ctx.split.train_seasons)
     if str(ctx.season) in expected or set(frame["season"].astype(str)) != {str(ctx.season)}:
