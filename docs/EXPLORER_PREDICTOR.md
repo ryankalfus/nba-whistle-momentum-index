@@ -19,7 +19,7 @@ as generated data. A synthetic payload can never carry a bar decision: both the 
 | `predictor/data.json` | explorer payload, schema `foul-predictor-explorer-v2` |
 | `predictor/data/games/<game_id>.json` | one possession timeline per game, schema `foul-predictor-game-v1` |
 | `research/foul_predictors_2026_12_11/stage6/bar_contract.json` | shared with the results artifact: the decision enum (`foul_spec.DECISION_CATEGORIES`), the withheld state (`foul_spec.WITHHELD`), the prospective states (`foul_spec.PROSPECTIVE_STATES`, withheld included), bar-row fields and the comparison fields a withheld row may not carry, declared test and prospective seasons, the eleven main feature groups, subsets, and the 2025-26 coverage note; `tests/v2/test_foul_artifact.py` checks it against `foul_spec` |
-| `scripts/export_predictor_site.py` | the only writer of the payload and timelines (synthetic or study inputs) |
+| `scripts/export_predictor_site.py` | the only writer of the payload and timelines (synthetic, results-bundle or study inputs) |
 | `tests/test_predictor_site.cjs` | `node --test`: schema, text-only rendering, missing values, chart geometry, exporter |
 
 ## Serving
@@ -75,8 +75,9 @@ partial; conference finals (OKC–SAS, CLE–NYK) and Finals (NYK–SAS) missing
 the owner on 2026-12-11).
 
 Game timeline: `schema_version`, `game_id`, `season`, `possessions[]` of `{possession_number, period, clock,
-p_model, p_reference, foul}`. Possession numbers strictly increase, periods never decrease, `clock` is seconds left in
-the period (0–720), probabilities are in [0, 1], and `foul` is 0, 1 or missing (unknown outcome).
+p_model, p_reference, foul}`. Possession numbers strictly increase; periods are integers that never decrease, or
+missing on every possession of the game (the runner's predictions carry no period); `clock` is seconds left in the
+period (0–720); probabilities are in [0, 1]; and `foul` is 0, 1 or missing (unknown outcome).
 
 Missing values are `null` and render as "Not available"; they are never coerced to zero. Probabilities outside [0, 1],
 non-finite numbers, strings in numeric fields and reversed intervals are rejected.
@@ -95,10 +96,27 @@ arrow keys (with the chart focused) show one possession's values; the "Every pos
 # synthetic development sample (writes nothing but the new directory)
 .venv/bin/python scripts/export_predictor_site.py --synthetic --output NEW_DIR [--seed 20261211] [--games 8] [--bundle]
 
+# the verified Stage 5 results bundle and each test season's runner predictions (the documented path)
+.venv/bin/python scripts/export_predictor_site.py --results-bundle BUNDLE_DIR \
+    --predictions 2024-25=RUN_2024_25/predictions.pkl --predictions 2025-26=RUN_2025_26/predictions.pkl \
+    --output NEW_DIR --allow-season 2024-25 --allow-season 2025-26 [--game GAME_ID ...] [--bundle]
+
 # study outputs
 .venv/bin/python scripts/export_predictor_site.py --summary SUMMARY.json --possessions POSSESSIONS.csv \
     --output NEW_DIR --allow-season 2024-25 --allow-season 2025-26 [--bundle]
 ```
+
+**Results bundle.** `--results-bundle` reads only the bundle that
+`research/foul_predictors_2026_12_11/stage6/ingest_results.py` writes after verifying every Stage 5 file against the
+ledger, receipts and freeze manifest: `SHA256SUMS` must list exactly `results.json` with its sha256, and the directory
+may hold nothing else. The bar, the main model and reference metrics, analysis A's drop-group rows, analysis N's
+reliability bins and the game list (date and teams from the hash-checked Stage 1 metadata) come from `results.json`.
+The per-possession probabilities come from each season's runner `predictions.pkl` (`p_main`, `p_reference`), whose
+sha256 must equal the one the bundle records before the file is unpickled. Those predictions carry no period, clock or
+recorded outcome, so the timelines show them as "Not available" and the chart marks no fouls. A sample bundle (a
+synthetic dry run, `meta.sample: true`) is exported as a synthetic sample: its first test-season slot only, labelled
+`Sample`, with no bar and no date; its `generator` names the results bundle as its `source` instead of a seed. The lock
+check is the same as for study outputs.
 
 - `foul_guard` is installed before any input is read, when this checkout has it.
 - `SUMMARY.json` holds `study`, optional `bar`, `models`, `importance`, `calibration` and `games` in exactly the

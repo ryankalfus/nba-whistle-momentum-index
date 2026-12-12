@@ -17,8 +17,14 @@ Builds the private results page for the foul-predictor study (`foul-predictor-v1
 PY=<repo>/.venv/bin/python
 $PY build_artifact.py --self-test
 $PY build_artifact.py --results sample_results.json --output <new path>.html [--force]
-$PY build_artifact.py --results <stage5 results>.json --output <new dir>/results.html --repo <repo>
+$PY build_artifact.py --bundle <results bundle dir> --output <new dir>/results.html --repo <repo>
 ```
+
+Real results are read only from a results bundle written by `../ingest_results.py` (`--bundle`): `SHA256SUMS` must
+list exactly `results.json` with its sha256, the directory holds nothing else, and `results.json` carries the ingest's
+`bundle` block (`foul-results-bundle-v1`: every verified input with its sha256, the freeze, the decision record). For
+real results the builder also requires that block, that its freeze equals `provenance`, and that each provenance
+receipt is one of its verified inputs. `--results` takes sample files only.
 
 An existing output file is never overwritten. The one exception is `--force` on a sample render. Exit code 2 means the builder refused the input, and it prints the reason.
 
@@ -72,7 +78,8 @@ All values are plain numbers. Intervals are `[low, high]`. `null` means not avai
 | `calibration` (N) | `bins`, `reliability[]`: `season`, `bins[]`: `mean_pred`, `observed`, `n`. `classification` {`threshold`, `threshold_source`, `rows[]`: `season`, `subset` (`overall`, `endgame`, `other`), `precision`, `recall`, `f1`, `tn`, `fp`, `fn`, `tp`} |
 | `playoffs_descriptive` (O) | `label`, `games`, `possessions`, `mcfadden`, `mcfadden_reference`, `auc`, `auc_reference`, `pr_auc`, `brier_skill`, `delta_logloss`, `ci95` |
 | `replay` (P) | `script`, `script_sha256`, `decision_replay` (a category or `withheld`), `seasons[]`: `season`, `mcfadden_replay`, `ci_replay`, or `withheld` (reason) |
-| `provenance` | `spec_id`, `spec_sha256`, `freeze_tag`, `freeze_commit`, `manifest_sha256`, `feature_table_digest`, `cohort_ledger_sha256`, `modules` {name: sha256}, `environment` {component: version}, `receipts[]`: `season`, `receipt_sha256`, `scored_at_utc` (§3, §12) |
+| `provenance` | `spec_id`, `spec_sha256`, `freeze_tag`, `freeze_commit`, `manifest_sha256`, `feature_table_digest`, `cohort_ledger_sha256`, `modules` {name: sha256}, `environment` {component: version}, `receipts[]`: `season`, `receipt_sha256` (`null` with `status: aborted` for a hard-killed scoring, which writes no receipt), `scored_at_utc` (§3, §12) |
+| `bundle` | written by `../ingest_results.py`; required for real results: `version`, `kind` (`study` or `synthetic-dry-run`), `freeze`, `decision`, `inputs[]` (`role`, `path`, `sha256`, `bytes`, `expected_from`), `checks[]`, and the paper's and explorer's extras (`primary`, `replay`, `predictions`, `games`) |
 
 The page also records the sha256 of the results file, the template and the builder.
 

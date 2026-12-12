@@ -35,6 +35,9 @@ import sys
 from pathlib import Path
 
 SCHEMA = "foul-predictor-results-v1"
+BUNDLE_VERSION = "foul-results-bundle-v1"         # research/foul_predictors_2026_12_11/stage6/ingest_results.py
+BUNDLE_RESULTS = "results.json"
+BUNDLE_SUMS = "SHA256SUMS"
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 if str(REPO / "src") not in sys.path:
@@ -160,7 +163,9 @@ SECTION_KEYS = {
     "history": ["history"], "learning": ["learning_curve"], "calibration": ["calibration"],
     "playoffs": ["playoffs_descriptive"], "replay": ["replay"], "provenance": ["provenance"],
 }
-TOP_LEVEL = {"schema", "meta", "seasons", *[k for ks in SECTION_KEYS.values() for k in ks]}
+# ``bundle``: the ingest's record (verified inputs, freeze, decision record); required for real results, which are
+# read only from a verified results bundle (``--bundle``).
+TOP_LEVEL = {"schema", "meta", "seasons", "bundle", *[k for ks in SECTION_KEYS.values() for k in ks]}
 BANNED = re.compile(r"awaiting validation|\bfilms?\b|manual audit|manual review|hand audit", re.I)
 REAL_SEASON = re.compile(r"(?<![\d-])(?:19|20)\d{2}-\d{2}(?![\d-])")
 SEASON_ID = re.compile(r"^\d{4}-\d{2}$")
@@ -660,6 +665,8 @@ def validate(R, *, test_seasons=TEST_SEASONS, declared_coverage=None) -> dict:
         if sorted(need(r, "season", "receipt") for r in receipts) != sorted(test):
             raise ResultsError("provenance.receipts must hold one receipt per test season")
         for r in receipts:
+            if r.get("status") == "aborted" and r.get("receipt_sha256") is None:
+                continue  # a hard-killed scoring writes no receipt; its comparison is withheld (bar row)
             if not HEX64.match(str(need(r, "receipt_sha256", "receipt"))):
                 raise ResultsError("receipt_sha256 must be a 64-hex sha256")
         if prov["freeze_tag"] != FREEZE_TAG:
@@ -669,9 +676,45 @@ def validate(R, *, test_seasons=TEST_SEASONS, declared_coverage=None) -> dict:
             raise ResultsError(f"replay.script must be {REPLAY_SCRIPT}")
         if not HEX64.match(str(need(rep, "script_sha256", "replay"))):
             raise ResultsError("replay.script_sha256 must be a 64-hex sha256")
+    check_bundle(R, sample, computed)
     F = {"sample": sample, "test": test, "rows": rows, "decision": computed, "omitted": omitted, "coverage": notes}
     check_analyses(R, F)
     return F
+
+
+def check_bundle(R, sample, decision):
+    """The ingest's ``bundle`` block: required for real results and consistent with the sections it produced."""
+    B = R.get("bundle")
+    if B is None:
+        if not sample:
+            raise ResultsError("real results are read only from a verified results bundle (ingest_results.py); "
+                               "this file has no bundle block")
+        return
+    if not isinstance(B, dict) or B.get("version") != BUNDLE_VERSION:
+        raise ResultsError(f"bundle.version must be '{BUNDLE_VERSION}'")
+    kind = "synthetic-dry-run" if sample else "study"
+    if B.get("kind") != kind:
+        raise ResultsError(f"bundle.kind must be '{kind}' for {'sample' if sample else 'real'} results")
+    if (B.get("decision") or {}).get("category") != decision:
+        raise ResultsError("bundle.decision differs from the decision the approved bar gives")
+    if not isinstance(B.get("inputs"), list) or not B["inputs"]:
+        raise ResultsError("bundle.inputs must list the verified input files")
+    if not sample:
+        prov, freeze = R["provenance"], B.get("freeze") or {}
+        for ours, theirs in (("manifest_sha256", "manifest_sha256"), ("freeze_commit", "tag_commit"),
+                             ("spec_sha256", "spec_sha256")):
+            if prov.get(ours) != freeze.get(theirs):
+                raise ResultsError(f"provenance.{ours} differs from the bundle's verified freeze")
+        receipts = {r.get("season"): r.get("receipt_sha256") for r in prov.get("receipts", [])}
+        for item in B["inputs"]:
+            if not (isinstance(item, dict) and HEX64.match(str(item.get("sha256")))):
+                raise ResultsError("bundle.inputs entries need a 64-hex sha256")
+        for season, sha in receipts.items():
+            if sha is None:
+                continue
+            if not any(i.get("role") == f"runner:{season}" and i.get("path") == "receipt.json" and i.get("sha256") == sha
+                       for i in B["inputs"]):
+                raise ResultsError(f"provenance receipt of {season} is not a verified bundle input")
 
 
 def check_analyses(R, F):
@@ -1744,7 +1787,10 @@ def sec_replay(R, F, C) -> str:
               "It has its own target, feature, model, metric and bootstrap code and imports none of the study's feature or "
               "model modules. The builder recomputes every agreement check from the numbers (float slack 1e-12). On "
               "failure the primary result stays the runner's and is reported as not reproduced.</p>")
-    title = "An independent replay reproduces the primary results" if allok else "Not reproduced: the independent replay does not agree with the primary results"
+    not_run = all(withheld_of(r, "replay.seasons[]") for r in P["seasons"]) and cat_rep == WITHHELD
+    title = ("An independent replay reproduces the primary results" if allok else
+             "Not reproduced: the independent replay produced no result to compare" if not_run else
+             "Not reproduced: the independent replay does not agree with the primary results")
     return section("replay", title, "Analysis P. Agreement criterion declared before scoring: same decision, skill within 0.002 per season, interval endpoints within 0.0005.", body, F)
 
 
@@ -1760,8 +1806,14 @@ def sec_provenance(R, F, C, build) -> str:
     mrows = [[f"<code>{esc(k)}</code>", f'<span class="mono">{esc(v)}</span>'] for k, v in sorted(mods.items())]
     env = P.get("environment", {})
     erows = [[esc(k), f'<span class="mono">{esc(v)}</span>'] for k, v in sorted(env.items())]
-    rrows = [[esc(r.get("season")), f'<span class="mono">{esc(r.get("receipt_sha256"))}</span>', esc(r.get("scored_at_utc", DASH))]
-             for r in P.get("receipts", [])]
+    rrows = [[esc(r.get("season")), f'<span class="mono">{esc(r.get("receipt_sha256") or "none (" + str(r.get("status")) + ")")}</span>',
+              esc(r.get("scored_at_utc", DASH))] for r in P.get("receipts", [])]
+    B = R.get("bundle")
+    if isinstance(B, dict):
+        checks = "".join(f"<li>{esc(c)}</li>" for c in B.get("checks", []))
+        dl += (f'<p class="note">Every number on this page was inserted by <code>{esc(B.get("ingest", DASH))}</code> '
+               f'from {esc(fint(len(B.get("inputs", []))))} hash-verified Stage 5 files (results bundle '
+               f'<code>{esc(B.get("version", DASH))}</code>).</p>' + (f"<ul>{checks}</ul>" if checks else ""))
     body = (dl + "<h3>Hash-bound modules</h3>" + table(["Module", "sha256"], mrows)
             + "<h3>One-time scoring receipts</h3>" + table(["Season", "Receipt sha256", "Scored at (UTC)"], rrows, stack=True)
             + "<h3>Environment</h3>" + table(["Component", "Version"], erows))
@@ -1823,6 +1875,26 @@ def render(R, *, input_bytes: bytes, template: str, repo: Path | None = None, te
     if BANNED.search(out):
         raise ResultsError(f"rendered page contains banned wording {BANNED.search(out).group(0)!r}")
     return out
+
+
+def load_bundle(directory: Path):
+    """A results bundle written by ingest_results.py: ``SHA256SUMS`` lists exactly ``results.json`` and its sha256, and
+    the directory holds nothing else. Returns (bytes, results)."""
+    directory = Path(directory)
+    sums = directory / BUNDLE_SUMS
+    if not directory.is_dir() or not sums.is_file():
+        raise ResultsError(f"bundle: {BUNDLE_SUMS} is missing")
+    if sorted(p.name for p in directory.iterdir()) != sorted([BUNDLE_RESULTS, BUNDLE_SUMS]):
+        raise ResultsError(f"bundle: the directory must hold only {BUNDLE_RESULTS} and {BUNDLE_SUMS}")
+    lines = [line for line in sums.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if len(lines) != 1 or not re.fullmatch(r"[0-9a-f]{64}  " + re.escape(BUNDLE_RESULTS), lines[0]):
+        raise ResultsError(f"bundle: {BUNDLE_SUMS} must list exactly {BUNDLE_RESULTS}")
+    raw, R = load(directory / BUNDLE_RESULTS)
+    if hashlib.sha256(raw).hexdigest() != lines[0][:64]:
+        raise ResultsError(f"bundle: {BUNDLE_RESULTS} does not match {BUNDLE_SUMS}")
+    if not isinstance(R, dict) or (R.get("bundle") or {}).get("version") != BUNDLE_VERSION:
+        raise ResultsError(f"bundle: {BUNDLE_RESULTS} carries no '{BUNDLE_VERSION}' bundle block")
+    return raw, R
 
 
 def load(path: Path):
@@ -2124,6 +2196,21 @@ def self_test() -> int:
     real["provenance"]["freeze_tag"] = FREEZE_TAG
     expect_fail("real results: another replay script refused", copy.deepcopy(real), "replay.script must be", **fiction)
     real["replay"].update(script=REPLAY_SCRIPT, script_sha256=good)
+    expect_fail("real results: no bundle block refused", copy.deepcopy(real), "results bundle", **fiction)
+    real["bundle"] = {"version": BUNDLE_VERSION, "kind": "study", "decision": {"category": real["bar"]["decision"]},
+                      "freeze": {"manifest_sha256": good, "tag_commit": "cd" * 20, "spec_sha256": good},
+                      "inputs": [{"role": f"runner:{r['season']}", "path": "receipt.json", "sha256": good}
+                                 for r in real["provenance"]["receipts"]], "checks": ["self-test"]}
+    R = copy.deepcopy(real)
+    R["bundle"]["freeze"]["manifest_sha256"] = "ef" * 32
+    expect_fail("real results: bundle freeze differing from provenance refused", R, "bundle's verified freeze", **fiction)
+    R = copy.deepcopy(real)
+    R["bundle"]["kind"] = "synthetic-dry-run"
+    expect_fail("real results: a synthetic bundle refused", R, "bundle.kind", **fiction)
+    R = copy.deepcopy(real)
+    R["bundle"]["inputs"] = R["bundle"]["inputs"][:1]
+    expect_fail("real results: a receipt outside the verified inputs refused", R, "not a verified bundle input",
+                **fiction)
     try:
         validate(copy.deepcopy(real), **fiction)
         checks.append(("real results: validation passes", True))
@@ -2132,6 +2219,38 @@ def self_test() -> int:
         checks.append(("real results: validation passes", False))
     expect_fail("real results: freeze tag not at the declared commit refused", real, ("does not exist", "points at"),
                 **fiction)
+    # Bundle directories (ingest_results.py): the checksum list must cover exactly results.json.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        sample_bundle = copy.deepcopy(base)
+        sample_bundle["bundle"] = {"version": BUNDLE_VERSION, "kind": "synthetic-dry-run",
+                                   "decision": {"category": base["bar"]["decision"]},
+                                   "inputs": [{"role": "self-test", "path": "none", "sha256": "ab" * 32}]}
+        data = json.dumps(sample_bundle).encode()
+
+        def bundle_dir(name, sums=None, extra=False):
+            d = Path(tmp) / name
+            d.mkdir()
+            (d / BUNDLE_RESULTS).write_bytes(data)
+            (d / BUNDLE_SUMS).write_text(sums if sums is not None else
+                                         f"{hashlib.sha256(data).hexdigest()}  {BUNDLE_RESULTS}\n", encoding="utf-8")
+            if extra:
+                (d / "notes.txt").write_text("x", encoding="utf-8")
+            return d
+
+        def bundle_check(name, d, needle=None):
+            try:
+                raw_b, R_b = load_bundle(d)
+                render(R_b, input_bytes=raw_b, template=template)
+                checks.append((name, needle is None))
+            except ResultsError as exc:
+                checks.append((name, needle is not None and needle in str(exc)))
+        bundle_check("bundle: a verified sample bundle renders", bundle_dir("ok"))
+        bundle_check("bundle: a wrong checksum refused", bundle_dir("bad", sums=f"{'0' * 64}  {BUNDLE_RESULTS}\n"),
+                     "does not match")
+        bundle_check("bundle: an extra file refused", bundle_dir("extra", extra=True), "must hold only")
+        bundle_check("bundle: a checksum list naming another file refused",
+                     bundle_dir("other", sums=f"{'0' * 64}  other.json\n"), "must list exactly")
     # Decision rule on all four outcomes, and withheld (foul_spec.decision_category).
     mk = lambda st, pr: {"stat": st, "prac": pr}  # noqa: E731
     checks.append(("rule: useful", bar_decision([mk(1, 1), mk(1, 1)]) == "useful"))
@@ -2150,7 +2269,9 @@ def self_test() -> int:
 def main(argv=None) -> int:
     foul_guard.install()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--results", type=Path, help="results JSON (foul-predictor-results-v1)")
+    ap.add_argument("--results", type=Path, help="sample results JSON (foul-predictor-results-v1); real results are "
+                                                 "read only with --bundle")
+    ap.add_argument("--bundle", type=Path, help="results bundle directory written by ingest_results.py")
     ap.add_argument("--output", type=Path, help="HTML file to write; must not exist")
     ap.add_argument("--template", type=Path, default=TEMPLATE)
     ap.add_argument("--repo", type=Path, default=None, help="git repository holding the freeze tag (real results)")
@@ -2159,11 +2280,13 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
-    if not a.results or not a.output:
-        ap.error("--results and --output are required")
+    if bool(a.results) == bool(a.bundle) or not a.output:
+        ap.error("give --output and exactly one of --bundle or --results")
     try:
-        raw, R = load(a.results)
+        raw, R = load_bundle(a.bundle) if a.bundle else load(a.results)
         sample = isinstance(R, dict) and isinstance(R.get("meta"), dict) and R["meta"].get("sample") is True
+        if a.results and not sample:
+            raise ResultsError("real results are read only from a verified results bundle: use --bundle")
         if a.output.exists() and not (a.force and sample):
             raise ResultsError(f"{a.output} exists; results pages are never overwritten (use a new path)")
         page = render(R, input_bytes=raw, template=a.template.read_text(encoding="utf-8"), repo=a.repo)

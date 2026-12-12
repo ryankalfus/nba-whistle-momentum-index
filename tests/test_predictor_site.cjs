@@ -134,6 +134,28 @@ test('game timelines reject impossible probabilities, outcomes and ordering', ()
   }
 });
 
+test('timelines from runner predictions have no periods: all missing is accepted, a mix is not', () => {
+  const game = fixture().games[0];
+  const bare = timeline();
+  for (const p of bare.possessions) { p.period = null; p.clock = null; p.foul = null; }
+  assert.equal(ui.validateGame(bare, game).possessions.length, 4);
+  assert.equal(ui.periodLabel(null), 'Not available');
+  assert.deepEqual(ui.chartGeometry(bare.possessions).periods, []);
+  const mixed = timeline(); mixed.possessions[2].period = null;
+  assert.throws(() => ui.validateGame(mixed, game), /Unsupported or invalid/);
+});
+
+test('a sample read from a results bundle names its source instead of a seed', async () => {
+  const data = clone(sample);
+  data.generator = {name: 'synthetic Stage 5 dry-run results bundle', source: 'results-bundle', season_label: 'Sample', note: 'Not results.'};
+  ui.validate(data);
+  const noSource = clone(data); delete noSource.generator.source;
+  assert.throws(() => ui.validate(noSource), /generator\.seed/);
+  const r = await rendered(data, sampleGames);
+  assert.match(r.text('load-status'), /comes from a synthetic Stage 5 dry-run results bundle: synthetic tables, not NBA data/);
+  assert.doesNotMatch(r.text('load-status'), /seed undefined/);
+});
+
 test('page contract mirrors bar_contract.json', () => {
   const mirrored = ['decisions', 'withheld_state', 'prospective_states', 'test_seasons', 'prospective_season', 'threshold_mcfadden',
     'bar_row_fields', 'withheld_row_excludes', 'main_groups', 'coverage_notes'];
@@ -476,6 +498,34 @@ test('exporter writes study data that the page accepts and refuses locked or unl
   const locked = exporter(['--summary', path.join(dir, 'locked.json'), '--possessions', path.join(dir, 'empty.csv'), '--output', path.join(dir, 'locked')]);
   assert.equal(locked.status, 2);
   assert.match(locked.stderr, /\['2024-25'\] are not in the allowlist/);
+}));
+
+test('exporter reads a verified results bundle and the runner predictions, and refuses tampering', {skip: skipPython}, () => withTemp(dir => {
+  // A synthetic sample bundle sealed from the synthetic Stage 5 fixture (fictitious seasons, relabelled Test A/B).
+  const made = spawnSync(PYTHON, [path.join(ROOT, 'tests', 'v2', 'foul_results_fixture.py'), '--sample-bundle', path.join(dir, 'fx')], {encoding: 'utf8', env: {...process.env, PYTHONPATH: path.join(ROOT, 'src')}});
+  assert.equal(made.status, 0, made.stderr);
+  const fx = JSON.parse(made.stdout);
+  const out = path.join(dir, 'site');
+  const ok = exporter(['--results-bundle', fx.bundle, '--predictions', `Test A=${fx.predictions['Test A']}`, '--output', out, '--bundle']);
+  assert.equal(ok.status, 0, ok.stderr);
+  const written = JSON.parse(fs.readFileSync(path.join(out, 'data.json'), 'utf8'));
+  ui.validate(written);
+  assert.equal(written.data_kind, 'synthetic');
+  assert.deepEqual(written.seasons, ['Sample']);
+  assert.equal(written.bar, undefined);
+  assert.deepEqual(written.games.map(g => g.game_id), fx.game_ids);
+  assert.deepEqual(written.input_files.map(f => f.role).sort(), ['results bundle', 'results bundle checksums', 'runner predictions (Test A)']);
+  const game = JSON.parse(fs.readFileSync(path.join(out, 'data', 'games', `${fx.game_ids[0]}.json`), 'utf8'));
+  const rows = ui.validateGame(game, written.games[0]).possessions;
+  assert.ok(rows.every(p => p.period === null && p.clock === null && p.foul === null && p.p_model > 0 && p.p_model < 1));
+  // Predictions whose sha256 differs from the bundle's record, and a bundle whose results.json was edited, are refused.
+  const wrong = exporter(['--results-bundle', fx.bundle, '--predictions', `Test A=${fx.predictions['Test B']}`, '--output', path.join(dir, 'wrong')]);
+  assert.equal(wrong.status, 2); assert.match(wrong.stderr, /differs from the bundle's record/);
+  const results = path.join(fx.bundle, 'results.json');
+  fs.writeFileSync(results, fs.readFileSync(results, 'utf8').replace('"useful"', '"unsupported"'));
+  const tampered = exporter(['--results-bundle', fx.bundle, '--predictions', `Test A=${fx.predictions['Test A']}`, '--output', path.join(dir, 'tampered')]);
+  assert.equal(tampered.status, 2); assert.match(tampered.stderr, /does not match SHA256SUMS/);
+  assert.equal(fs.existsSync(path.join(dir, 'tampered')), false);
 }));
 
 test('exporter bar rules mirror the page: withheld seasons, reasons and decisions', {skip: skipPython}, () => {

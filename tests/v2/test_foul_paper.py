@@ -76,3 +76,33 @@ def test_paper_avoids_banned_wording():
     text = _paper().lower()
     for phrase in ("awaiting validation", "residual wmi", "empty arena ×", "binomialbayesmixedglm` with random"):
         assert phrase not in text, phrase
+
+
+def test_methods_state_the_amended_spec_and_the_stage4_choices():
+    """The spec hash, the chosen learner, n*, the calibration decision and the logistic C come from committed sources."""
+    import json
+
+    text = _paper()
+    spec = (ROOT / "docs" / "FOUL_PREDICTOR_SPEC.md").read_text(encoding="utf-8")
+    line = next(x for x in spec.splitlines() if x.startswith("spec_sha256"))
+    assert line.split(":", 1)[1].strip() in text
+    preview = json.loads((ROOT / "research" / "foul_predictors_2026_12_11" / "stage4" / "tuning_preview.json")
+                         .read_text(encoding="utf-8"))
+    winner, best = preview["selection_table"]["winner"], preview["selection_table"]["family_best"]
+    cal = preview["calibration_decision"]
+    methods = _section(text, "## 4. Methods", "## 5. The completed recent-foul-history study")
+    assert f"`{winner['config_id']}`" in methods and f"n* = {winner['n_star']}" in methods
+    assert f"`{best['hgb']['config_id']}`" in methods and f"n* = {best['hgb']['n_star']}" in methods
+    assert f"b = {cal['b']:.5f}" in methods and cal["platt"] is False and "**no recalibration**" in methods
+    assert f"C = {preview['selection_table']['logistic_c_selected']['C']}" in methods
+    tuning = _section(text, "### 6.2 Model selection on the tuning fold", "### 6.3 Primary result")
+    assert "Tuning-fold results, not held-out evidence." in tuning
+
+
+def test_results_tables_are_generated_blocks_only():
+    """Every test-season table of Section 6 sits inside a render-paper block (filled from the verified bundle)."""
+    text = _paper()
+    results = _section(text, "### 6.3 Primary result", "## 7. Discussion")
+    outside = re.sub(r"<!-- BEGIN GENERATED: (\w+) .*?<!-- END GENERATED: \1 -->", "", results, flags=re.S)
+    assert not re.search(r"^\|", outside, flags=re.M)
+    assert results.count("<!-- BEGIN GENERATED:") == 16   # one per test-season table group

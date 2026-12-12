@@ -152,7 +152,7 @@
     if (!STATUSES[data.data_kind].includes(study.status)) fail('study.status');
     if (missing(study.spec_sha256) ? !synthetic : typeof study.spec_sha256 !== 'string' || !SHA256.test(study.spec_sha256)) fail('study.spec_sha256');
     if (!missing(study.freeze_tag)) checkText(study.freeze_tag, 'study.freeze_tag');
-    if (synthetic) { const g = checkObject(data.generator, 'generator'); checkText(g.name, 'generator.name'); if (!Number.isInteger(g.seed)) fail('generator.seed'); }
+    if (synthetic) { const g = checkObject(data.generator, 'generator'); checkText(g.name, 'generator.name'); if (!Number.isInteger(g.seed) && g.source !== 'results-bundle') fail('generator.seed'); }
     const seasons = checkArray(data.seasons, 'seasons');
     if (!seasons.length || new Set(seasons).size !== seasons.length) fail('seasons');
     if (synthetic ? seasons.length !== 1 || seasons[0] !== SAMPLE_SEASON : seasons.some(s => typeof s !== 'string' || !SEASON.test(s))) fail(synthetic ? `seasons: a synthetic sample is labelled '${SAMPLE_SEASON}', never with a real season` : 'seasons');
@@ -203,12 +203,14 @@
     if (!game || timeline.game_id !== game.game_id || timeline.season !== game.season) fail('game identity');
     const rows = checkArray(timeline.possessions, 'possessions');
     if (!rows.length) fail('possessions');
+    // Runner predictions carry no period: a game's periods are all integers (never decreasing) or all missing.
+    const noPeriods = rows.every(p => p && missing(p.period));
     let previous = 0, period = 1;
     rows.forEach((p, i) => {
       const at = `possessions[${i}]`; checkObject(p, at);
       if (!Number.isInteger(p.possession_number) || p.possession_number <= previous) fail(`${at}.possession_number`);
-      if (!Number.isInteger(p.period) || p.period < period) fail(`${at}.period`);
-      previous = p.possession_number; period = p.period;
+      if (!noPeriods && (!Number.isInteger(p.period) || p.period < period)) fail(`${at}.period`);
+      previous = p.possession_number; if (!noPeriods) period = p.period;
       checkNumber(p.clock, `${at}.clock`, 0, 720);
       checkNumber(p.p_model, `${at}.p_model`, 0, 1); checkNumber(p.p_reference, `${at}.p_reference`, 0, 1);
       if (!missing(p.foul) && p.foul !== 0 && p.foul !== 1) fail(`${at}.foul`);
@@ -235,8 +237,8 @@
       }
       return parts.join(' ');
     };
-    const periods = [];
-    possessions.forEach((p, i) => {
+    const periods = [];   // none when the game carries no periods (runner predictions): no "Not available" label
+    if (possessions.some(p => !missing(p.period))) possessions.forEach((p, i) => {
       if (i === 0 || p.period !== possessions[i - 1].period) periods.push({period: p.period, label: periodLabel(p.period), x: i === 0 ? size.left : round((x(possessions[i - 1].possession_number) + x(p.possession_number)) / 2)});
     });
     return {
@@ -309,7 +311,9 @@
     status.className = data.data_kind === 'synthetic' ? 'status' : 'status study';
     const lines = [element('strong', STATUS_TEXT[study.status])];
     if (data.data_kind === 'synthetic') {
-      lines.push(element('p', `Every number and curve on this page comes from the seeded generator ${data.generator.name} (seed ${data.generator.seed}). No NBA outcome was read. Use it to check the page, not to learn about fouls.`));
+      lines.push(element('p', data.generator.source === 'results-bundle'
+        ? `Every number and curve on this page comes from a ${data.generator.name}: synthetic tables, not NBA data. No NBA outcome was read. Use it to check the page, not to learn about fouls.`
+        : `Every number and curve on this page comes from the seeded generator ${data.generator.name} (seed ${data.generator.seed}). No NBA outcome was read. Use it to check the page, not to learn about fouls.`));
     } else {
       lines.push(element('p', `Specification ${study.spec_id}, sha256 ${study.spec_sha256}. Freeze tag: ${study.freeze_tag || 'not recorded'}.`));
     }
