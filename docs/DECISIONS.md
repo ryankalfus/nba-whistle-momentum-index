@@ -507,3 +507,64 @@ Reason: an adversarial review of `f474d54`/`d1eb5cb` (findings F1–F5, R-PROSP-
 - **Bound files.** None changed. The spec stays `foul-predictor-v1.1` (`spec_sha256 520b5efd…`). The 40 draft-manifest modules and both `files` entries are byte-identical to `f20b9ce`, so `final_v5` and the draft manifest stay valid.
 - **Left unchanged on purpose.** The rehearsal's logic workarounds W1 (`foul_spec._check_lock_seasons` requires the archived seasons to equal training plus test) and W2 (`foul_model.calibration_decision` refuses a constant `era_2024b`) are correct for the real split, where the archives are exactly 2020-21 to 2025-26 and the tuning season 2023-24 spans 2024-02-01; the real tune is already done. Committing and pushing the replay marker after each replay, checking `git ls-remote origin` before each runner call, and the correction about the all-season cohort files linked in the rehearsal are operator procedure and report fixes, not code.
 - **Checks.** In a CI emulation (the project venv's packages without torch, LightGBM or shap, as on GitHub CI): `f20b9ce` reproduces the guard failures (3 failed, 2022 passed, 33 skipped; the third failure, `test_package`, came from the emulation's missing editable install and was fixed in the harness), and the fix passes (2030 passed, 33 skipped, no guard left installed after any test). `scripts/check.py` in the fix worktree: ruff clean, 2053 passed and 10 skipped, website checks passed, wheel built and installed. The 1-ulp Linux difference does not occur on macOS, so the tolerance change is confirmed by the CI log, not reproduced here.
+
+## 2026-12-13 — Freeze go-ahead and the pre-freeze requirements at candidate `55ac5da`
+
+- **Owner go-ahead (spec section 14).**
+  - The hold ("not before about 11:15 PM ET on 2026-12-11") has passed.
+  - Ryan's instructions in chat, after his call with Joe Xiao: "continue no more time restrictions finish everything", then "keep going, ping me when stage 5 results are in". A peer session also relayed that the freeze hold had passed.
+  - No amendment from the call was relayed, so none is pushed.
+  - This is the go-ahead for the freeze commit and the `foul-spec-v1-freeze` tag.
+- **Candidate.** `main` at `55ac5da` (PR #29). Its tree is byte-identical to `edccf7b`, at which every check below ran. The spec is `foul-predictor-v1.1` (`spec_sha256 520b5efd…`).
+- **Requirement 1, development seasons.** Dry run from a clean checkout of `55ac5da` (`output/foul-study/stage4/rehearsal/dev_55ac5da/`).
+  - Runner `--dev` completed: 17 of 17 steps, and all 19 outputs written and hash-checked.
+  - Replay `--split dev`: its own targets equal `load_targets` on 302,831 of 302,831 rows, and 65 of 65 feature columns equal the Stage 2 table.
+  - It agrees with the runner, loads no forbidden module and has no guard violation.
+- **Requirement 1, synthetic test-season tables.** Strict synthetic dry run at the unpatched candidate (`output/foul-study/stage4/rehearsal/strict_synthetic/`). This closes freeze-prep item 7: the replay used to stop at "archive missing".
+  - **Synthetic data:**
+    - synthetic 2024-25 = the 2022-23 raw archives, relabelled and shifted 728 days;
+    - synthetic 2025-26 = 2023-24, shifted 733 days, with the 2025-26 playoff cut-by-date rule mirrored;
+    - every Stage 1 and Stage 2 table was rebuilt from those archives by the frozen registered builders.
+  - **Scratch freeze:** built from the real `final_v5` models; tag on a local scratch origin only.
+  - **Stage 5 order** from a fresh clone at the tag: runner 2024-25, replay, runner 2025-26, `--decide`, replay 2025-26.
+  - **Results:**
+    - Both runners completed with every receipt-listed output present and hash-matched.
+    - Analysis O ran for 2025-26 only, with the coverage note.
+    - The replay's own targets equal `load_targets` row for row (782,314 and 794,919 rows), and 65 of 65 features are equal on every season.
+    - Runner and replay agree, |Δ| ≤ 1.7e-18, with the same decision category.
+    - Every refusal held, including from a fresh clone of the origin through the pushed markers.
+  - **Test double:** the only one is the scratch origin, reached through an in-memory `foul_lock.EXPECTED_ORIGIN` redirect (a `.pth` hook in a scratch venv). No file under `src/` was edited.
+  - **Heave variant** (`rehearsal/strict_heave/`). 563 heave actions were injected in the 2025-26 feed format: 560 normalisable and 3 refusal variants.
+    - Stage 1 normalised them per game, and the replay found the same 560 and 3.
+    - Runners and replays completed, and targets and all 65 features are equal, including on the 367 heave possessions and the possessions after them.
+- **Requirement 2.** The prospective path is amendment `foul-predictor-v1.1` (PR #28).
+- **Requirement 3, prospective path.** Strict dry run at `55ac5da` with no file edited (`rehearsal/prospective_strict/`).
+  - Phase-3 refusals p0–p4 held, and p5 completed: 16 steps ok, 18 of 18 files, `phase3.lifted` true, HEAD on the tag.
+  - The rescore refusals p6–p10b held, and both publish steps worked.
+  - An audit of 25 processes found the runner reached 2026-27 only through `read_registry`, `verify_stage2`, `study_seasons`, `lock_state`/`_phase3`, `phase3_record` and `prospective_output_problems`. There is no reference to `foul_lock.SEASONS`.
+  - **Delegated interpretation (my call; Ryan delegated decisions for this run).**
+    - `prospective_protocol()["runner"]` says the runner "finds" 2026-27, its tables and the lock only through these interfaces. The runner then opens the build manifests that `verify_stage2` listed (to check completeness) and the registry-hashed metadata `games.csv`.
+    - Reading files the interfaces located is not a second way of finding them, so requirement 3 is met as written. No amendment.
+  - **Abandon path exercised.** The first prospective agent was killed during its synthetic 2024-25 scoring. Its `scoring_started` commit was local and unpushed.
+    - Rebuilding the clone would have been a silent rerun, so the season was closed with `foul_runner --abandon` (status `aborted`).
+    - `--decide` then recorded the decision with that season withheld.
+- **Heave attribution, accepted.** A normalised heave keeps `personId "0"`, so from 2025-26 a missed end-of-period heave counts toward neither the shooter's usage nor the shooter's rim-share history. Earlier seasons count the same play as the shooter's 3pt attempt.
+  - This follows the league's 2025-26 scorekeeping rule: a missed qualifying heave is a team field-goal attempt, not the player's.
+  - It is rare, and the Stage 2 builders and the replay treat it identically.
+  - Changing it would be a bound-module amendment and a model refit for no material gain. The paper states it.
+- **Final models.** `output/foul-study/stage4/final_v5/frozen_models`, regenerated at `f20b9ce`.
+  - All nine sidecar module hashes equal `55ac5da`'s files.
+  - Every model file is byte-identical to `final_v4`.
+  - The five networks are copied from `final_v4`: the spec says MPS weights are not bit-reproducible and are the reference.
+- **Operator procedure for the freeze and Stage 5** (`output/foul-study/stage4/freeze_prep/scripts/freeze_real_a.sh`, `freeze_real_b.sh`, README section 3). These are review findings DOC-2, F3 and F5 and the network check.
+  - Each test season is scored once, from the main checkout only, and the ledger commit is pushed right after.
+  - After a kill, close the season with `--abandon`; never re-clone to rescore.
+  - Commit and push `results/attempts/replay-<S>.json` after each replay.
+  - `git ls-remote origin` and `foul_runner --status` must succeed before each runner call.
+  - No process reads a test season's targets or locked tables before that season's `scoring_started`.
+- **Rehearsal exposure, disclosed** (`rehearsal/shifted/README.md`, `rehearsal/strict_synthetic/README.md` section 7).
+  - Two all-season Stage 1 cohort files were hard-linked into one scratch clone. They were read only for identity fields or hashed.
+  - Seven all-season Stage 2 run-level files were hashed, and the real Stage 2 manifests were loaded, with protected entries skipped in code.
+  - The real 2024-25 `assignments.csv` rows were parsed only for their season code.
+  - No protected outcome was printed, summarized or modelled, and every receipt shows no guard violation.
+  - The scratch clones (synthetic data plus full checkouts) were moved to the Trash after the reviews; their evidence, logs and scripts are kept.
