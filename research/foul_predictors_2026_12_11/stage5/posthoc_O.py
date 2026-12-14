@@ -93,19 +93,20 @@ def jsonable(value):
 
 
 def main(argv=None) -> int:
+    from whistle_research import foul_guard
+
+    foul_guard.install()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--data-root", type=Path, default=ROOT,
                         help="checkout whose output/ holds the Stage 5 outputs and Stage 2 tables (default: this one)")
     parser.add_argument("--output", type=Path, default=HERE / "posthoc_O.json",
                         help="new file to write; an existing file (such as the committed record) is never overwritten")
     args = parser.parse_args(argv)
-    # Refuse before any import or locked read: the committed posthoc_O.json is a record, and a rerun must not replace it.
+    # Refuse before the study imports and any locked read: the committed posthoc_O.json is a record, and a rerun must
+    # not replace it.
     if args.output.exists():
         raise SystemExit(f"{args.output} exists; refusing to overwrite a record (give a new --output path)")
 
-    from whistle_research import foul_guard
-
-    foul_guard.install()
     from whistle_research import foul_analysis, foul_eval, foul_lock
 
     import numpy as np
