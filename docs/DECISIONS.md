@@ -625,7 +625,7 @@ Dates and times in this entry are UTC, as in the ledger.
 - **Records** (`research/foul_predictors_2026_12_11/stage5/`; no bound file changed):
   - `RESULTS.md`: the verified results summary, re-checked against the outputs, with the limits and reporting notes.
   - `records.json`: pinned sha256 of both replay receipts (`594cfea6...`, `9c8be6b4...`), both runner receipts (`c46ac659...`, `6cd94b4f...`), both `primary/result.json`, `decision.json` (`9caf8b44...`), both `predictions.pkl`, the Stage 5 and freeze progress logs, and the development dry-run replay receipt. Each hash is cross-checked against the ledger, the receipts or the integrity audit where one records it. It also lists the 7 ledger commits after the tag (`00ec8fa`, `d6f20b0`, `e17e6f0`, `e536fd7`, `5e598df`, `34a0726`, `dda8322`). `output/` is gitignored, so these hashes are the committed binding of those files.
-  - `operator/`: byte-identical copies of the operator scripts that ran (record only; they embed the operator's absolute checkout path, kept so the bytes equal what ran):
+  - `operator/`: copies of the operator scripts that ran (record only), with their as-run sha256 below. The two Python helpers are byte-identical. (Corrected by review fix C2, entry below: the shell copies were first committed byte-identical, embedding the operator's absolute checkout path; their `R=` line now reads `R=__OPERATOR_CHECKOUT__`, and restoring it reproduces the as-run sha256.)
     - `freeze_real_a.sh` `3d36909e...`
     - `freeze_real_b.sh` `19ac0d7b...`
     - `check_sidecars.py` `c9de2d47...`
