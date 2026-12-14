@@ -837,11 +837,10 @@ the `*_pbp` columns only in 2020-21 and 2021-22. The main crew columns are the o
   the cap and is flagged by `off_season_opener` / `def_season_opener`, so rest is never missing.
 - `playoff_game_number` is the order of the game among the same two teams' games in that postseason; it is missing in
   the regular season.
-- The 2024-02-01 era date comes from contemporaneous press reports (Helin, 2024a, 2024b; NBC Sports, 2024-03-14 and
-  2024-03-15), fixed before any data were examined. They report fewer free-throw attempts and less scoring from Feb. 1,
-  2024. The NBA denied a directive (Helin, 2024b; Wojnarowski, 2024), so no official date exists. The feature contract
-  names 2024-02-22 (the first game day after the 2024 All-Star break; NBA, 2024) as an alternative date; it is not among
-  the frozen analyses A-P.
+- The 2024-02-01 era date comes from contemporaneous press reports (Helin, 2024a, 2024b), fixed before any data were
+  examined. They report fewer free-throw attempts and less scoring from Feb. 1, 2024. The NBA denied a directive (Helin,
+  2024b; Wojnarowski, 2024), so no official date exists. The feature contract names 2024-02-22 (the first game day after
+  the 2024 All-Star break; NBA, 2024) as an alternative date; it is not among the frozen analyses A-P.
 
 **Reference context.** The Stage 5 reference columns (`plan_stage5.NUMERIC` plus the two team ids) are contained in the
 table and checked row by row against `plan_stage5.context`. The single tolerated difference is `late_close`, which
@@ -1565,13 +1564,13 @@ These facts are from `research/plan_stage5_2026_11_09/README.md` and its executi
 (`research/plan_stage5_2026_11_09/execution_receipt.json`) records that no model values were committed and pins the
 sha256 of every output file. The run wrote one report for all three folds and the pooled row (`report.json`,
 `report.md`, `model_result.json`), so its 2022-23 and 2023-24 rows could not be read before the freeze without also
-exposing the 2024-25 fold. That gate was set by the study's agents because of the test-season lock. The lock lifted at
-the freeze tag (2026-12-14 UTC, 2026-12-13 US Eastern), Stage 5 scoring of both test seasons was complete, and the
-owner asked for the paper to be completed with this study as a section. The existing files were then read on
-2026-12-14 UTC (2026-12-13 US Eastern): `model_result.json` (sha256 `a990fd88…699c`), `report.md` (`56a516b5…403f`)
-and `report.json` (`0e5b4e04…6c36`, which holds the cohort and artifact hashes but no model values), each equal to the
-receipt's hash. The run was not repeated and nothing was refit. The read is recorded in `docs/EXPOSURE_INVENTORY.md`
-and `docs/DECISIONS.md`.
+exposing the 2024-25 fold. The earlier record therefore made the read wait for the owner's approval
+(`docs/DECISIONS.md`, Stage 6 writeup entry). The lock lifted at the freeze tag (2026-12-14 UTC, 2026-12-13 US Eastern),
+Stage 5 scoring of both test seasons was complete, and the owner asked for the paper to be completed with this study as
+a section. The existing files were then read on 2026-12-14 UTC (2026-12-13 US Eastern): `model_result.json` (sha256
+`a990fd88…699c`), `report.md` (`56a516b5…403f`) and `report.json` (`0e5b4e04…6c36`, which holds the cohort and artifact
+hashes but no model values), each equal to the receipt's hash. The run was not repeated and nothing was refit. The read
+is recorded in `docs/EXPOSURE_INVENTORY.md` and `docs/DECISIONS.md`.
 
 **Table 9. `plan-stage5-v1` results.** Held-out log loss per possession of Model A (context) and Model B (context +
 L_t), retrospective. Possessions are the paired rows: the first two possessions of each game are excluded from both
@@ -1618,21 +1617,21 @@ Source: `model_result.json`. History coefficient:
 fact. For comparison only, the same Model A specification refit on this study's training rows reached ROC AUC 0.559 on
 the 2023-24 tuning fold (Table 11c) and 0.557 and 0.548 in the two test seasons (Table 13).
 
-**Interpretation.** Adding the recent-foul flag lowered held-out log loss in every test fold and pooled. The pooled
-difference is −0.0000503 per possession, 95% interval [−0.0000907, −0.0000124], entirely below zero, which the plan's
-decision rule reads as supporting an improvement (Table 8). By fold, the 2022-23 and 2023-24 intervals include zero and
-the 2024-25 interval lies below zero. The gain is very small: 0.011% of Model A's pooled log loss, moving the pooled
-McFadden skill from 0.0057 to 0.0058 (arithmetic). The history coefficient is negative in all three folds (about −0.075
-to −0.093 on the logit scale for L_t = 1): a counted defensive foul in either of the two previous possessions went with
-slightly lower odds of one in the current possession. Analysis L finds the same sign against the full model (Section
-6.12). The plan declared no meaningful-gain threshold (`evaluation.decision.classification` = `NOT_SPECIFIED`), so the
-gain is not classified as practically meaningful or not, and an interval that includes zero is not read as equivalence.
-Model A's calibration slope is below 1 in every fold (0.88 to 0.93), so its predictions are somewhat too spread out on
-these seasons. These are retrospective held-out evaluations of recorded calls on seasons analysed in earlier project
-work. The intervals condition on the fitted models and treat games as independent within a season. The 2024-25 fold, the
-only one whose interval excludes zero, holds the same 838 quality-filtered games that this study later scored as its
-first test season (Section 3.5); this run is one of that season's recorded exposures (Section 3.7). The association says
-nothing about why calls follow one another, whether any call was correct, or what officials intended.
+**Interpretation.** The point estimate of Δ is negative in every test fold and pooled. The pooled difference is
+−0.0000503 per possession, 95% interval [−0.0000907, −0.0000124], entirely below zero, which the plan's decision rule
+reads as supporting an improvement (Table 8). By fold, the 2022-23 and 2023-24 intervals include zero and the 2024-25
+interval lies below zero. The gain is very small: 0.011% of Model A's pooled log loss, moving the pooled McFadden skill
+from 0.0057 to 0.0058 (arithmetic). The history coefficient is negative in all three folds (about −0.075 to −0.093 on
+the logit scale for L_t = 1): a counted defensive foul in either of the two previous possessions went with slightly
+lower odds of one in the current possession. Analysis L finds the same sign against the full model (Section 6.12). The
+plan declared no meaningful-gain threshold (`evaluation.decision.classification` = `NOT_SPECIFIED`), so the gain is not
+classified as practically meaningful or not, and an interval that includes zero is not read as equivalence. Model A's
+calibration slope is below 1 in every fold (0.88 to 0.93), so its predictions are somewhat too spread out on these
+seasons. These are retrospective held-out evaluations of recorded calls on seasons analysed in earlier project work. The
+intervals condition on the fitted models and treat games as independent within a season. The 2024-25 fold, the only one
+whose interval excludes zero, holds the same 838 quality-filtered games that this study later scored as its first test
+season (Section 3.5); this run is one of that season's recorded exposures (Section 3.7). The association says nothing
+about why calls follow one another, whether any call was correct, or what officials intended.
 
 ### 5.5 Relation to the present study
 
