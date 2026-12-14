@@ -1,0 +1,343 @@
+{
+  "counts": {
+    "train": {
+      "game_types": [
+        "regular_season",
+        "playoffs"
+      ],
+      "games": 3174,
+      "part": "train",
+      "rows": 627964,
+      "rows_digest": "1118fc423d776ee88c52a0a802038eb098f5e9946eda8ca8d421825e87ec5a23",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23",
+        "2023-24"
+      ]
+    },
+    "tune_eval": {
+      "game_types": [
+        "regular_season",
+        "playoffs"
+      ],
+      "games": 867,
+      "part": "tune_eval",
+      "rows": 170783,
+      "rows_digest": "315b89abf8ce8d6b609f508e625504661384226e36b6dde83afc67e69ded1561",
+      "seasons": [
+        "2023-24"
+      ]
+    },
+    "tune_train": {
+      "game_types": [
+        "regular_season",
+        "playoffs"
+      ],
+      "games": 2307,
+      "part": "tune_train",
+      "rows": 457181,
+      "rows_digest": "17bf47e13cde4c46c385bb4bd2414e5097d8df91715018f47859e9abcd94695a",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    }
+  },
+  "environment": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "python": "3.14.7",
+    "scikit-learn": "1.9.1",
+    "threadpoolctl": "3.7.0"
+  },
+  "files_sha256": {
+    "iterations.json": "a45e261163dfab48822351d78c0aee9d6b7b8da19297c656fcec8311fb8e80f2",
+    "manifest.json": "ae9081133be19c05c33eba4b761cd1949a30a4f004c1fca4dc5b7a5d6e71c1fa",
+    "oof_predictions.pkl": "d236be3cfe5cf70e88205fe7d1227c8418c03996c8f2c6601b94dce855f30c15",
+    "threshold.json": "edc471328a9da0ff206209a1990c7744b737845e60643506b4089a5fa1809d7b",
+    "tuning_curve.json": "3cf19b6130709ce726720c3b8b5b45563a41f2dfd1475df04dcfd592575268d0",
+    "tuning_predictions.pkl": "c4894039e1e69cb69238d7a7cf3b60da24c2c93dcb6fd54390158a567d8049ad"
+  },
+  "lock_access": [
+    {
+      "files_sha256": {
+        "2020-21": "f33814f2511e395aabcba7c3d969fe2776768373e9154a0c24fd11dd9ff1b861",
+        "2021-22": "f36e800779c7f5e0541afd50a29e377d477498fb88d62e9119b5a69e63b95203",
+        "2022-23": "33e0dee29762c50e840c3ee0a56d38c5340d05b2b1bbbb93a655403346b6bde2",
+        "2023-24": "3a6eba5de2aa36389b4e2b8367a6c575f1dba0bb560fd1823dd9d2e4b126d213"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:02Z",
+      "lock_evaluated": true,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "origin_main": "79952c19b9e7c6198c76844753dd89af57119bf1",
+      "phase_in_force": 2,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1 train: y_any, y_shooting, y_nonshooting",
+      "repo_head": "f20b9ce2ce5a987ea2a6bdfe5f4c380dd336fa5f",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23",
+        "2023-24"
+      ],
+      "target_dir": "output/foul-study/stage2/features_v5/targets"
+    },
+    {
+      "dir": "output/foul-study/stage2/features_v5",
+      "files_sha256": {
+        "2020-21.pkl": "82497286dd3e705bb43d4bbc441c90de68447e8d436fa0908e8eddc951656121"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:03Z",
+      "lock_evaluated": false,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": null,
+      "origin_main": null,
+      "phase_in_force": null,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1: feature rows of 2020-21",
+      "repo_head": null,
+      "seasons": [
+        "2020-21"
+      ],
+      "table": "features"
+    },
+    {
+      "dir": "output/foul-study/stage2/features_v5",
+      "files_sha256": {
+        "2021-22.pkl": "e4c7d12294881dcf256d0dd7faf6f249533a47d30a1294af0278e17c7e2a852a"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:03Z",
+      "lock_evaluated": false,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": null,
+      "origin_main": null,
+      "phase_in_force": null,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1: feature rows of 2021-22",
+      "repo_head": null,
+      "seasons": [
+        "2021-22"
+      ],
+      "table": "features"
+    },
+    {
+      "dir": "output/foul-study/stage2/features_v5",
+      "files_sha256": {
+        "2022-23.pkl": "5a4051d371c2e79299d03c7a733d0ade83a6df597ed3bbb72defb5cc2005a5cf"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:06Z",
+      "lock_evaluated": true,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "origin_main": "79952c19b9e7c6198c76844753dd89af57119bf1",
+      "phase_in_force": 2,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1: feature rows of 2022-23",
+      "repo_head": "f20b9ce2ce5a987ea2a6bdfe5f4c380dd336fa5f",
+      "seasons": [
+        "2022-23"
+      ],
+      "table": "features"
+    },
+    {
+      "dir": "output/foul-study/stage2/features_v5",
+      "files_sha256": {
+        "2023-24.pkl": "2ad36d31ec9b6ee7566391579d3460a2c40cc85b830638889c01a04cc2d800b9"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:07Z",
+      "lock_evaluated": true,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "origin_main": "79952c19b9e7c6198c76844753dd89af57119bf1",
+      "phase_in_force": 2,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1: feature rows of 2023-24",
+      "repo_head": "f20b9ce2ce5a987ea2a6bdfe5f4c380dd336fa5f",
+      "seasons": [
+        "2023-24"
+      ],
+      "table": "features"
+    },
+    {
+      "files_sha256": {
+        "2020-21": "f33814f2511e395aabcba7c3d969fe2776768373e9154a0c24fd11dd9ff1b861",
+        "2021-22": "f36e800779c7f5e0541afd50a29e377d477498fb88d62e9119b5a69e63b95203",
+        "2022-23": "33e0dee29762c50e840c3ee0a56d38c5340d05b2b1bbbb93a655403346b6bde2"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:09Z",
+      "lock_evaluated": true,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "origin_main": "79952c19b9e7c6198c76844753dd89af57119bf1",
+      "phase_in_force": 2,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1 tune_train: y_any, y_shooting, y_nonshooting",
+      "repo_head": "f20b9ce2ce5a987ea2a6bdfe5f4c380dd336fa5f",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ],
+      "target_dir": "output/foul-study/stage2/features_v5/targets"
+    },
+    {
+      "files_sha256": {
+        "2023-24": "3a6eba5de2aa36389b4e2b8367a6c575f1dba0bb560fd1823dd9d2e4b126d213"
+      },
+      "loaded_at_utc": "2026-12-12T15:10:12Z",
+      "lock_evaluated": true,
+      "lock_version": "foul-outcome-lock-v1",
+      "locked_seasons": [
+        "2024-25",
+        "2025-26"
+      ],
+      "origin_main": "79952c19b9e7c6198c76844753dd89af57119bf1",
+      "phase_in_force": 2,
+      "prospective_build_sha256": null,
+      "purpose": "foul-model-v1 tune_eval: y_any, y_shooting, y_nonshooting",
+      "repo_head": "f20b9ce2ce5a987ea2a6bdfe5f4c380dd336fa5f",
+      "seasons": [
+        "2023-24"
+      ],
+      "target_dir": "output/foul-study/stage2/features_v5/targets"
+    }
+  ],
+  "module_sha256": {
+    "foul_archives": "47d48519459e60a15516debdad9bd3f84a733dce484e114b9023f97c846853bc",
+    "foul_eval": "53ccf7a80daaeaaaaf3bdc1e1a0c6a71f4ec2cc5bd7c2f8fa757c3f86afed325",
+    "foul_features": "2098ab8ffe5f07fc5d1197938fc4673b4c1c434a5a9da16491f4099572d81631",
+    "foul_guard": "4d499466c5c31e84d30e7301e963b5a192a7748426f803c348c80bdeb692e0bb",
+    "foul_lock": "fd97ba5f872db2af73e31a4dbca8c934f1beb459e55b0eff06322761c8c95627",
+    "foul_model": "9a24d38233a41c60ab4ac94f54f4c640411b6357b3cd3b8b14f715ada9aa4f42",
+    "foul_spec": "4f8a65e7def27b0c3401bf777093690a5651aee8d906dfd57f1b2f6fb537e23c",
+    "foul_state": "c39c7e60927d1976bf1031e89b674df7b91793222b160da0c917e00733c437fb",
+    "plan_stage5": "93534387c3ea699c6690024fec883fd99fb95537a0922fc1f7008b3c9eada7d2"
+  },
+  "ok": true,
+  "oof": true,
+  "schema": "foul-model-v1/fit-all",
+  "seconds": 330.1,
+  "source": {
+    "feature_list_sha256": "3e7e5d4c3b343997bd1d913ffba4605833dbf35fd902006ef4ef6db7f9afced2",
+    "features_content_sha256": "6dbe94eb6d92d9ced093f9106e8f63445bf9fd0c3b1a3aeda09632916a63d98d",
+    "features_dir": "output/foul-study/stage2/features_v5",
+    "features_manifest_sha256": "5aac36cc990ffcd94abc64b12da34476ea4507ad18c709a4ac3a7b096b5159e5",
+    "receipt_sha256": "bcc2fb04e891f0629363934db4ff868ad4bba9382311a8811e6e544528a08e9c",
+    "targets_manifest_sha256": "92dd442e62b269e8be35ffdc3b7c5dfce0a7a45f517dbc5d89fcfe850d7059cd"
+  },
+  "spec_id": "foul-predictor-v1",
+  "specification_sha256": "df3affbd78d96926de4d7b06c7a2a56a3fde08d536d126216004c5434e450555",
+  "split": {
+    "game_types": [
+      "regular_season",
+      "playoffs"
+    ],
+    "name": "real",
+    "tests": [
+      "2024-25",
+      "2025-26"
+    ],
+    "train": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+    ],
+    "tune_eval": [
+      "2023-24"
+    ],
+    "tune_train": [
+      "2020-21",
+      "2021-22",
+      "2022-23"
+    ]
+  },
+  "threads": {
+    "lightgbm_num_threads": 8,
+    "threadpool_info": [
+      {
+        "internal_api": "openmp",
+        "num_threads": 8,
+        "prefix": "libomp",
+        "user_api": "openmp",
+        "version": null
+      }
+    ],
+    "threadpool_limits": 8
+  },
+  "tuning": {
+    "receipt_sha256": "33ea140003045d942165a6e8bff8ea7a21b365f666eaa74c7fa5c1dd7916e7b4",
+    "selection_sha256": "9045bc47164162fe1460da56416c0deda495f5373058870c3a1346211ded9300",
+    "tuning_dir": "output/foul-study/stage4/tune_trees/tune"
+  },
+  "tuning_curve": true,
+  "variants": [
+    "reference",
+    "main",
+    "drop:game_clock_score",
+    "drop:endgame_pressure",
+    "drop:team_fouls_bonus",
+    "drop:possession_start",
+    "drop:lineup_player_rates",
+    "drop:lineup_profiles",
+    "drop:player_foul_trouble",
+    "drop:game_flow",
+    "drop:referee_crew",
+    "drop:team_prior_rates",
+    "drop:schedule_setting",
+    "addone:context",
+    "addone:endgame_pressure",
+    "addone:possession_start",
+    "addone:lineup_player_rates",
+    "addone:lineup_profiles",
+    "addone:player_foul_trouble",
+    "addone:game_flow",
+    "addone:referee_crew",
+    "addone:team_prior_rates",
+    "addone:schedule_setting",
+    "logistic_all",
+    "hgb_best",
+    "lightgbm_best",
+    "y_shooting",
+    "y_nonshooting",
+    "crew_pbp",
+    "history_added",
+    "main_no_lineup",
+    "main_no_gameflow",
+    "lc:0.1:0",
+    "lc:0.1:1",
+    "lc:0.1:2",
+    "lc:0.2:0",
+    "lc:0.2:1",
+    "lc:0.2:2",
+    "lc:0.35:0",
+    "lc:0.35:1",
+    "lc:0.35:2",
+    "lc:0.5:0",
+    "lc:0.5:1",
+    "lc:0.5:2",
+    "lc:0.75:0",
+    "lc:0.75:1",
+    "lc:0.75:2",
+    "lc:1.0:0",
+    "lc:1.0:1",
+    "lc:1.0:2"
+  ],
+  "workers": 1
+}

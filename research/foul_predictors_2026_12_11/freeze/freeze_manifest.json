@@ -1,0 +1,1479 @@
+{
+  "created_at_utc": "2026-12-13T23:54:56Z",
+  "features": {
+    "dir": "output/foul-study/stage2/features_v5",
+    "feature_list_sha256": "3e7e5d4c3b343997bd1d913ffba4605833dbf35fd902006ef4ef6db7f9afced2",
+    "features_content_sha256": "6dbe94eb6d92d9ced093f9106e8f63445bf9fd0c3b1a3aeda09632916a63d98d",
+    "features_manifest_sha256": "5aac36cc990ffcd94abc64b12da34476ea4507ad18c709a4ac3a7b096b5159e5",
+    "files": {
+      "data_dictionary.json": {
+        "bytes": 46264,
+        "sha256": "4317514e33b6d534da81a8f49b5acb38781292081a055fbb95e774503fa190fe"
+      },
+      "locked/features/manifest.json": {
+        "bytes": 3143,
+        "sha256": "5aac36cc990ffcd94abc64b12da34476ea4507ad18c709a4ac3a7b096b5159e5"
+      },
+      "locked/lineups/manifest.json": {
+        "bytes": 1504,
+        "sha256": "c1c5962f4b6f618e4f682b4b5e7f8750a879e7731230571997c2c1ef077844e5"
+      },
+      "receipt.json": {
+        "bytes": 46100,
+        "sha256": "bcc2fb04e891f0629363934db4ff868ad4bba9382311a8811e6e544528a08e9c"
+      },
+      "targets/manifest.json": {
+        "bytes": 1335,
+        "sha256": "92dd442e62b269e8be35ffdc3b7c5dfce0a7a45f517dbc5d89fcfe850d7059cd"
+      }
+    },
+    "lineups_manifest_sha256": "c1c5962f4b6f618e4f682b4b5e7f8750a879e7731230571997c2c1ef077844e5",
+    "stage2_schema": "foul-features-v4"
+  },
+  "files": {
+    "research/foul_predictors_2026_12_11/stage5/README.md": {
+      "bytes": 12288,
+      "sha256": "bd22f5d99c47472cfc40a53a212450858ac2fe5155edaf00b3e4d4897a9b2686"
+    },
+    "research/foul_predictors_2026_12_11/stage5/independent_replay.py": {
+      "bytes": 134503,
+      "sha256": "8d90a4b14f8a0b7faf64efc60ca21c3a3a0bcac4a2c16706d0a54a7a96bc14a8"
+    }
+  },
+  "freeze_tag": "foul-spec-v1-freeze",
+  "freeze_version": "foul-freeze-v1",
+  "hooks": {
+    "analyses": [
+      {
+        "covers": [
+          "8"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "primary",
+        "target": "whistle_research.foul_runner:step_primary"
+      },
+      {
+        "covers": [
+          "9"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "secondary_metrics",
+        "target": "whistle_research.foul_runner:step_secondary_metrics"
+      },
+      {
+        "covers": [
+          "A"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_A",
+        "target": "whistle_research.foul_runner:step_drop_group"
+      },
+      {
+        "covers": [
+          "B"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_B",
+        "target": "whistle_research.foul_runner:step_add_one"
+      },
+      {
+        "covers": [
+          "C"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_C",
+        "target": "whistle_research.foul_runner:step_permutation"
+      },
+      {
+        "covers": [
+          "D"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_D",
+        "target": "whistle_research.foul_runner:step_shap"
+      },
+      {
+        "covers": [
+          "E"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_E",
+        "target": "whistle_research.foul_runner:step_partial_dependence"
+      },
+      {
+        "covers": [
+          "F"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_F",
+        "target": "whistle_research.foul_runner:step_families"
+      },
+      {
+        "covers": [
+          "G"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_G",
+        "target": "whistle_research.foul_runner:step_subsets"
+      },
+      {
+        "covers": [
+          "H"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_H",
+        "target": "whistle_research.foul_runner:step_foul_types"
+      },
+      {
+        "covers": [
+          "I"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_I",
+        "target": "whistle_research.foul_runner:step_players"
+      },
+      {
+        "covers": [
+          "J"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_J",
+        "target": "whistle_research.foul_runner:step_referees"
+      },
+      {
+        "covers": [
+          "K"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_K",
+        "target": "whistle_research.foul_runner:step_crowd"
+      },
+      {
+        "covers": [
+          "L"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_L",
+        "target": "whistle_research.foul_runner:step_history"
+      },
+      {
+        "covers": [
+          "M"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_M",
+        "target": "whistle_research.foul_runner:step_learning_curve"
+      },
+      {
+        "covers": [
+          "N"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "analysis_N",
+        "target": "whistle_research.foul_runner:step_calibration"
+      },
+      {
+        "covers": [
+          "O"
+        ],
+        "kwargs": {},
+        "only_seasons": [
+          "2025-26"
+        ],
+        "step": "analysis_O",
+        "target": "whistle_research.foul_runner:step_playoffs_alone"
+      }
+    ],
+    "decision": "whistle_research.foul_runner:decide_category",
+    "predictors": [
+      {
+        "covers": [
+          "8",
+          "9",
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H",
+          "I",
+          "J",
+          "L",
+          "M",
+          "N",
+          "O"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "predict_tabular",
+        "target": "whistle_research.foul_runner:predict_tabular"
+      },
+      {
+        "covers": [
+          "F"
+        ],
+        "kwargs": {},
+        "only_seasons": null,
+        "step": "predict_sequence",
+        "target": "whistle_research.foul_seqmodel:predict_frozen"
+      }
+    ]
+  },
+  "inputs": {
+    "crowd": {
+      "files": {
+        "crowd_report.json": {
+          "bytes": 7800,
+          "sha256": "8fb2766d00a4404cd8159c09bffe7b1948612694a4383393a2956176b59099b3"
+        },
+        "locked/crowd/2020-21.pkl": {
+          "locked": true,
+          "manifest_sha256": "1ef086ea83b6af8f024ab60d1f3cac6e4b5121c613d7230100b815f6c06ca97f"
+        },
+        "locked/crowd/2021-22.pkl": {
+          "locked": true,
+          "manifest_sha256": "85175c85d9bfc27d06dc75f7ca3fa8ed81da93aaf0ee3dcae59bbea0df3eb6f6"
+        },
+        "locked/crowd/2022-23.pkl": {
+          "locked": true,
+          "manifest_sha256": "582779662a8a5bd60715ed5d44b9d6abccafd5f45103812a670cf9a6da7f676f"
+        },
+        "locked/crowd/2023-24.pkl": {
+          "locked": true,
+          "manifest_sha256": "0f9bab67655eebbc38dcaa10d26182397d41acc1b226e64d0152c0de1ba63df3"
+        },
+        "locked/crowd/2024-25.pkl": {
+          "locked": true,
+          "manifest_sha256": "f78e930d01bd6f095538c7f79778cd0647bd0aadf261152c2a2a16aa5f6174ea"
+        },
+        "locked/crowd/2025-26.pkl": {
+          "locked": true,
+          "manifest_sha256": "1eebc746909577c3b5a2beb191d4450fd6f4186c7f68efcc170a21422fe5a9fc"
+        },
+        "locked/crowd/manifest.json": {
+          "bytes": 1362,
+          "sha256": "b4e752091ed240f43198f2610164b28c357e8ea1251159aff906c294fafcc6d4"
+        }
+      },
+      "kind": "dir",
+      "path": "output/foul-study/stage2/crowd_v3"
+    },
+    "metadata": {
+      "files": {
+        "game_metadata.csv": {
+          "bytes": 1620300,
+          "sha256": "ab99acd1a843e0f8ff06e6131b63488d977ba25e40f613abb1f922be90af3103"
+        }
+      },
+      "kind": "file",
+      "path": "research/foul_sources_2026_12_11/game_metadata.csv"
+    },
+    "sequences": {
+      "files": {
+        "index.npz": {
+          "bytes": 524748,
+          "sha256": "e02d6a424d9021716b23ce4bb5290408ee6e7b354a6fad58244a61634c6adecf"
+        },
+        "locked/events/2020-21.cdnnba_2020.npz": {
+          "locked": true,
+          "manifest_sha256": "9b2b2da96f83650d1f5b4a9e01b60a050b996e69b9ff39b6b106a554aa44729f"
+        },
+        "locked/events/2020-21.cdnnba_po_2020.npz": {
+          "locked": true,
+          "manifest_sha256": "1142c9d260bc095ce8a079ea4e94ab5ba53500f809d08ba182e7a06e578c4d4e"
+        },
+        "locked/events/2021-22.cdnnba_2021.npz": {
+          "locked": true,
+          "manifest_sha256": "4561b8df4f42e0939c2a8c62c2b053454258afb11edc085771a42fcef1104095"
+        },
+        "locked/events/2021-22.cdnnba_po_2021.npz": {
+          "locked": true,
+          "manifest_sha256": "3438b79d6c6e9754ef9d78681366f52bdc825ca945324da497ea56dc75c1c756"
+        },
+        "locked/events/2022-23.cdnnba_2022.npz": {
+          "locked": true,
+          "manifest_sha256": "abe08ec46b7d64a651d68b57a612f667061208efdc04a60f846ccbd8fe274861"
+        },
+        "locked/events/2022-23.cdnnba_po_2022.npz": {
+          "locked": true,
+          "manifest_sha256": "a67168aa5887cb9bd0e945bb5dc1c68cf31448dd07e8b31979aade1e96bc00dc"
+        },
+        "locked/events/2023-24.cdnnba_2023.npz": {
+          "locked": true,
+          "manifest_sha256": "d504f97615acb3d3ccd3b6c9dc31bab836eb84f809d9d6d53591d8ef14ab977e"
+        },
+        "locked/events/2023-24.cdnnba_po_2023.npz": {
+          "locked": true,
+          "manifest_sha256": "f9d732a6ee9c7f70b2c749ef4f6c6d3c39d02804afe28b62ca0b2b2b52484464"
+        },
+        "locked/events/2024-25.cdnnba_2024.npz": {
+          "locked": true,
+          "manifest_sha256": "46450208183ccee97aee12e0ed22887cadb3ddac3757fdc5c47f0709eadb01a8"
+        },
+        "locked/events/2024-25.cdnnba_po_2024.npz": {
+          "locked": true,
+          "manifest_sha256": "d45fe0a7b2948cfbe421e3671fb2f33d1a70594aae376d5c9f488a8796548018"
+        },
+        "locked/events/2025-26.cdnnba_2025.npz": {
+          "locked": true,
+          "manifest_sha256": "c1b48bfbeae7ee9de43e31e68ded470ab426a2c46cd379ee66ae9e20e5cb4420"
+        },
+        "locked/events/2025-26.cdnnba_po_2025.npz": {
+          "locked": true,
+          "manifest_sha256": "709cba40b5a87be2af77376705d167446a62384b607ca6d1085d5c2336b2bd91"
+        },
+        "locked/events/manifest.json": {
+          "bytes": 2296,
+          "sha256": "c86e5ac62ba9ee8179eb83dc8a7f9f207328508db03f14e8bb94afb9c9496e6b"
+        },
+        "receipt.json": {
+          "bytes": 10850,
+          "sha256": "bd12b3b60f1392555575e9822a2c510324aa2c2021bef296ad4764840704a0c0"
+        },
+        "vocabulary.json": {
+          "bytes": 12473,
+          "sha256": "0665c9e8f6b7a7ca212b5f86ce29a4c0f00d842b6e4abd3ad386281a760f689c"
+        }
+      },
+      "kind": "dir",
+      "path": "output/foul-study/stage2/sequences_v3"
+    }
+  },
+  "libraries": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "python": "3.14.7",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "shap": "0.54.1",
+    "statsmodels": "0.15.0",
+    "torch": "2.15.0"
+  },
+  "main_model": {
+    "calibration": null,
+    "calibration_decision": {
+      "a": 0.05811874425987605,
+      "b": 1.0565950915105866,
+      "band": [
+        0.9,
+        1.1
+      ],
+      "c": -0.058637094638199654,
+      "fitted_on": "the chosen configuration's tuning refit (all tuning-fold training rows, n* iterations) on the tuning evaluation season",
+      "map": null,
+      "method": "none",
+      "note": null,
+      "plan_stage5": {
+        "intercept": -0.05570231290698514,
+        "slope": 1.0590170425501146,
+        "slope_fit_intercept": 0.03575528287092854
+      },
+      "platt": false,
+      "rule": "foul_spec.calibration_fit(y, p, era_2024b) -> (a, c, b); Platt iff needs_platt(b); map platt_map(p, a, b); c never applied"
+    },
+    "design": [
+      "period",
+      "clock",
+      "game_seconds_left",
+      "is_overtime",
+      "offense_margin",
+      "offense_home",
+      "clock_squared",
+      "margin_squared",
+      "endgame_window",
+      "defense_trailing_late",
+      "deficit_possessions",
+      "possessions_left_est",
+      "deficit_vs_time",
+      "foul_up_3",
+      "late_close",
+      "defense_team_fouls",
+      "offense_team_fouls",
+      "defense_in_penalty",
+      "offense_in_penalty",
+      "fouls_to_give_defense",
+      "defense_last2min_foul",
+      "prev_end=made_fg",
+      "prev_end=made_ft_last",
+      "prev_end=missed_fg",
+      "prev_end=missed_ft_last",
+      "prev_end=turnover_live",
+      "prev_end=turnover_dead",
+      "prev_end=offensive_foul",
+      "prev_end=jump_ball",
+      "prev_end=period_start",
+      "prev_end=other",
+      "after_timeout",
+      "prev_possession_seconds",
+      "def_lineup_commit_sum",
+      "def_lineup_commit_max",
+      "off_lineup_draw_sum",
+      "off_lineup_draw_max",
+      "off_lineup_rim_share_mean",
+      "off_lineup_rim_share_max",
+      "off_lineup_ft_pct_mean",
+      "off_lineup_ft_pct_min",
+      "off_lineup_fta_rate_sum",
+      "def_lineup_reb_share_max",
+      "off_lineup_reb_share_max",
+      "off_lineup_usage_max",
+      "off_star",
+      "def_star",
+      "def_max_pf",
+      "def_sum_pf",
+      "def_in_trouble",
+      "off_max_pf",
+      "off_in_trouble",
+      "game_possessions_so_far",
+      "game_foul_rate_so_far",
+      "def_committed_so_far",
+      "off_committed_so_far",
+      "foul_differential",
+      "crew_rate_mean",
+      "crew_rate_max",
+      "crew_rate_min",
+      "crew_defense_bias",
+      "def_team_commit_rate",
+      "off_team_draw_rate",
+      "off_rest_days",
+      "def_rest_days",
+      "off_season_opener",
+      "def_season_opener",
+      "off_b2b",
+      "def_b2b",
+      "playoff",
+      "playoff_game_number",
+      "era_2021",
+      "era_2022",
+      "era_2024b"
+    ],
+    "family": "lightgbm",
+    "features": [
+      "period",
+      "clock",
+      "game_seconds_left",
+      "is_overtime",
+      "offense_margin",
+      "offense_home",
+      "clock_squared",
+      "margin_squared",
+      "endgame_window",
+      "defense_trailing_late",
+      "deficit_possessions",
+      "possessions_left_est",
+      "deficit_vs_time",
+      "foul_up_3",
+      "late_close",
+      "defense_team_fouls",
+      "offense_team_fouls",
+      "defense_in_penalty",
+      "offense_in_penalty",
+      "fouls_to_give_defense",
+      "defense_last2min_foul",
+      "prev_end",
+      "after_timeout",
+      "prev_possession_seconds",
+      "def_lineup_commit_sum",
+      "def_lineup_commit_max",
+      "off_lineup_draw_sum",
+      "off_lineup_draw_max",
+      "off_lineup_rim_share_mean",
+      "off_lineup_rim_share_max",
+      "off_lineup_ft_pct_mean",
+      "off_lineup_ft_pct_min",
+      "off_lineup_fta_rate_sum",
+      "def_lineup_reb_share_max",
+      "off_lineup_reb_share_max",
+      "off_lineup_usage_max",
+      "off_star",
+      "def_star",
+      "def_max_pf",
+      "def_sum_pf",
+      "def_in_trouble",
+      "off_max_pf",
+      "off_in_trouble",
+      "game_possessions_so_far",
+      "game_foul_rate_so_far",
+      "def_committed_so_far",
+      "off_committed_so_far",
+      "foul_differential",
+      "crew_rate_mean",
+      "crew_rate_max",
+      "crew_rate_min",
+      "crew_defense_bias",
+      "def_team_commit_rate",
+      "off_team_draw_rate",
+      "off_rest_days",
+      "def_rest_days",
+      "off_season_opener",
+      "def_season_opener",
+      "off_b2b",
+      "def_b2b",
+      "playoff",
+      "playoff_game_number",
+      "era_2021",
+      "era_2022",
+      "era_2024b"
+    ],
+    "fixed": {
+      "bagging_fraction": 1.0,
+      "bagging_freq": 0,
+      "boosting": "gbdt",
+      "deterministic": true,
+      "force_row_wise": true,
+      "max_bin": 255,
+      "max_depth": -1,
+      "metric": "binary_logloss",
+      "min_sum_hessian_in_leaf": 0.001,
+      "num_threads": 8,
+      "objective": "binary",
+      "seed": 20261211,
+      "verbosity": -1
+    },
+    "model_file": "models/main.pkl",
+    "model_sha256": "954fd806edeebf27c141f0991dfb8858a83fa0c79ed712dd37e56e08fdf68766",
+    "n_iter": 447,
+    "params": {
+      "feature_fraction": 0.8,
+      "lambda_l2": 0.0,
+      "learning_rate": 0.03,
+      "min_child_samples": 100,
+      "num_leaves": 31
+    },
+    "sidecar_file": "models/main.json",
+    "sidecar_sha256": "e812efe2f79a667cc7f2568aadfdc7290e30d51c606045cc4f29ab90254116d3",
+    "threads": {
+      "lightgbm_num_threads": 8,
+      "threadpool_limits": 8
+    }
+  },
+  "model_commit": {
+    "committed": [
+      "iterations.json",
+      "manifest.json",
+      "models/main.json",
+      "models/main.pkl",
+      "models/reference.json",
+      "models/reference.pkl",
+      "receipt.json",
+      "seqmodel/nn_features/SHA256SUMS",
+      "seqmodel/nn_features/model.json",
+      "seqmodel/nn_features/model_state.npz",
+      "seqmodel/nn_fused_gru/SHA256SUMS",
+      "seqmodel/nn_fused_gru/model.json",
+      "seqmodel/nn_fused_gru/model_state.npz",
+      "seqmodel/nn_fused_transformer/SHA256SUMS",
+      "seqmodel/nn_fused_transformer/model.json",
+      "seqmodel/nn_fused_transformer/model_state.npz",
+      "seqmodel/seq_only_gru/SHA256SUMS",
+      "seqmodel/seq_only_gru/model.json",
+      "seqmodel/seq_only_gru/model_state.npz",
+      "seqmodel/seq_only_transformer/SHA256SUMS",
+      "seqmodel/seq_only_transformer/model.json",
+      "seqmodel/seq_only_transformer/model_state.npz",
+      "threshold.json",
+      "tuning_curve.json"
+    ],
+    "limit_bytes": 50000000,
+    "policy": "required",
+    "rule": "spec section 12: every model file when the total is at most 50 MB; otherwise the fit-all manifest, receipt (run timings and lock-access times: never rebuilt byte for byte), iterations, tuning curve and threshold, the main and reference models with sidecars and every sequence-network file (not bit-reproducible on MPS); the rest (other registry models and sidecars, out-of-fold and tuning-fold prediction frames) bound by sha256 and rebuilt byte for byte by rerunning fit-all (no wall-clock values; foul_model.canonical_pickle)",
+    "total_bytes": 125675608
+  },
+  "models": {
+    "dir": "research/foul_predictors_2026_12_11/models",
+    "files": {
+      "iterations.json": {
+        "bytes": 23741,
+        "sha256": "a45e261163dfab48822351d78c0aee9d6b7b8da19297c656fcec8311fb8e80f2"
+      },
+      "manifest.json": {
+        "bytes": 21175,
+        "sha256": "ae9081133be19c05c33eba4b761cd1949a30a4f004c1fca4dc5b7a5d6e71c1fa"
+      },
+      "models/addone__context.json": {
+        "bytes": 3459,
+        "sha256": "6db08c087408a7dd1049bcc4525dec07a27ff3f3ed91d42230515f2d25d01894"
+      },
+      "models/addone__context.pkl": {
+        "bytes": 663386,
+        "sha256": "cab32a19b58f1ca1487c1e1ef86925f052a840d84fdbb8a235f197c603a17562"
+      },
+      "models/addone__endgame_pressure.json": {
+        "bytes": 3806,
+        "sha256": "c98e80caa7e66623c54d56193fb1e79350cb8906d78ec21fa54c762236faa551"
+      },
+      "models/addone__endgame_pressure.pkl": {
+        "bytes": 597328,
+        "sha256": "35320a87ff6b094c80ce4e3cd9f7519ca1aad420cd086f8d2305dca4b628b664"
+      },
+      "models/addone__game_flow.json": {
+        "bytes": 3746,
+        "sha256": "7ad5e5e6a71f9e51f2f46f292a441b5d749be4d66dbf256b338424f8b10196d6"
+      },
+      "models/addone__game_flow.pkl": {
+        "bytes": 1009240,
+        "sha256": "64b1c26c86192277a4a14dc9cb08b20b3739da33f8406987b0f26ae4113e012b"
+      },
+      "models/addone__lineup_player_rates.json": {
+        "bytes": 3706,
+        "sha256": "a27b6e6e108aa638b43995551f3696c6c9e445a4517a8460c94c740b18b50669"
+      },
+      "models/addone__lineup_player_rates.pkl": {
+        "bytes": 818916,
+        "sha256": "20f446bdf49a72ee4726f7694c00630572724222d505b8501eb34f1e718919ac"
+      },
+      "models/addone__lineup_profiles.json": {
+        "bytes": 4034,
+        "sha256": "13d4c9af6fef11ca8b55d0075fdd4e1dd21c58fd4e0d88b7e3ebaa3430236929"
+      },
+      "models/addone__lineup_profiles.pkl": {
+        "bytes": 1276329,
+        "sha256": "c5dde70f3cb3969408e9b7fdfa79ba4e58edc3df9e488b1a80df573e397b16a3"
+      },
+      "models/addone__player_foul_trouble.json": {
+        "bytes": 3680,
+        "sha256": "a6ae91077ea299ae787b4c77085dc0a443aa63cffe1491b6c9030563123bb5a4"
+      },
+      "models/addone__player_foul_trouble.pkl": {
+        "bytes": 1016351,
+        "sha256": "7781bed27fd6509d07dc1a5a682deebc6620fa03d38a8b456324dc6857e74d27"
+      },
+      "models/addone__possession_start.json": {
+        "bytes": 3875,
+        "sha256": "ca99d4516251ad7d73e2f88b49d29e5d2fbd33742a39cd774ab18c81eb5cbbcb"
+      },
+      "models/addone__possession_start.pkl": {
+        "bytes": 842855,
+        "sha256": "a7458f5556276dbf24fc93dda61541b40aae0711085773d92f1811b23526be90"
+      },
+      "models/addone__referee_crew.json": {
+        "bytes": 3647,
+        "sha256": "54d54a759df6d3b12dd71613717759559919e386823f84bd1c4dc50e27ed64d1"
+      },
+      "models/addone__referee_crew.pkl": {
+        "bytes": 730922,
+        "sha256": "2b116f063cb428531205a911a2ef5debacf45207b8a6c49247d075ef2c3bd957"
+      },
+      "models/addone__schedule_setting.json": {
+        "bytes": 3903,
+        "sha256": "732baeee1ed5a87e7aefe6209b56830af3cd1758e548ebff128505887f56f3c5"
+      },
+      "models/addone__schedule_setting.pkl": {
+        "bytes": 828240,
+        "sha256": "8cdf50edfbdacffcc7d35753cc471593c431810f64569b95681664a0bf1ac28e"
+      },
+      "models/addone__team_prior_rates.json": {
+        "bytes": 3585,
+        "sha256": "7ee8fff4856656ec4d5b39924fc190edd4ece586ccaefbbaff94d3a6525b2bf4"
+      },
+      "models/addone__team_prior_rates.pkl": {
+        "bytes": 740057,
+        "sha256": "2a8bb7f4b13b73c5611bc9b267c50e3459b5ab5c025456e38ffbfdb4e5eab6dc"
+      },
+      "models/crew_pbp.json": {
+        "bytes": 6177,
+        "sha256": "945a9b4668aeaf2a6c983a87892bdfd0ca006a90776de0044aa0a8ddef7eb3fe"
+      },
+      "models/crew_pbp.pkl": {
+        "bytes": 1159654,
+        "sha256": "7184d9e69a40cd420e13598ad0f57710c2ea06a930c87ae67eca3a21f624dd38"
+      },
+      "models/drop__endgame_pressure.json": {
+        "bytes": 5845,
+        "sha256": "201b9e58a34aa378b69bbbcf58d7e37730f7b293e33789e661af6009f7f64878"
+      },
+      "models/drop__endgame_pressure.pkl": {
+        "bytes": 1458084,
+        "sha256": "d758323b16800558478c27538f2fedd53e8e7e874d8b7409ada0e48d32430672"
+      },
+      "models/drop__game_clock_score.json": {
+        "bytes": 5858,
+        "sha256": "8d98caf79a3a5886cdc950370aaafd9d373fef7b5f71c31de2296fd74650dba8"
+      },
+      "models/drop__game_clock_score.pkl": {
+        "bytes": 826403,
+        "sha256": "40019688455e89d731a53442f34275c945e594517405973838f5ef7e1ece8189"
+      },
+      "models/drop__game_flow.json": {
+        "bytes": 5877,
+        "sha256": "fa87d635a9ae099b80fda8817fa2fccf19620e905d8c235fe9e44247ce8a570e"
+      },
+      "models/drop__game_flow.pkl": {
+        "bytes": 1077760,
+        "sha256": "63dbd48859d5a7ed9ea0083e69344b1a850e9dd8e3af0c2eaf70c988f5a33a43"
+      },
+      "models/drop__lineup_player_rates.json": {
+        "bytes": 5954,
+        "sha256": "ef95f001297803d989b0718a9f00833469f88296cba5fd45641e90dc68f5c31d"
+      },
+      "models/drop__lineup_player_rates.pkl": {
+        "bytes": 1441957,
+        "sha256": "1713a616909961dc44a8215762791756cc3da5a476d56084d92d2270a5915615"
+      },
+      "models/drop__lineup_profiles.json": {
+        "bytes": 5613,
+        "sha256": "bb5e0797dec4c330de35cec4a10f62186b7f4f5aa6167c49fcc16b39a11974ee"
+      },
+      "models/drop__lineup_profiles.pkl": {
+        "bytes": 1277798,
+        "sha256": "9e0ec2f0988cfb3c3c0413ecbb5839632aa7dc529ae4a8af059f953018eeedc4"
+      },
+      "models/drop__player_foul_trouble.json": {
+        "bytes": 5981,
+        "sha256": "dcb0a723f6f716d3e5754d75f023fbc25030f3be5c85100f8cfcdfd7f512869d"
+      },
+      "models/drop__player_foul_trouble.pkl": {
+        "bytes": 1420938,
+        "sha256": "1c242596ce564bc5ba9c466d17f1204d360c2a6967e7abae5a75c01feebe6afd"
+      },
+      "models/drop__possession_start.json": {
+        "bytes": 5774,
+        "sha256": "e9d2eb2dbfbf974c15ace3c42c58d99022086c6ecc9a7a40f942f4e6eeb7aa53"
+      },
+      "models/drop__possession_start.pkl": {
+        "bytes": 1374943,
+        "sha256": "5ccec3a0e65289cf02873f9830845c3b8455205a34cfd67f147a78bce11e7d1e"
+      },
+      "models/drop__referee_crew.json": {
+        "bytes": 5986,
+        "sha256": "6e992e545404185523ac35180edb67708e82b021dd2af33ba876ff6b5cf59a84"
+      },
+      "models/drop__referee_crew.pkl": {
+        "bytes": 1151650,
+        "sha256": "618e83b685d4ac2900cfd87642adb8c86fb19ba8a11c72de878ce7729544f72e"
+      },
+      "models/drop__schedule_setting.json": {
+        "bytes": 5746,
+        "sha256": "d035654f16e320ce659ac50a549abfb1e2a15f0b9a5ccc80da80d3fc0e1200a3"
+      },
+      "models/drop__schedule_setting.pkl": {
+        "bytes": 1405116,
+        "sha256": "7428c05359b92059ca6fb143c227c799cf539a2e1ee2b662381a70c9c1191ee8"
+      },
+      "models/drop__team_fouls_bonus.json": {
+        "bytes": 5848,
+        "sha256": "3c603e2007e370ecc13c81bc0f4daeb1dbfca0bdc327330c16dd6b71a0aed962"
+      },
+      "models/drop__team_fouls_bonus.pkl": {
+        "bytes": 1689258,
+        "sha256": "039cf30a8fec6b740e759fb492cfffd048f01e5503dba131cdf44cdd5367d232"
+      },
+      "models/drop__team_prior_rates.json": {
+        "bytes": 6065,
+        "sha256": "ef8fde79b16ba1fe48444511336e9f19c50eb6fa656318af0d64c7040fd4fc1a"
+      },
+      "models/drop__team_prior_rates.pkl": {
+        "bytes": 1154971,
+        "sha256": "290cf4d52ed8e486ec5d8856b55bc022034ac155202e626c2be673c3905a0840"
+      },
+      "models/hgb_best.json": {
+        "bytes": 5663,
+        "sha256": "e6a4b875e1ae4bca59e86ed6b0a24661441c3b861c8f488ddc59f88671e44941"
+      },
+      "models/hgb_best.pkl": {
+        "bytes": 2017280,
+        "sha256": "cababc138e88b35aaf3b48558fdc99c7a83b54af74c8fab48131f98cce161664"
+      },
+      "models/history_added.json": {
+        "bytes": 6455,
+        "sha256": "0010f8b0a32d3f0d66f3e781be4927a465895f95e1c656ea22d808776c682684"
+      },
+      "models/history_added.pkl": {
+        "bytes": 1153231,
+        "sha256": "50a1cd5d43b05bccda3f15eca0b87d98b5209fb5af89765e1b93d8e2f24220bd"
+      },
+      "models/lc__0.1__0.json": {
+        "bytes": 6025,
+        "sha256": "99f34f09f755b9feaa3e90ceceabb74aa5d1f2b85836fc4800a3239e4bc79337"
+      },
+      "models/lc__0.1__0.pkl": {
+        "bytes": 320926,
+        "sha256": "377e0324f4da2be5b9c989dc36c34f685a04d29788e0b3494c51d9776b7df621"
+      },
+      "models/lc__0.1__1.json": {
+        "bytes": 6028,
+        "sha256": "792c8df1c7d2e5c98aa4378d6b746ef0f378113fe8fae1e58dbc4f63538364c8"
+      },
+      "models/lc__0.1__1.pkl": {
+        "bytes": 366820,
+        "sha256": "02fb74134556336399a232c06438270026bef1629ee4edc826951c38f9b1e766"
+      },
+      "models/lc__0.1__2.json": {
+        "bytes": 6028,
+        "sha256": "4b1a66b50cdf28c4f2a359f214211a195e8d7f8789768d2691a78abf3445bcfc"
+      },
+      "models/lc__0.1__2.pkl": {
+        "bytes": 673748,
+        "sha256": "52c7a4174120c217c05b838b91c2af62a5c800c3ef80d68cd11be919644efad9"
+      },
+      "models/lc__0.2__0.json": {
+        "bytes": 6031,
+        "sha256": "ef0892ea4156b6af0706944b3c7448ce3c0ac55285159a5654e939f4eb3b8560"
+      },
+      "models/lc__0.2__0.pkl": {
+        "bytes": 797309,
+        "sha256": "d0195b2340a9564e4f72b2012893316ceb414ffdd5b4013ec561417c55935036"
+      },
+      "models/lc__0.2__1.json": {
+        "bytes": 6031,
+        "sha256": "9687a177ab70c507278db45c66778fd3671e3351084b1755b061f411b0838ec3"
+      },
+      "models/lc__0.2__1.pkl": {
+        "bytes": 514385,
+        "sha256": "e56e8c5d6666de6298b9918c81a3e50780786ae5dd492645e50652e92a701f93"
+      },
+      "models/lc__0.2__2.json": {
+        "bytes": 6031,
+        "sha256": "bf51775ff3bf139db9c0984c5f78beeed48fd53c3ab8a776c0c6be3541c2836f"
+      },
+      "models/lc__0.2__2.pkl": {
+        "bytes": 564266,
+        "sha256": "f8a9e87329b9535d07d6776abf7eb7b30b79b7ef087453d827fea96f5ef43c7d"
+      },
+      "models/lc__0.35__0.json": {
+        "bytes": 6036,
+        "sha256": "612d28816db2284dc406d4b270d99c8444fc71584ab8e1f04ec84d550057512e"
+      },
+      "models/lc__0.35__0.pkl": {
+        "bytes": 716563,
+        "sha256": "42210221a4a8246506070aa515eb5fc839eb4677e133b12e23d5cd0831e849d5"
+      },
+      "models/lc__0.35__1.json": {
+        "bytes": 6039,
+        "sha256": "ce4ed8d527836971fd7bae1d7a537ef046bf105215d66056246a8dd8efbaa90f"
+      },
+      "models/lc__0.35__1.pkl": {
+        "bytes": 1105836,
+        "sha256": "3272c79c771897db19e325c5a4b917651a078f7de63badebd61cccafc7769bb6"
+      },
+      "models/lc__0.35__2.json": {
+        "bytes": 6038,
+        "sha256": "3fe09af649eaa3ed479afdf6cbfe733e70e42981df01070d9af149e3816f3db8"
+      },
+      "models/lc__0.35__2.pkl": {
+        "bytes": 538997,
+        "sha256": "5ba34b9b9d7d9308cebc04f4c8c985a7bf63c0c31b4a76539c5ce01a97d567a1"
+      },
+      "models/lc__0.5__0.json": {
+        "bytes": 6034,
+        "sha256": "e57b9346095035aa957f3057fb18f9f9dc7070ca0e8eccd68db88efdee6fd317"
+      },
+      "models/lc__0.5__0.pkl": {
+        "bytes": 1218388,
+        "sha256": "13d0ce89ae57b2b972e6fd1cd6375816de5d6bf94cda7094fceeb252b3ed0649"
+      },
+      "models/lc__0.5__1.json": {
+        "bytes": 6035,
+        "sha256": "9d33722b86606197d0ce88c81b901780bd504b29a08a30afdf1a3ff8c7f52809"
+      },
+      "models/lc__0.5__1.pkl": {
+        "bytes": 1024074,
+        "sha256": "f05ae981f4fe09b78a757752152596ef3d055fb463fa78e73a6629f9349978cd"
+      },
+      "models/lc__0.5__2.json": {
+        "bytes": 6034,
+        "sha256": "005ef38682825f9040342c4b13fbff729e16b71d536c148d3f4d2b9d53f3f7bd"
+      },
+      "models/lc__0.5__2.pkl": {
+        "bytes": 845989,
+        "sha256": "9552edfb900e2966242f93b9dde4972d8f787c5a49ce0e8de8870d720dbabdaa"
+      },
+      "models/lc__0.75__0.json": {
+        "bytes": 6038,
+        "sha256": "97ea22d4ccde256661b32c04fc02a72a0fb958a69f3399dff9cae926d60467b4"
+      },
+      "models/lc__0.75__0.pkl": {
+        "bytes": 1152175,
+        "sha256": "525e8d22c83757499aa2f929e676b0c8954c101872e70a9ff526f960cc783627"
+      },
+      "models/lc__0.75__1.json": {
+        "bytes": 6038,
+        "sha256": "f216cabe89165b37563237a6f72b28eda143f60654bccef89859847fad334eb9"
+      },
+      "models/lc__0.75__1.pkl": {
+        "bytes": 1014080,
+        "sha256": "ef62e5bea7b92a67fe3ca218d2314d9a675a5067971cfc45ed75719d90b0c1f9"
+      },
+      "models/lc__0.75__2.json": {
+        "bytes": 6038,
+        "sha256": "83f63c3003265aed3fa5b80b550ea553096313e0d7d2b2753400daed75fcb866"
+      },
+      "models/lc__0.75__2.pkl": {
+        "bytes": 1229520,
+        "sha256": "50700da426676fbd752dd2a3518d551c3e5359f27ba2529f86e192e7e7fa0768"
+      },
+      "models/lc__1.0__0.json": {
+        "bytes": 6036,
+        "sha256": "17e88fc07d8107471fe29c19bac25fd32252d44514ff6988da79f06aea62ebd1"
+      },
+      "models/lc__1.0__0.pkl": {
+        "bytes": 1379081,
+        "sha256": "a2625cdcf1b0543487aa683eb82522aef3d805334b5a144ff91f51e3f648871d"
+      },
+      "models/lc__1.0__1.json": {
+        "bytes": 6036,
+        "sha256": "261bf0cf6672508449dc5964642c53aa134210da8a0b72545d18e8ce2e0046e4"
+      },
+      "models/lc__1.0__1.pkl": {
+        "bytes": 1379081,
+        "sha256": "be891ec7a39e27aaf56e1e3111a6df94b7a6003cc705cdf8159718d87d1fae0a"
+      },
+      "models/lc__1.0__2.json": {
+        "bytes": 6036,
+        "sha256": "f0a6aaf28ee50e6fa2340ca816182fec260df5976de58ef53684c6c094318c34"
+      },
+      "models/lc__1.0__2.pkl": {
+        "bytes": 1379081,
+        "sha256": "c739e25bbc0c735797b02450e491ab3740fd3a98a92d839b7924e0efeca3d02e"
+      },
+      "models/lightgbm_best.json": {
+        "bytes": 5696,
+        "sha256": "ba97af6c08db87d065b5ffb480b167f71d1cf358411d2c39fb065fd2c14ab095"
+      },
+      "models/lightgbm_best.pkl": {
+        "bytes": 1608984,
+        "sha256": "16ada14a45bea2fcfd5e47c4d66f58f2d51ba256b48e87ea04b92c7a9b426db8"
+      },
+      "models/logistic_all.json": {
+        "bytes": 5399,
+        "sha256": "39276ce55cf5b3a84c9f6f0acc1c473a4f2cc9dcf59c81f7e6645ddbc15c4f47"
+      },
+      "models/logistic_all.pkl": {
+        "bytes": 10863,
+        "sha256": "51f99575bb263e88d2631a3da284041b194dbda57f69bdf916e21cf21d05e908"
+      },
+      "models/main.json": {
+        "bytes": 5678,
+        "sha256": "e812efe2f79a667cc7f2568aadfdc7290e30d51c606045cc4f29ab90254116d3"
+      },
+      "models/main.pkl": {
+        "bytes": 1608975,
+        "sha256": "954fd806edeebf27c141f0991dfb8858a83fa0c79ed712dd37e56e08fdf68766"
+      },
+      "models/main_no_gameflow.json": {
+        "bytes": 5880,
+        "sha256": "0c1de61f32c03337c3246649c439eab735218193c2adc10fb8ecc7a4ee4efd6a"
+      },
+      "models/main_no_gameflow.pkl": {
+        "bytes": 1077762,
+        "sha256": "2a5d7a30a178647dca68535893b4d94d189a54032470bc36874576a11ba3d8f2"
+      },
+      "models/main_no_lineup.json": {
+        "bytes": 5374,
+        "sha256": "d8f5d2317215dc46dc0a55172a7c073cf8811d52e638b02102362574c1462120"
+      },
+      "models/main_no_lineup.pkl": {
+        "bytes": 909369,
+        "sha256": "d5aad5f769aa24f1bfbe26236f459577f26d8569032e9796ed93fb03b3736131"
+      },
+      "models/reference.json": {
+        "bytes": 2819,
+        "sha256": "00ecaee3874da20a11eda37840376ab829e08b0056d013cb7de9b6fcecf6d0e5"
+      },
+      "models/reference.pkl": {
+        "bytes": 5059,
+        "sha256": "4b080f034437eb1615b27a23c9697bb1e66c340390f14674e51218fa8f8ce59b"
+      },
+      "models/y_nonshooting.json": {
+        "bytes": 6162,
+        "sha256": "ae2928fbc3a0eff44506c4aae6be9941188235cf47bc1246760d9a1a1bf4066b"
+      },
+      "models/y_nonshooting.pkl": {
+        "bytes": 1053784,
+        "sha256": "4e41f188227b37434d6e457f2aaeb8aab18d1094eb20d9824950f88206d1d249"
+      },
+      "models/y_shooting.json": {
+        "bytes": 6153,
+        "sha256": "031d423f875ce43383d131a4c9b2a58ed084e2829082e70797008ad2d791d50d"
+      },
+      "models/y_shooting.pkl": {
+        "bytes": 783883,
+        "sha256": "9e99389dfcd10d2e1f250f5b224719550a6423056b9c0ec243a6d0fc6cf01172"
+      },
+      "oof_predictions.pkl": {
+        "bytes": 52662722,
+        "sha256": "d236be3cfe5cf70e88205fe7d1227c8418c03996c8f2c6601b94dce855f30c15"
+      },
+      "receipt.json": {
+        "bytes": 10730,
+        "sha256": "cabd0692abf3125cdd23afddb4fd526d953650dafdfc535c5e8313d272ee5396"
+      },
+      "seqmodel/nn_features/SHA256SUMS": {
+        "bytes": 159,
+        "sha256": "3b759fb14181e68222ad593467b7a4c00fb8056c2846ff3785869b6be9409abd"
+      },
+      "seqmodel/nn_features/model.json": {
+        "bytes": 17725,
+        "sha256": "8d02cdcb2d9425e7df9243b3843315cafffce81d1f078bdbc09f329fbe657231"
+      },
+      "seqmodel/nn_features/model_state.npz": {
+        "bytes": 129528,
+        "sha256": "76c6236e84b73dedefa02d936ce21fb3fb90e3c8854aafad2e906305feb20cab"
+      },
+      "seqmodel/nn_fused_gru/SHA256SUMS": {
+        "bytes": 159,
+        "sha256": "4ee6a3e93ee5dc352477f3f24a4d94771f6cf604e02443e7e76a6611d4869baf"
+      },
+      "seqmodel/nn_fused_gru/model.json": {
+        "bytes": 17722,
+        "sha256": "e648b52ca2b8965ee9a88910f02898437edff74d97d4e639169e86578bf14827"
+      },
+      "seqmodel/nn_fused_gru/model_state.npz": {
+        "bytes": 616430,
+        "sha256": "11094e6ec62498de6fbf6a3db0f0d2845b52d091bd0a9bf4e509f7eee0bdef6e"
+      },
+      "seqmodel/nn_fused_transformer/SHA256SUMS": {
+        "bytes": 159,
+        "sha256": "ee08583fd435a1f3af09d710383fc2c43920eab63b9a11d3c1841caaef72fefa"
+      },
+      "seqmodel/nn_fused_transformer/model.json": {
+        "bytes": 17870,
+        "sha256": "e159d924f3447277c95a6376f613a6a0958d7e3384ef4242f808614d637e052d"
+      },
+      "seqmodel/nn_fused_transformer/model_state.npz": {
+        "bytes": 1260898,
+        "sha256": "406b7acfb5a43aff8603688c25ecaf90aba7f466ba234636215a1a3f1db69772"
+      },
+      "seqmodel/seq_only_gru/SHA256SUMS": {
+        "bytes": 159,
+        "sha256": "b44f64a0af2baa48aefcf15d159cb64d25c0c40470b63598d0aa7fb61816869d"
+      },
+      "seqmodel/seq_only_gru/model.json": {
+        "bytes": 17841,
+        "sha256": "cf023aed06d97e9c8624e9b74a6b96df28da57b46dd1e23487e80b91febab700"
+      },
+      "seqmodel/seq_only_gru/model_state.npz": {
+        "bytes": 260213,
+        "sha256": "823f1c56cba165c47a4bc7f89e220f85828b469f9c05b06f2a488f2c8c704dfc"
+      },
+      "seqmodel/seq_only_transformer/SHA256SUMS": {
+        "bytes": 159,
+        "sha256": "96f8a22dec76841cfcad59ea19ca50438fa5a6c3df6954daa508e817ab98c0bf"
+      },
+      "seqmodel/seq_only_transformer/model.json": {
+        "bytes": 18366,
+        "sha256": "4889c7e8995091885a03984ff3eb7725c478e31e74fbf6c11defd7c8dd37349b"
+      },
+      "seqmodel/seq_only_transformer/model_state.npz": {
+        "bytes": 213050,
+        "sha256": "dda19b01f947a48695e2a4558f9ce55edc12e49a7687b7c8f0b3b96a5041af7e"
+      },
+      "threshold.json": {
+        "bytes": 1038,
+        "sha256": "edc471328a9da0ff206209a1990c7744b737845e60643506b4089a5fa1809d7b"
+      },
+      "tuning_curve.json": {
+        "bytes": 4505,
+        "sha256": "3cf19b6130709ce726720c3b8b5b45563a41f2dfd1475df04dcfd592575268d0"
+      },
+      "tuning_predictions.pkl": {
+        "bytes": 19697538,
+        "sha256": "c4894039e1e69cb69238d7a7cf3b60da24c2c93dcb6fd54390158a567d8049ad"
+      }
+    }
+  },
+  "modules": {
+    "__init__": {
+      "bytes": 99,
+      "path": "src/whistle_research/__init__.py",
+      "sha256": "ad328791905eddbc8a0d538b44d90a8d2b938c964914df97d399075a2c02cde2"
+    },
+    "audit": {
+      "bytes": 18535,
+      "path": "src/whistle_research/audit.py",
+      "sha256": "4352e95bffad7640a10d0539ed562c0b7eef7c3e8b2d567fb1c3703d1a1b157e"
+    },
+    "evaluation": {
+      "bytes": 7752,
+      "path": "src/whistle_research/evaluation.py",
+      "sha256": "17b8f812d688a15290f8acd8a22959787665d3323cd29c70f6a21df300138368"
+    },
+    "exploratory_cohort": {
+      "bytes": 17462,
+      "path": "src/whistle_research/exploratory_cohort.py",
+      "sha256": "7e7a1c7ba325281f05bb6cf39d22c784c4d3c8caedeafbff940a9177cdf832de"
+    },
+    "features": {
+      "bytes": 20132,
+      "path": "src/whistle_research/features.py",
+      "sha256": "ef6cbda2c504f8ffb64bb9dc40d99431ed3c7067b43a89def316d34a36cddd1e"
+    },
+    "feed_compare": {
+      "bytes": 16683,
+      "path": "src/whistle_research/feed_compare.py",
+      "sha256": "67f85c07477407b9eb2113973801556302398238a2ce02499d5a898c4b5a7a2f"
+    },
+    "foul_analysis": {
+      "bytes": 115381,
+      "path": "src/whistle_research/foul_analysis.py",
+      "sha256": "9a25ee1b0b5da0048d1c5733e390bbfaa9170eb3e095db39b935d4e6d736dad8"
+    },
+    "foul_archives": {
+      "bytes": 2661,
+      "path": "src/whistle_research/foul_archives.py",
+      "sha256": "47d48519459e60a15516debdad9bd3f84a733dce484e114b9023f97c846853bc"
+    },
+    "foul_cohort": {
+      "bytes": 34323,
+      "path": "src/whistle_research/foul_cohort.py",
+      "sha256": "0dc43eded92060eef11bc834fd6516d09539efaed2fb5cc77dc3e6b2db05cfc1"
+    },
+    "foul_crowd": {
+      "bytes": 19130,
+      "path": "src/whistle_research/foul_crowd.py",
+      "sha256": "ffce949f4a437b3056a06a8482054aab0fbaee61412f7a04ab8bc2728710d1ff"
+    },
+    "foul_eval": {
+      "bytes": 44335,
+      "path": "src/whistle_research/foul_eval.py",
+      "sha256": "53ccf7a80daaeaaaaf3bdc1e1a0c6a71f4ec2cc5bd7c2f8fa757c3f86afed325"
+    },
+    "foul_features": {
+      "bytes": 75930,
+      "path": "src/whistle_research/foul_features.py",
+      "sha256": "2098ab8ffe5f07fc5d1197938fc4673b4c1c434a5a9da16491f4099572d81631"
+    },
+    "foul_freeze": {
+      "bytes": 67769,
+      "path": "src/whistle_research/foul_freeze.py",
+      "sha256": "97d1207a50603b80c425fdc40cace2eb29cb197b66dffe301c77e88e20948995"
+    },
+    "foul_guard": {
+      "bytes": 60752,
+      "path": "src/whistle_research/foul_guard.py",
+      "sha256": "4d499466c5c31e84d30e7301e963b5a192a7748426f803c348c80bdeb692e0bb"
+    },
+    "foul_lock": {
+      "bytes": 88887,
+      "path": "src/whistle_research/foul_lock.py",
+      "sha256": "fd97ba5f872db2af73e31a4dbca8c934f1beb459e55b0eff06322761c8c95627"
+    },
+    "foul_metadata": {
+      "bytes": 32819,
+      "path": "src/whistle_research/foul_metadata.py",
+      "sha256": "5631a97f15f87bbf938630a41551bd7ad2e5137b5be833b0c24f612461d3021e"
+    },
+    "foul_model": {
+      "bytes": 130996,
+      "path": "src/whistle_research/foul_model.py",
+      "sha256": "9a24d38233a41c60ab4ac94f54f4c640411b6357b3cd3b8b14f715ada9aa4f42"
+    },
+    "foul_parser": {
+      "bytes": 10591,
+      "path": "src/whistle_research/foul_parser.py",
+      "sha256": "f9ba7a86a486a1da00317eabee8ece7b97e188b21e350946da68d862c2fed808"
+    },
+    "foul_prospective": {
+      "bytes": 69455,
+      "path": "src/whistle_research/foul_prospective.py",
+      "sha256": "5dee98e443d3b95f821d977ddb750d59d40b3f18d92ac3b515afd1d95297e56f"
+    },
+    "foul_runner": {
+      "bytes": 150774,
+      "path": "src/whistle_research/foul_runner.py",
+      "sha256": "4beff284e2f6e268a12997d8e795105aedb9ba022155195d57d5ee589cfcb29a"
+    },
+    "foul_seqmodel": {
+      "bytes": 69226,
+      "path": "src/whistle_research/foul_seqmodel.py",
+      "sha256": "873349a35613d38519b6beb764e1e655114237f3f66d920de6f6e7863a575783"
+    },
+    "foul_sequences": {
+      "bytes": 45149,
+      "path": "src/whistle_research/foul_sequences.py",
+      "sha256": "c83bcd03d90fd7ec3287d133d4e5842f2720e6611b88f74fae05e8b05f6ca885"
+    },
+    "foul_spec": {
+      "bytes": 166294,
+      "path": "src/whistle_research/foul_spec.py",
+      "sha256": "4f8a65e7def27b0c3401bf777093690a5651aee8d906dfd57f1b2f6fb537e23c"
+    },
+    "foul_stage1": {
+      "bytes": 64877,
+      "path": "src/whistle_research/foul_stage1.py",
+      "sha256": "7080b1b10639aeb2e94456bd92c4ea13d6bdc28116ae2bbf818c2c9411db6a6b"
+    },
+    "foul_stage2": {
+      "bytes": 28974,
+      "path": "src/whistle_research/foul_stage2.py",
+      "sha256": "9dfdcba7c34b4607a4edc45e96a60a3d9d6ec6509863f2537ac52f5a02334985"
+    },
+    "foul_state": {
+      "bytes": 72010,
+      "path": "src/whistle_research/foul_state.py",
+      "sha256": "c39c7e60927d1976bf1031e89b674df7b91793222b160da0c917e00733c437fb"
+    },
+    "meeting_ab": {
+      "bytes": 15159,
+      "path": "src/whistle_research/meeting_ab.py",
+      "sha256": "ff38d4df770a8deab85905c25be77252dc0b1f379c09611d10ca41f46bfe0c79"
+    },
+    "metrics": {
+      "bytes": 3134,
+      "path": "src/whistle_research/metrics.py",
+      "sha256": "d6768a38e918e7b28719ec454af3a21a73da782e0df55543a05f87e4269bf368"
+    },
+    "modeling": {
+      "bytes": 24469,
+      "path": "src/whistle_research/modeling.py",
+      "sha256": "a4c9ce4d99fca8b2bd107042361af119f247dbdb4335a2994e2d8f9cc5fa1bc0"
+    },
+    "plan_stage5": {
+      "bytes": 24971,
+      "path": "src/whistle_research/plan_stage5.py",
+      "sha256": "93534387c3ea699c6690024fec883fd99fb95537a0922fc1f7008b3c9eada7d2"
+    },
+    "possessions": {
+      "bytes": 35994,
+      "path": "src/whistle_research/possessions.py",
+      "sha256": "9ee7d5e81b5a99f0b42bf94e617269104bcb90e47f796af02fa4d0bb256d991f"
+    },
+    "reconcile": {
+      "bytes": 12511,
+      "path": "src/whistle_research/reconcile.py",
+      "sha256": "140396aa2fdf2638975ba1346562390200b6d74e30901036883a83ad3ac99320"
+    },
+    "release": {
+      "bytes": 25095,
+      "path": "src/whistle_research/release.py",
+      "sha256": "11c3bff48bf79cbc0ce8af1dd7a81d5e2889d92a0c7d552193aca768dd734fba"
+    },
+    "review_comparison": {
+      "bytes": 17484,
+      "path": "src/whistle_research/review_comparison.py",
+      "sha256": "67277705e2cc31d831634ab5dad4d43bcc7fbdf0261d3198836a7299f31569c6"
+    },
+    "review_evidence": {
+      "bytes": 32730,
+      "path": "src/whistle_research/review_evidence.py",
+      "sha256": "5ba001d193fc3337c7f5144f70a5ee3a8f4c010fad1f8014e51625262dc6e3a5"
+    },
+    "review_packet": {
+      "bytes": 11905,
+      "path": "src/whistle_research/review_packet.py",
+      "sha256": "0b7e0ca10e9a6311ec87488fdcad91d2f5ddfd14fe1693a0b066c5fe71106cf0"
+    },
+    "schedule": {
+      "bytes": 37409,
+      "path": "src/whistle_research/schedule.py",
+      "sha256": "42b4f17f90a26718a854220b84a454a60c7ba636b9371c23f83820251ab35016"
+    },
+    "simulations": {
+      "bytes": 13853,
+      "path": "src/whistle_research/simulations.py",
+      "sha256": "b1b3d29d4d5993867c3e729642dd5e3de46a9fa8cdd13377e48dcd62e2b191a6"
+    },
+    "sources": {
+      "bytes": 16111,
+      "path": "src/whistle_research/sources.py",
+      "sha256": "a87001bd724eb427ee4d6bc2a86509420fc9edaa26bdf9865c753cada15cfa7e"
+    },
+    "team_fouls": {
+      "bytes": 7136,
+      "path": "src/whistle_research/team_fouls.py",
+      "sha256": "4bfbce616c38b2e38296a937411d91c5266c0703fb04cd4b239b87b09920ff01"
+    }
+  },
+  "platform": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "required_predictions": [
+    "p_main",
+    "p_main@raw",
+    "p_reference"
+  ],
+  "seasons": {
+    "development": [
+      "2020-21",
+      "2021-22"
+    ],
+    "test": [
+      "2024-25",
+      "2025-26"
+    ],
+    "training": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+    ],
+    "tuning": "2023-24"
+  },
+  "secondary_analyses": [
+    {
+      "id": "A",
+      "run_by": [
+        "analysis_A"
+      ],
+      "title": "Drop-group refit ablation"
+    },
+    {
+      "id": "B",
+      "run_by": [
+        "analysis_B"
+      ],
+      "title": "Context plus one group"
+    },
+    {
+      "id": "C",
+      "run_by": [
+        "analysis_C"
+      ],
+      "title": "Grouped permutation importance (descriptive)"
+    },
+    {
+      "id": "D",
+      "run_by": [
+        "analysis_D"
+      ],
+      "title": "SHAP"
+    },
+    {
+      "id": "E",
+      "run_by": [
+        "analysis_E"
+      ],
+      "title": "Partial dependence and ICE (descriptive)"
+    },
+    {
+      "id": "F",
+      "run_by": [
+        "analysis_F"
+      ],
+      "title": "Model families on identical rows"
+    },
+    {
+      "id": "G",
+      "run_by": [
+        "analysis_G"
+      ],
+      "title": "Where predictability lives"
+    },
+    {
+      "id": "H",
+      "run_by": [
+        "analysis_H"
+      ],
+      "title": "Foul types"
+    },
+    {
+      "id": "I",
+      "run_by": [
+        "analysis_I"
+      ],
+      "title": "Players"
+    },
+    {
+      "id": "J",
+      "run_by": [
+        "analysis_J"
+      ],
+      "title": "Referees"
+    },
+    {
+      "id": "K",
+      "run_by": [
+        "analysis_K"
+      ],
+      "title": "Crowd (L2M attendance subset)"
+    },
+    {
+      "id": "L",
+      "run_by": [
+        "analysis_L"
+      ],
+      "title": "Evening out / history"
+    },
+    {
+      "id": "M",
+      "run_by": [
+        "analysis_M"
+      ],
+      "title": "Learning curve (descriptive)"
+    },
+    {
+      "id": "N",
+      "run_by": [
+        "analysis_N"
+      ],
+      "title": "Calibration"
+    },
+    {
+      "id": "O",
+      "run_by": [
+        "analysis_O"
+      ],
+      "title": "2025-26 playoffs alone (descriptive)"
+    },
+    {
+      "id": "P",
+      "run_by": "separate independent replay script",
+      "title": "Independent replay"
+    }
+  ],
+  "spec": {
+    "bytes": 95694,
+    "path": "docs/FOUL_PREDICTOR_SPEC.md",
+    "sha256": "2a4b77ed0877a326b7aeccacd26bff1df062915201f7e326825899101f0e67cd",
+    "spec_sha256": "520b5efd5ede99e2c61cd8fd8384eb3be078b511767a25d498e3b51917a726cd"
+  },
+  "study": "foul-predictor-v1",
+  "training_targets": {
+    "columns": [
+      "game_id",
+      "possession_number",
+      "season",
+      "game_type",
+      "date",
+      "y_any",
+      "y_shooting",
+      "y_nonshooting",
+      "n_counted",
+      "fouler_ids",
+      "drawer_ids"
+    ],
+    "seasons": {
+      "2020-21": {
+        "file": "2020-21.pkl",
+        "rows": 149441,
+        "sha256": "f33814f2511e395aabcba7c3d969fe2776768373e9154a0c24fd11dd9ff1b861"
+      },
+      "2021-22": {
+        "file": "2021-22.pkl",
+        "rows": 153390,
+        "sha256": "f36e800779c7f5e0541afd50a29e377d477498fb88d62e9119b5a69e63b95203"
+      },
+      "2022-23": {
+        "file": "2022-23.pkl",
+        "rows": 154350,
+        "sha256": "33e0dee29762c50e840c3ee0a56d38c5340d05b2b1bbbb93a655403346b6bde2"
+      },
+      "2023-24": {
+        "file": "2023-24.pkl",
+        "rows": 170783,
+        "sha256": "3a6eba5de2aa36389b4e2b8367a6c575f1dba0bb560fd1823dd9d2e4b126d213"
+      }
+    },
+    "version": "foul-targets-v3"
+  }
+}

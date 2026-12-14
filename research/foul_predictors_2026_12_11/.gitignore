@@ -1,0 +1,10 @@
+# Freeze commit, model-file policy "required" (foul_freeze.model_commit_block; spec section 12): the model directory
+# exceeds 50 MB, so these files are bound by sha256 in freeze/freeze_manifest.json and not committed. Restore them
+# byte for byte (copy, or rerun foul_model fit-all at the tag) before scoring; foul_freeze.verify checks every hash.
+/models/models/*
+!/models/models/main.pkl
+!/models/models/main.json
+!/models/models/reference.pkl
+!/models/models/reference.json
+/models/oof_predictions.pkl
+/models/tuning_predictions.pkl
