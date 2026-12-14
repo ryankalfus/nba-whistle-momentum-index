@@ -1,0 +1,13 @@
+{
+  "at_utc": "2026-12-14T00:28:15Z",
+  "attempt_id": "124fe1b33ef543588c221098e76b5cdd",
+  "event": "scoring_started",
+  "manifest_sha256": "2eb17af61f7de36349c17042ce16b44889ddf1957d9ff780a5170e6fc6180e27",
+  "mode": "final",
+  "output": "output/foul-study/stage5/2024-25",
+  "pid": 84004,
+  "runner_version": "foul-runner-v1",
+  "season": "2024-25",
+  "spec_sha256": "520b5efd5ede99e2c61cd8fd8384eb3be078b511767a25d498e3b51917a726cd",
+  "tag_commit": "2fd449d19e22f33cf095ffd2bb9be708d3ebdf8d"
+}
