@@ -222,8 +222,8 @@
   "label": "post hoc, NOT pre-registered (analysis O completions; descriptive only)",
   "script": "research/foul_predictors_2026_12_11/stage5/posthoc_O.py",
   "script_sha256_as_run": "f0fe0355e7d89a192b6b7e12166daac0691e77f80d2c6cdb65f0cab2ca008aec",
-  "script_sha256_committed": "11084fed024e464ccab968a779117c8c360fd15b5509ef94daf4f93e4e748d94",
-  "script_change_after_run": "output guard only (2026-12-14 UTC review fix C7): argument parsing moved first, an existing --output is refused before any import or locked read, and the output is written with mode 'x'; the computation is unchanged",
+  "script_sha256_committed": "8a022cb427c712e4222970e0a7673cd177c73677e7d60fb387fc1983ee2fbfc1",
+  "script_change_after_run": "output guard only (2026-12-14 UTC review fix C7): after foul_guard.install(), an existing --output is refused before the study imports and any locked read, and the output is written with mode 'x'; the computation is unchanged",
   "output": "research/foul_predictors_2026_12_11/stage5/posthoc_O.json",
   "output_sha256": "09a8214d4966ce1ed189f94d954bc0c378ab312c1883a6aa4492479947c2bc64"
  },
