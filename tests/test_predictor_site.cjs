@@ -613,6 +613,26 @@ const skipPython = optOut ? 'PREDICTOR_SKIP_PYTHON=1' : !hasPython && 'no projec
 const SCRIPT = path.join(ROOT, 'scripts', 'export_predictor_site.py');
 function exporter(args) { return spawnSync(PYTHON, [SCRIPT, ...args], {encoding: 'utf8', env: {...process.env, PYTHONPATH: path.join(ROOT, 'src')}}); }
 function withTemp(run) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'predictor-test-')); try { return run(dir); } finally { fs.rmSync(dir, {recursive: true, force: true}); } }
+// The synthetic sample is refit on each run, so the last bits of its full-precision floats follow the platform's
+// numeric libraries (macOS and Linux differ by about 1e-16 relative). Against the committed fixture, numbers must agree
+// to 1e-12 absolute plus 1e-9 relative; keys, strings, booleans and array lengths must match exactly. A stale fixture
+// differs far beyond that. Two runs on one machine are still compared byte for byte.
+function assertCloseTo(actual, expected, where = '$') {
+  if (typeof expected === 'number') {
+    assert.equal(typeof actual, 'number', `${where}: expected a number`);
+    assert.ok(Math.abs(actual - expected) <= 1e-12 + 1e-9 * Math.abs(expected), `${where}: ${actual} differs from ${expected}`);
+  } else if (Array.isArray(expected)) {
+    assert.ok(Array.isArray(actual), `${where}: expected an array`);
+    assert.equal(actual.length, expected.length, `${where}: length`);
+    expected.forEach((item, i) => assertCloseTo(actual[i], item, `${where}[${i}]`));
+  } else if (expected !== null && typeof expected === 'object') {
+    assert.ok(actual !== null && typeof actual === 'object' && !Array.isArray(actual), `${where}: expected an object`);
+    assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), `${where}: keys`);
+    for (const key of Object.keys(expected)) assertCloseTo(actual[key], expected[key], `${where}.${key}`);
+  } else {
+    assert.strictEqual(actual, expected, where);
+  }
+}
 
 test('exporter regenerates the synthetic sample fixture deterministically and refuses to overwrite', {skip: skipPython}, () => withTemp(dir => {
   const out = path.join(dir, 'sample'), twin = path.join(dir, 'twin');
@@ -626,13 +646,14 @@ test('exporter regenerates the synthetic sample fixture deterministically and re
   assert.doesNotMatch(JSON.stringify(fresh), /(?<![\d-])\d{4}-\d{2}(?![\d-])/, 'the synthetic sample carries no real season label');
   const strip = d => { const {exporter: _e, lock: _l, ...rest} = d; return rest; };
   assert.deepEqual(strip(JSON.parse(fs.readFileSync(path.join(twin, 'data.json'), 'utf8'))), strip(fresh));
-  assert.deepEqual(strip(fresh), strip(sample), 'tests/fixtures/predictor_sample is stale: regenerate it (docs/EXPLORER_PREDICTOR.md)');
+  // A stale fixture fails here; regenerate it as docs/EXPLORER_PREDICTOR.md describes.
+  assertCloseTo(strip(fresh), strip(sample), 'predictor_sample/data.json');
   for (const game of fresh.games) {
     assert.match(game.game_id, /^99/); assert.equal(game.date, undefined);
     const body = fs.readFileSync(path.join(out, 'data', 'games', `${game.game_id}.json`), 'utf8');
     ui.validateGame(JSON.parse(body), game);
     assert.equal(fs.readFileSync(path.join(twin, 'data', 'games', `${game.game_id}.json`), 'utf8'), body);
-    assert.equal(fs.readFileSync(path.join(SAMPLE_DIR, 'data', 'games', `${game.game_id}.json`), 'utf8'), body);
+    assertCloseTo(JSON.parse(body), JSON.parse(fs.readFileSync(path.join(SAMPLE_DIR, 'data', 'games', `${game.game_id}.json`), 'utf8')), `predictor_sample/data/games/${game.game_id}.json`);
   }
   const again = exporter(['--synthetic', '--output', out]);
   assert.equal(again.status, 2);
