@@ -541,7 +541,7 @@ These checks are automated and AI-run (project rule). Passing them shows that th
 
 **Records** (this directory):
 - `records.json` pins the sha256 of both replay receipts, both runner receipts, both `primary/result.json`, `decision.json`, both `predictions.pkl`, the freeze and Stage 5 operator progress logs and the development dry-run replay receipt, with the ledger commit ids.
-- `operator/` holds byte-identical copies of the five operator scripts that ran the freeze and Stage 5, with their sha256 (`operator/README.md`).
+- `operator/` holds copies of the five operator scripts that ran the freeze and Stage 5, with their as-run sha256 (`operator/README.md`). The two Python helpers (`.py.txt`) are byte-identical. In the three shell scripts one line differs: `R=__OPERATOR_CHECKOUT__` replaces the operator's checkout path; restoring that line reproduces the as-run sha256 (`3d36909e...`, `19ac0d7b...`, `a3444178...`). `records.json` keeps both the as-run and the committed-copy sha256.
 
 ---
 

@@ -10,7 +10,9 @@ Exploratory scope, 2026-11-08: the separately authorized [provisional real-data 
 
 Alignment scope, 2026-11-09: the user supplied the research meeting's assignment, a two-model comparison of shared context versus identical context plus one binary flag for a defensive foul in either of the previous two possessions. [The alignment decision](docs/MEETING_ALIGNMENT.md) declares a separately versioned `meeting-ab-v1` specification as the primary paper comparison, records deliberate deviations (game type as breakdown only, two-lag availability rule, signed plus absolute margin) and the remaining evidence a paper needs. The specification is implemented, and its first real fit ran locally on 2026-11-09 after the decision merged ([run record](research/exploratory_meeting_ab_2026_11_09/README.md)). Results stay in ignored output. The completed nonlinear run is retained unchanged as a labeled sensitivity.
 
-| Stage | Implementation state | Remaining scientific evidence |
+The table below tracks the v2 WMI rewrite only. The foul-predictor study is tracked separately: its protocol freeze (tag `foul-spec-v1-freeze`) and Stage 5 record are in the paragraphs above and in Milestones.
+
+| Stage (v2 WMI rewrite) | Implementation state | Remaining scientific evidence |
 | --- | --- | --- |
 | 1. Protocol and environment | Pinned package, checks and development protocol; separate audit tolerance/packet freeze recorded | Full-study protocol freeze and meaningful-gain threshold |
 | 2. Source inventory | Ten source files verified; independent ESPN/NBA evidence accounts for all 6,084 games and 30 corrected dates | Source accuracy remains subject to audit |
@@ -18,8 +20,8 @@ Alignment scope, 2026-11-09: the user supplied the research meeting's assignment
 | 4. Reconstruction diagnostics / future validation | Active bounded 14-game development pool; comparison/intake tooling implemented; larger frozen audit and AI feasibility evidence preserved as inactive history | No independent audit has passed; future scientific validation needs a separately specified design. Completing 303 games or 606 submissions is not an active rewrite task |
 | 5. Descriptive mathematics | Exact references, seven process simulations, uncertainty stress tests implemented and reproduced | Synthetic behavior is not an NBA finding; no per-game WMI intervals asserted |
 | 6. Stronger matched models | Before-event adapter, strict gated paths and an actually executed, separately labeled retrospective four-model exploratory comparison | Original data remain ineligible; strict scientific evaluation stays blocked; exploratory results cannot establish validation or authorize publication |
-| 7. Locked evaluation | Chronological splits, matched losses, calibration, conditional game bootstrap and exposure inventory implemented | No unused cohort or protocol freeze established; 2025–26 snapshot already exposed |
-| 8. Paper and explorer | One-command development pipeline, generated draft and local v2 notebook implemented | Empirical paper results and public scientific release remain blocked |
+| 7. Locked evaluation | Chronological splits, matched losses, calibration, conditional game bootstrap and exposure inventory implemented | No unused cohort or protocol freeze established for the v2 WMI study (the foul-predictor freeze is separate); 2025–26 snapshot already exposed |
+| 8. Paper and explorer | One-command development pipeline, generated draft and local v2 notebook implemented | Empirical v2 WMI paper results and public scientific release remain blocked (the foul-predictor paper is separate) |
 
 Current parser/access evidence: `research/cross_feed_2026_11_05/`; earlier parser follow-through: `research/parser_followthrough_2026_11_02/`. Reproduction: `docs/PIPELINE.md`. Local explorer: `/v2/` when serving the repository. After the user obtained League Pass, all fourteen fixed pilot games passed official full-length playback access checks in-app; three also passed midpoint seek checks. These dated subscription-access observations replace the access blocker for this pilot, but continuous footage coverage and independent annotation remain unverified. Earlier public-only search records remain historical evidence.
 
