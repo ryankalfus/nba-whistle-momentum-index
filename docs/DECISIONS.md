@@ -534,3 +534,64 @@ Reason: an adversarial review of the Stage 6 prep (`dd5a8cf`; findings SCI-1–S
 - **Declared values (F12, SCI-12).** The ingest takes the training and tuning seasons from `foul_spec`, not from the manifest under test. Captions state stored values: permutation repeats, learning-curve seeds, history bootstrap refits, and the SHAP, interaction and partial-dependence samples actually used (min(declared sample, season rows), per season when they differ). Provenance names study `foul-predictor-v1` and the specification version (`foul_spec.SPEC_VERSION`).
 - **Paper text (SCI-2–SCI-13, F9, SCI-16).** Abstract and contribution 1 now say the bar was fixed before *this study* read any test-season outcome, with the declared earlier exposure. The status no longer calls freeze preparation complete; Section 4.11 lists what is open (requirement 1 for the replay's final split, the fit-all regeneration and the re-run at the final candidate) and states that target reads outside the runner are prevented only by an operator rule until `foul_lock` enforces it (also limitation 9). "Is frozen" became "will be frozen". Section 5.4 gives the real reason Table 9 waits: 2022-23 and 2023-24 are readable, but the run's single report also holds the 2024-25 fold and the pooled row. Section 1.4 follows spec §15 on reconstruction checks (the replay checks the analysis code); the artifact footer too. Section 4.4 names `foul_stage2` as the Stage 2 builder v1.1 changed. Section 2.8 states that skill is the primary metric and ranks models as log loss does. Table 19 says "training base rate of the same subset"; Tables 18, 18b, 19, 22b and 24b state the direction of their differences. Table 13 adds the reference PR AUC and the prevalence baseline; Table 13c adds every secondary metric per subset. Section 4.13 describes `--replay-missing`, the agreement states and the git anchor. Appendix A's last four rows are a table again. `docs/EXPLORER_PREDICTOR.md` no longer says fouls are marked on the results-bundle path.
 - **Checks.** `tests/v2/test_foul_results_ingest.py` covers each finding (coverage note in every block, 17 failed/withheld step cases through the paper and the artifact, the incomplete replay, the share at the bound, three git-anchor refusals plus consumer re-checks, the paper's bundle reference, the explorer's partial seasons and null reference, threshold-edge formatting, declared seasons and captions); the artifact self-test has 111 checks. A synthetic end-to-end run on the Stage 4 synthetic layout (`--synthetic`, both replays declared missing) ingested, rendered the paper and the artifact, and exported the explorer sample.
+
+## 2026-12-13 — Freeze go-ahead and the pre-freeze requirements at candidate `55ac5da`
+
+- **Owner go-ahead (spec section 14).**
+  - The hold ("not before about 11:15 PM ET on 2026-12-11") has passed.
+  - Ryan's instructions in chat, after his call with Joe Xiao: "continue no more time restrictions finish everything", then "keep going, ping me when stage 5 results are in". A peer session also relayed that the freeze hold had passed.
+  - No amendment from the call was relayed, so none is pushed.
+  - This is the go-ahead for the freeze commit and the `foul-spec-v1-freeze` tag.
+- **Candidate.** `main` at `55ac5da` (PR #29). Its tree is byte-identical to `edccf7b`, at which every check below ran. The spec is `foul-predictor-v1.1` (`spec_sha256 520b5efd…`).
+- **Requirement 1, development seasons.** Dry run from a clean checkout of `55ac5da` (`output/foul-study/stage4/rehearsal/dev_55ac5da/`).
+  - Runner `--dev` completed: 17 of 17 steps, and all 19 outputs written and hash-checked.
+  - Replay `--split dev`: its own targets equal `load_targets` on 302,831 of 302,831 rows, and 65 of 65 feature columns equal the Stage 2 table.
+  - It agrees with the runner, loads no forbidden module and has no guard violation.
+- **Requirement 1, synthetic test-season tables.** Strict synthetic dry run at the unpatched candidate (`output/foul-study/stage4/rehearsal/strict_synthetic/`). This closes freeze-prep item 7: the replay used to stop at "archive missing".
+  - **Synthetic data:**
+    - synthetic 2024-25 = the 2022-23 raw archives, relabelled and shifted 728 days;
+    - synthetic 2025-26 = 2023-24, shifted 733 days, with the 2025-26 playoff cut-by-date rule mirrored;
+    - every Stage 1 and Stage 2 table was rebuilt from those archives by the frozen registered builders.
+  - **Scratch freeze:** built from the real `final_v5` models; tag on a local scratch origin only.
+  - **Stage 5 order** from a fresh clone at the tag: runner 2024-25, replay, runner 2025-26, `--decide`, replay 2025-26.
+  - **Results:**
+    - Both runners completed with every receipt-listed output present and hash-matched.
+    - Analysis O ran for 2025-26 only, with the coverage note.
+    - The replay's own targets equal `load_targets` row for row (782,314 and 794,919 rows), and 65 of 65 features are equal on every season.
+    - Runner and replay agree, |Δ| ≤ 1.7e-18, with the same decision category.
+    - Every refusal held, including from a fresh clone of the origin through the pushed markers.
+  - **Test double:** the only one is the scratch origin, reached through an in-memory `foul_lock.EXPECTED_ORIGIN` redirect (a `.pth` hook in a scratch venv). No file under `src/` was edited.
+  - **Heave variant** (`rehearsal/strict_heave/`). 563 heave actions were injected in the 2025-26 feed format: 560 normalisable and 3 refusal variants.
+    - Stage 1 normalised them per game, and the replay found the same 560 and 3.
+    - Runners and replays completed, and targets and all 65 features are equal, including on the 367 heave possessions and the possessions after them.
+- **Requirement 2.** The prospective path is amendment `foul-predictor-v1.1` (PR #28).
+- **Requirement 3, prospective path.** Strict dry run at `55ac5da` with no file edited (`rehearsal/prospective_strict/`).
+  - Phase-3 refusals p0–p4 held, and p5 completed: 16 steps ok, 18 of 18 files, `phase3.lifted` true, HEAD on the tag.
+  - The rescore refusals p6–p10b held, and both publish steps worked.
+  - An audit of 25 processes found the runner reached 2026-27 only through `read_registry`, `verify_stage2`, `study_seasons`, `lock_state`/`_phase3`, `phase3_record` and `prospective_output_problems`. There is no reference to `foul_lock.SEASONS`.
+  - **Delegated interpretation (my call; Ryan delegated decisions for this run).**
+    - `prospective_protocol()["runner"]` says the runner "finds" 2026-27, its tables and the lock only through these interfaces. The runner then opens the build manifests that `verify_stage2` listed (to check completeness) and the registry-hashed metadata `games.csv`.
+    - Reading files the interfaces located is not a second way of finding them, so requirement 3 is met as written. No amendment.
+  - **Abandon path exercised.** The first prospective agent was killed during its synthetic 2024-25 scoring. Its `scoring_started` commit was local and unpushed.
+    - Rebuilding the clone would have been a silent rerun, so the season was closed with `foul_runner --abandon` (status `aborted`).
+    - `--decide` then recorded the decision with that season withheld.
+- **Heave attribution, accepted.** A normalised heave keeps `personId "0"`, so from 2025-26 a missed end-of-period heave counts toward neither the shooter's usage nor the shooter's rim-share history. Earlier seasons count the same play as the shooter's 3pt attempt.
+  - This follows the league's 2025-26 scorekeeping rule: a missed qualifying heave is a team field-goal attempt, not the player's.
+  - It is rare, and the Stage 2 builders and the replay treat it identically.
+  - Changing it would be a bound-module amendment and a model refit for no material gain. The paper states it.
+- **Final models.** `output/foul-study/stage4/final_v5/frozen_models`, regenerated at `f20b9ce`.
+  - All nine sidecar module hashes equal `55ac5da`'s files.
+  - Every model file is byte-identical to `final_v4`.
+  - The five networks are copied from `final_v4`: the spec says MPS weights are not bit-reproducible and are the reference.
+- **Operator procedure for the freeze and Stage 5** (`output/foul-study/stage4/freeze_prep/scripts/freeze_real_a.sh`, `freeze_real_b.sh`, README section 3). These are review findings DOC-2, F3 and F5 and the network check.
+  - Each test season is scored once, from the main checkout only, and the ledger commit is pushed right after.
+  - After a kill, close the season with `--abandon`; never re-clone to rescore.
+  - Commit and push `results/attempts/replay-<S>.json` after each replay.
+  - `git ls-remote origin` and `foul_runner --status` must succeed before each runner call.
+  - No process reads a test season's targets or locked tables before that season's `scoring_started`.
+- **Rehearsal exposure, disclosed** (`rehearsal/shifted/README.md`, `rehearsal/strict_synthetic/README.md` section 7).
+  - Two all-season Stage 1 cohort files were hard-linked into one scratch clone. They were read only for identity fields or hashed.
+  - Seven all-season Stage 2 run-level files were hashed, and the real Stage 2 manifests were loaded, with protected entries skipped in code.
+  - The real 2024-25 `assignments.csv` rows were parsed only for their season code.
+  - No protected outcome was printed, summarized or modelled, and every receipt shows no guard violation.
+  - The scratch clones (synthetic data plus full checkouts) were moved to the Trash after the reviews; their evidence, logs and scripts are kept.

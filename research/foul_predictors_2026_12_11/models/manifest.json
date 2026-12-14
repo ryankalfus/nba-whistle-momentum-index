@@ -1,0 +1,642 @@
+{
+  "calibration": {
+    "a": 0.05811874425987605,
+    "b": 1.0565950915105866,
+    "band": [
+      0.9,
+      1.1
+    ],
+    "c": -0.058637094638199654,
+    "fitted_on": "the chosen configuration's tuning refit (all tuning-fold training rows, n* iterations) on the tuning evaluation season",
+    "map": null,
+    "method": "none",
+    "note": null,
+    "plan_stage5": {
+      "intercept": -0.05570231290698514,
+      "slope": 1.0590170425501146,
+      "slope_fit_intercept": 0.03575528287092854
+    },
+    "platt": false,
+    "rule": "foul_spec.calibration_fit(y, p, era_2024b) -> (a, c, b); Platt iff needs_platt(b); map platt_map(p, a, b); c never applied"
+  },
+  "external": {},
+  "model_version": "foul-model-v1",
+  "models": {
+    "addone:context": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 663386,
+      "file": "addone__context.pkl",
+      "kind": "tree",
+      "name": "addone:context",
+      "sha256": "cab32a19b58f1ca1487c1e1ef86925f052a840d84fdbb8a235f197c603a17562",
+      "sidecar": "addone__context.json",
+      "sidecar_sha256": "6db08c087408a7dd1049bcc4525dec07a27ff3f3ed91d42230515f2d25d01894"
+    },
+    "addone:endgame_pressure": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 597328,
+      "file": "addone__endgame_pressure.pkl",
+      "kind": "tree",
+      "name": "addone:endgame_pressure",
+      "sha256": "35320a87ff6b094c80ce4e3cd9f7519ca1aad420cd086f8d2305dca4b628b664",
+      "sidecar": "addone__endgame_pressure.json",
+      "sidecar_sha256": "c98e80caa7e66623c54d56193fb1e79350cb8906d78ec21fa54c762236faa551"
+    },
+    "addone:game_flow": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 1009240,
+      "file": "addone__game_flow.pkl",
+      "kind": "tree",
+      "name": "addone:game_flow",
+      "sha256": "64b1c26c86192277a4a14dc9cb08b20b3739da33f8406987b0f26ae4113e012b",
+      "sidecar": "addone__game_flow.json",
+      "sidecar_sha256": "7ad5e5e6a71f9e51f2f46f292a441b5d749be4d66dbf256b338424f8b10196d6"
+    },
+    "addone:lineup_player_rates": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 818916,
+      "file": "addone__lineup_player_rates.pkl",
+      "kind": "tree",
+      "name": "addone:lineup_player_rates",
+      "sha256": "20f446bdf49a72ee4726f7694c00630572724222d505b8501eb34f1e718919ac",
+      "sidecar": "addone__lineup_player_rates.json",
+      "sidecar_sha256": "a27b6e6e108aa638b43995551f3696c6c9e445a4517a8460c94c740b18b50669"
+    },
+    "addone:lineup_profiles": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 1276329,
+      "file": "addone__lineup_profiles.pkl",
+      "kind": "tree",
+      "name": "addone:lineup_profiles",
+      "sha256": "c5dde70f3cb3969408e9b7fdfa79ba4e58edc3df9e488b1a80df573e397b16a3",
+      "sidecar": "addone__lineup_profiles.json",
+      "sidecar_sha256": "13d4c9af6fef11ca8b55d0075fdd4e1dd21c58fd4e0d88b7e3ebaa3430236929"
+    },
+    "addone:player_foul_trouble": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 1016351,
+      "file": "addone__player_foul_trouble.pkl",
+      "kind": "tree",
+      "name": "addone:player_foul_trouble",
+      "sha256": "7781bed27fd6509d07dc1a5a682deebc6620fa03d38a8b456324dc6857e74d27",
+      "sidecar": "addone__player_foul_trouble.json",
+      "sidecar_sha256": "a6ae91077ea299ae787b4c77085dc0a443aa63cffe1491b6c9030563123bb5a4"
+    },
+    "addone:possession_start": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 842855,
+      "file": "addone__possession_start.pkl",
+      "kind": "tree",
+      "name": "addone:possession_start",
+      "sha256": "a7458f5556276dbf24fc93dda61541b40aae0711085773d92f1811b23526be90",
+      "sidecar": "addone__possession_start.json",
+      "sidecar_sha256": "ca99d4516251ad7d73e2f88b49d29e5d2fbd33742a39cd774ab18c81eb5cbbcb"
+    },
+    "addone:referee_crew": {
+      "analyses": [
+        "B",
+        "J"
+      ],
+      "bytes": 730922,
+      "file": "addone__referee_crew.pkl",
+      "kind": "tree",
+      "name": "addone:referee_crew",
+      "sha256": "2b116f063cb428531205a911a2ef5debacf45207b8a6c49247d075ef2c3bd957",
+      "sidecar": "addone__referee_crew.json",
+      "sidecar_sha256": "54d54a759df6d3b12dd71613717759559919e386823f84bd1c4dc50e27ed64d1"
+    },
+    "addone:schedule_setting": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 828240,
+      "file": "addone__schedule_setting.pkl",
+      "kind": "tree",
+      "name": "addone:schedule_setting",
+      "sha256": "8cdf50edfbdacffcc7d35753cc471593c431810f64569b95681664a0bf1ac28e",
+      "sidecar": "addone__schedule_setting.json",
+      "sidecar_sha256": "732baeee1ed5a87e7aefe6209b56830af3cd1758e548ebff128505887f56f3c5"
+    },
+    "addone:team_prior_rates": {
+      "analyses": [
+        "B"
+      ],
+      "bytes": 740057,
+      "file": "addone__team_prior_rates.pkl",
+      "kind": "tree",
+      "name": "addone:team_prior_rates",
+      "sha256": "2a8bb7f4b13b73c5611bc9b267c50e3459b5ab5c025456e38ffbfdb4e5eab6dc",
+      "sidecar": "addone__team_prior_rates.json",
+      "sidecar_sha256": "7ee8fff4856656ec4d5b39924fc190edd4ece586ccaefbbaff94d3a6525b2bf4"
+    },
+    "crew_pbp": {
+      "analyses": [
+        "J"
+      ],
+      "bytes": 1159654,
+      "file": "crew_pbp.pkl",
+      "kind": "tree",
+      "name": "crew_pbp",
+      "sha256": "7184d9e69a40cd420e13598ad0f57710c2ea06a930c87ae67eca3a21f624dd38",
+      "sidecar": "crew_pbp.json",
+      "sidecar_sha256": "945a9b4668aeaf2a6c983a87892bdfd0ca006a90776de0044aa0a8ddef7eb3fe"
+    },
+    "drop:endgame_pressure": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1458084,
+      "file": "drop__endgame_pressure.pkl",
+      "kind": "tree",
+      "name": "drop:endgame_pressure",
+      "sha256": "d758323b16800558478c27538f2fedd53e8e7e874d8b7409ada0e48d32430672",
+      "sidecar": "drop__endgame_pressure.json",
+      "sidecar_sha256": "201b9e58a34aa378b69bbbcf58d7e37730f7b293e33789e661af6009f7f64878"
+    },
+    "drop:game_clock_score": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 826403,
+      "file": "drop__game_clock_score.pkl",
+      "kind": "tree",
+      "name": "drop:game_clock_score",
+      "sha256": "40019688455e89d731a53442f34275c945e594517405973838f5ef7e1ece8189",
+      "sidecar": "drop__game_clock_score.json",
+      "sidecar_sha256": "8d98caf79a3a5886cdc950370aaafd9d373fef7b5f71c31de2296fd74650dba8"
+    },
+    "drop:game_flow": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1077760,
+      "file": "drop__game_flow.pkl",
+      "kind": "tree",
+      "name": "drop:game_flow",
+      "sha256": "63dbd48859d5a7ed9ea0083e69344b1a850e9dd8e3af0c2eaf70c988f5a33a43",
+      "sidecar": "drop__game_flow.json",
+      "sidecar_sha256": "fa87d635a9ae099b80fda8817fa2fccf19620e905d8c235fe9e44247ce8a570e"
+    },
+    "drop:lineup_player_rates": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1441957,
+      "file": "drop__lineup_player_rates.pkl",
+      "kind": "tree",
+      "name": "drop:lineup_player_rates",
+      "sha256": "1713a616909961dc44a8215762791756cc3da5a476d56084d92d2270a5915615",
+      "sidecar": "drop__lineup_player_rates.json",
+      "sidecar_sha256": "ef95f001297803d989b0718a9f00833469f88296cba5fd45641e90dc68f5c31d"
+    },
+    "drop:lineup_profiles": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1277798,
+      "file": "drop__lineup_profiles.pkl",
+      "kind": "tree",
+      "name": "drop:lineup_profiles",
+      "sha256": "9e0ec2f0988cfb3c3c0413ecbb5839632aa7dc529ae4a8af059f953018eeedc4",
+      "sidecar": "drop__lineup_profiles.json",
+      "sidecar_sha256": "bb5e0797dec4c330de35cec4a10f62186b7f4f5aa6167c49fcc16b39a11974ee"
+    },
+    "drop:player_foul_trouble": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1420938,
+      "file": "drop__player_foul_trouble.pkl",
+      "kind": "tree",
+      "name": "drop:player_foul_trouble",
+      "sha256": "1c242596ce564bc5ba9c466d17f1204d360c2a6967e7abae5a75c01feebe6afd",
+      "sidecar": "drop__player_foul_trouble.json",
+      "sidecar_sha256": "dcb0a723f6f716d3e5754d75f023fbc25030f3be5c85100f8cfcdfd7f512869d"
+    },
+    "drop:possession_start": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1374943,
+      "file": "drop__possession_start.pkl",
+      "kind": "tree",
+      "name": "drop:possession_start",
+      "sha256": "5ccec3a0e65289cf02873f9830845c3b8455205a34cfd67f147a78bce11e7d1e",
+      "sidecar": "drop__possession_start.json",
+      "sidecar_sha256": "e9d2eb2dbfbf974c15ace3c42c58d99022086c6ecc9a7a40f942f4e6eeb7aa53"
+    },
+    "drop:referee_crew": {
+      "analyses": [
+        "A",
+        "J"
+      ],
+      "bytes": 1151650,
+      "file": "drop__referee_crew.pkl",
+      "kind": "tree",
+      "name": "drop:referee_crew",
+      "sha256": "618e83b685d4ac2900cfd87642adb8c86fb19ba8a11c72de878ce7729544f72e",
+      "sidecar": "drop__referee_crew.json",
+      "sidecar_sha256": "6e992e545404185523ac35180edb67708e82b021dd2af33ba876ff6b5cf59a84"
+    },
+    "drop:schedule_setting": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1405116,
+      "file": "drop__schedule_setting.pkl",
+      "kind": "tree",
+      "name": "drop:schedule_setting",
+      "sha256": "7428c05359b92059ca6fb143c227c799cf539a2e1ee2b662381a70c9c1191ee8",
+      "sidecar": "drop__schedule_setting.json",
+      "sidecar_sha256": "d035654f16e320ce659ac50a549abfb1e2a15f0b9a5ccc80da80d3fc0e1200a3"
+    },
+    "drop:team_fouls_bonus": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1689258,
+      "file": "drop__team_fouls_bonus.pkl",
+      "kind": "tree",
+      "name": "drop:team_fouls_bonus",
+      "sha256": "039cf30a8fec6b740e759fb492cfffd048f01e5503dba131cdf44cdd5367d232",
+      "sidecar": "drop__team_fouls_bonus.json",
+      "sidecar_sha256": "3c603e2007e370ecc13c81bc0f4daeb1dbfca0bdc327330c16dd6b71a0aed962"
+    },
+    "drop:team_prior_rates": {
+      "analyses": [
+        "A"
+      ],
+      "bytes": 1154971,
+      "file": "drop__team_prior_rates.pkl",
+      "kind": "tree",
+      "name": "drop:team_prior_rates",
+      "sha256": "290cf4d52ed8e486ec5d8856b55bc022034ac155202e626c2be673c3905a0840",
+      "sidecar": "drop__team_prior_rates.json",
+      "sidecar_sha256": "ef8fde79b16ba1fe48444511336e9f19c50eb6fa656318af0d64c7040fd4fc1a"
+    },
+    "hgb_best": {
+      "analyses": [
+        "F"
+      ],
+      "bytes": 2017280,
+      "file": "hgb_best.pkl",
+      "kind": "tree",
+      "name": "hgb_best",
+      "sha256": "cababc138e88b35aaf3b48558fdc99c7a83b54af74c8fab48131f98cce161664",
+      "sidecar": "hgb_best.json",
+      "sidecar_sha256": "e6a4b875e1ae4bca59e86ed6b0a24661441c3b861c8f488ddc59f88671e44941"
+    },
+    "history_added": {
+      "analyses": [
+        "L"
+      ],
+      "bytes": 1153231,
+      "file": "history_added.pkl",
+      "kind": "tree",
+      "name": "history_added",
+      "sha256": "50a1cd5d43b05bccda3f15eca0b87d98b5209fb5af89765e1b93d8e2f24220bd",
+      "sidecar": "history_added.json",
+      "sidecar_sha256": "0010f8b0a32d3f0d66f3e781be4927a465895f95e1c656ea22d808776c682684"
+    },
+    "lc:0.1:0": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 320926,
+      "file": "lc__0.1__0.pkl",
+      "kind": "tree",
+      "name": "lc:0.1:0",
+      "sha256": "377e0324f4da2be5b9c989dc36c34f685a04d29788e0b3494c51d9776b7df621",
+      "sidecar": "lc__0.1__0.json",
+      "sidecar_sha256": "99f34f09f755b9feaa3e90ceceabb74aa5d1f2b85836fc4800a3239e4bc79337"
+    },
+    "lc:0.1:1": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 366820,
+      "file": "lc__0.1__1.pkl",
+      "kind": "tree",
+      "name": "lc:0.1:1",
+      "sha256": "02fb74134556336399a232c06438270026bef1629ee4edc826951c38f9b1e766",
+      "sidecar": "lc__0.1__1.json",
+      "sidecar_sha256": "792c8df1c7d2e5c98aa4378d6b746ef0f378113fe8fae1e58dbc4f63538364c8"
+    },
+    "lc:0.1:2": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 673748,
+      "file": "lc__0.1__2.pkl",
+      "kind": "tree",
+      "name": "lc:0.1:2",
+      "sha256": "52c7a4174120c217c05b838b91c2af62a5c800c3ef80d68cd11be919644efad9",
+      "sidecar": "lc__0.1__2.json",
+      "sidecar_sha256": "4b1a66b50cdf28c4f2a359f214211a195e8d7f8789768d2691a78abf3445bcfc"
+    },
+    "lc:0.2:0": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 797309,
+      "file": "lc__0.2__0.pkl",
+      "kind": "tree",
+      "name": "lc:0.2:0",
+      "sha256": "d0195b2340a9564e4f72b2012893316ceb414ffdd5b4013ec561417c55935036",
+      "sidecar": "lc__0.2__0.json",
+      "sidecar_sha256": "ef0892ea4156b6af0706944b3c7448ce3c0ac55285159a5654e939f4eb3b8560"
+    },
+    "lc:0.2:1": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 514385,
+      "file": "lc__0.2__1.pkl",
+      "kind": "tree",
+      "name": "lc:0.2:1",
+      "sha256": "e56e8c5d6666de6298b9918c81a3e50780786ae5dd492645e50652e92a701f93",
+      "sidecar": "lc__0.2__1.json",
+      "sidecar_sha256": "9687a177ab70c507278db45c66778fd3671e3351084b1755b061f411b0838ec3"
+    },
+    "lc:0.2:2": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 564266,
+      "file": "lc__0.2__2.pkl",
+      "kind": "tree",
+      "name": "lc:0.2:2",
+      "sha256": "f8a9e87329b9535d07d6776abf7eb7b30b79b7ef087453d827fea96f5ef43c7d",
+      "sidecar": "lc__0.2__2.json",
+      "sidecar_sha256": "bf51775ff3bf139db9c0984c5f78beeed48fd53c3ab8a776c0c6be3541c2836f"
+    },
+    "lc:0.35:0": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 716563,
+      "file": "lc__0.35__0.pkl",
+      "kind": "tree",
+      "name": "lc:0.35:0",
+      "sha256": "42210221a4a8246506070aa515eb5fc839eb4677e133b12e23d5cd0831e849d5",
+      "sidecar": "lc__0.35__0.json",
+      "sidecar_sha256": "612d28816db2284dc406d4b270d99c8444fc71584ab8e1f04ec84d550057512e"
+    },
+    "lc:0.35:1": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1105836,
+      "file": "lc__0.35__1.pkl",
+      "kind": "tree",
+      "name": "lc:0.35:1",
+      "sha256": "3272c79c771897db19e325c5a4b917651a078f7de63badebd61cccafc7769bb6",
+      "sidecar": "lc__0.35__1.json",
+      "sidecar_sha256": "ce4ed8d527836971fd7bae1d7a537ef046bf105215d66056246a8dd8efbaa90f"
+    },
+    "lc:0.35:2": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 538997,
+      "file": "lc__0.35__2.pkl",
+      "kind": "tree",
+      "name": "lc:0.35:2",
+      "sha256": "5ba34b9b9d7d9308cebc04f4c8c985a7bf63c0c31b4a76539c5ce01a97d567a1",
+      "sidecar": "lc__0.35__2.json",
+      "sidecar_sha256": "3fe09af649eaa3ed479afdf6cbfe733e70e42981df01070d9af149e3816f3db8"
+    },
+    "lc:0.5:0": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1218388,
+      "file": "lc__0.5__0.pkl",
+      "kind": "tree",
+      "name": "lc:0.5:0",
+      "sha256": "13d0ce89ae57b2b972e6fd1cd6375816de5d6bf94cda7094fceeb252b3ed0649",
+      "sidecar": "lc__0.5__0.json",
+      "sidecar_sha256": "e57b9346095035aa957f3057fb18f9f9dc7070ca0e8eccd68db88efdee6fd317"
+    },
+    "lc:0.5:1": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1024074,
+      "file": "lc__0.5__1.pkl",
+      "kind": "tree",
+      "name": "lc:0.5:1",
+      "sha256": "f05ae981f4fe09b78a757752152596ef3d055fb463fa78e73a6629f9349978cd",
+      "sidecar": "lc__0.5__1.json",
+      "sidecar_sha256": "9d33722b86606197d0ce88c81b901780bd504b29a08a30afdf1a3ff8c7f52809"
+    },
+    "lc:0.5:2": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 845989,
+      "file": "lc__0.5__2.pkl",
+      "kind": "tree",
+      "name": "lc:0.5:2",
+      "sha256": "9552edfb900e2966242f93b9dde4972d8f787c5a49ce0e8de8870d720dbabdaa",
+      "sidecar": "lc__0.5__2.json",
+      "sidecar_sha256": "005ef38682825f9040342c4b13fbff729e16b71d536c148d3f4d2b9d53f3f7bd"
+    },
+    "lc:0.75:0": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1152175,
+      "file": "lc__0.75__0.pkl",
+      "kind": "tree",
+      "name": "lc:0.75:0",
+      "sha256": "525e8d22c83757499aa2f929e676b0c8954c101872e70a9ff526f960cc783627",
+      "sidecar": "lc__0.75__0.json",
+      "sidecar_sha256": "97ea22d4ccde256661b32c04fc02a72a0fb958a69f3399dff9cae926d60467b4"
+    },
+    "lc:0.75:1": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1014080,
+      "file": "lc__0.75__1.pkl",
+      "kind": "tree",
+      "name": "lc:0.75:1",
+      "sha256": "ef62e5bea7b92a67fe3ca218d2314d9a675a5067971cfc45ed75719d90b0c1f9",
+      "sidecar": "lc__0.75__1.json",
+      "sidecar_sha256": "f216cabe89165b37563237a6f72b28eda143f60654bccef89859847fad334eb9"
+    },
+    "lc:0.75:2": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1229520,
+      "file": "lc__0.75__2.pkl",
+      "kind": "tree",
+      "name": "lc:0.75:2",
+      "sha256": "50700da426676fbd752dd2a3518d551c3e5359f27ba2529f86e192e7e7fa0768",
+      "sidecar": "lc__0.75__2.json",
+      "sidecar_sha256": "83f63c3003265aed3fa5b80b550ea553096313e0d7d2b2753400daed75fcb866"
+    },
+    "lc:1.0:0": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1379081,
+      "file": "lc__1.0__0.pkl",
+      "kind": "tree",
+      "name": "lc:1.0:0",
+      "sha256": "a2625cdcf1b0543487aa683eb82522aef3d805334b5a144ff91f51e3f648871d",
+      "sidecar": "lc__1.0__0.json",
+      "sidecar_sha256": "17e88fc07d8107471fe29c19bac25fd32252d44514ff6988da79f06aea62ebd1"
+    },
+    "lc:1.0:1": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1379081,
+      "file": "lc__1.0__1.pkl",
+      "kind": "tree",
+      "name": "lc:1.0:1",
+      "sha256": "be891ec7a39e27aaf56e1e3111a6df94b7a6003cc705cdf8159718d87d1fae0a",
+      "sidecar": "lc__1.0__1.json",
+      "sidecar_sha256": "261bf0cf6672508449dc5964642c53aa134210da8a0b72545d18e8ce2e0046e4"
+    },
+    "lc:1.0:2": {
+      "analyses": [
+        "M"
+      ],
+      "bytes": 1379081,
+      "file": "lc__1.0__2.pkl",
+      "kind": "tree",
+      "name": "lc:1.0:2",
+      "sha256": "c739e25bbc0c735797b02450e491ab3740fd3a98a92d839b7924e0efeca3d02e",
+      "sidecar": "lc__1.0__2.json",
+      "sidecar_sha256": "f0a6aaf28ee50e6fa2340ca816182fec260df5976de58ef53684c6c094318c34"
+    },
+    "lightgbm_best": {
+      "analyses": [
+        "F"
+      ],
+      "bytes": 1608984,
+      "file": "lightgbm_best.pkl",
+      "kind": "tree",
+      "name": "lightgbm_best",
+      "sha256": "16ada14a45bea2fcfd5e47c4d66f58f2d51ba256b48e87ea04b92c7a9b426db8",
+      "sidecar": "lightgbm_best.json",
+      "sidecar_sha256": "ba97af6c08db87d065b5ffb480b167f71d1cf358411d2c39fb065fd2c14ab095"
+    },
+    "logistic_all": {
+      "analyses": [
+        "F"
+      ],
+      "bytes": 10863,
+      "file": "logistic_all.pkl",
+      "kind": "logistic",
+      "name": "logistic_all",
+      "sha256": "51f99575bb263e88d2631a3da284041b194dbda57f69bdf916e21cf21d05e908",
+      "sidecar": "logistic_all.json",
+      "sidecar_sha256": "39276ce55cf5b3a84c9f6f0acc1c473a4f2cc9dcf59c81f7e6645ddbc15c4f47"
+    },
+    "main": {
+      "analyses": [
+        "primary",
+        "C",
+        "D",
+        "E",
+        "G",
+        "I",
+        "N",
+        "O",
+        "threshold"
+      ],
+      "bytes": 1608975,
+      "file": "main.pkl",
+      "kind": "tree",
+      "name": "main",
+      "sha256": "954fd806edeebf27c141f0991dfb8858a83fa0c79ed712dd37e56e08fdf68766",
+      "sidecar": "main.json",
+      "sidecar_sha256": "e812efe2f79a667cc7f2568aadfdc7290e30d51c606045cc4f29ab90254116d3"
+    },
+    "main_no_gameflow": {
+      "analyses": [
+        "L"
+      ],
+      "bytes": 1077762,
+      "file": "main_no_gameflow.pkl",
+      "kind": "tree",
+      "name": "main_no_gameflow",
+      "sha256": "2a5d7a30a178647dca68535893b4d94d189a54032470bc36874576a11ba3d8f2",
+      "sidecar": "main_no_gameflow.json",
+      "sidecar_sha256": "0c1de61f32c03337c3246649c439eab735218193c2adc10fb8ecc7a4ee4efd6a"
+    },
+    "main_no_lineup": {
+      "analyses": [
+        "I"
+      ],
+      "bytes": 909369,
+      "file": "main_no_lineup.pkl",
+      "kind": "tree",
+      "name": "main_no_lineup",
+      "sha256": "d5aad5f769aa24f1bfbe26236f459577f26d8569032e9796ed93fb03b3736131",
+      "sidecar": "main_no_lineup.json",
+      "sidecar_sha256": "d8f5d2317215dc46dc0a55172a7c073cf8811d52e638b02102362574c1462120"
+    },
+    "reference": {
+      "analyses": [
+        "primary",
+        "F",
+        "G",
+        "O"
+      ],
+      "bytes": 5059,
+      "file": "reference.pkl",
+      "kind": "reference",
+      "name": "reference",
+      "sha256": "4b080f034437eb1615b27a23c9697bb1e66c340390f14674e51218fa8f8ce59b",
+      "sidecar": "reference.json",
+      "sidecar_sha256": "00ecaee3874da20a11eda37840376ab829e08b0056d013cb7de9b6fcecf6d0e5"
+    },
+    "y_nonshooting": {
+      "analyses": [
+        "H"
+      ],
+      "bytes": 1053784,
+      "file": "y_nonshooting.pkl",
+      "kind": "tree",
+      "name": "y_nonshooting",
+      "sha256": "4e41f188227b37434d6e457f2aaeb8aab18d1094eb20d9824950f88206d1d249",
+      "sidecar": "y_nonshooting.json",
+      "sidecar_sha256": "ae2928fbc3a0eff44506c4aae6be9941188235cf47bc1246760d9a1a1bf4066b"
+    },
+    "y_shooting": {
+      "analyses": [
+        "H"
+      ],
+      "bytes": 783883,
+      "file": "y_shooting.pkl",
+      "kind": "tree",
+      "name": "y_shooting",
+      "sha256": "9e99389dfcd10d2e1f250f5b224719550a6423056b9c0ec243a6d0fc6cf01172",
+      "sidecar": "y_shooting.json",
+      "sidecar_sha256": "031d423f875ce43383d131a4c9b2a58ed084e2829082e70797008ad2d791d50d"
+    }
+  },
+  "oof_withheld": {},
+  "split": "real",
+  "withheld": {}
+}

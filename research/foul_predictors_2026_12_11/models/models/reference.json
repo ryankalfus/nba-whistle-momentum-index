@@ -1,0 +1,101 @@
+{
+  "calibration": null,
+  "design": [
+    "offense_home",
+    "period",
+    "clock",
+    "offense_margin",
+    "clock_squared",
+    "margin_squared",
+    "playoff",
+    "defense_team_fouls",
+    "offense_team_fouls",
+    "defense_in_penalty",
+    "offense_in_penalty",
+    "late_close",
+    "offense_team_id",
+    "defense_team_id"
+  ],
+  "family": "reference",
+  "features": [
+    "offense_home",
+    "period",
+    "clock",
+    "offense_margin",
+    "clock_squared",
+    "margin_squared",
+    "playoff",
+    "defense_team_fouls",
+    "offense_team_fouls",
+    "defense_in_penalty",
+    "offense_in_penalty",
+    "late_close",
+    "offense_team_id",
+    "defense_team_id"
+  ],
+  "features_sha256": "1d6150d1999a21ad4c4b8f749524792fb122ffcb6c61dceaa448c54d0c28998a",
+  "iterations": {
+    "best_iter": null,
+    "protocol": "none",
+    "source": "none"
+  },
+  "kind": "reference",
+  "library_versions": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "python": "3.14.7",
+    "scikit-learn": "1.9.1",
+    "threadpoolctl": "3.7.0"
+  },
+  "model_version": "foul-model-v1",
+  "module_sha256": {
+    "foul_archives": "47d48519459e60a15516debdad9bd3f84a733dce484e114b9023f97c846853bc",
+    "foul_eval": "53ccf7a80daaeaaaaf3bdc1e1a0c6a71f4ec2cc5bd7c2f8fa757c3f86afed325",
+    "foul_features": "2098ab8ffe5f07fc5d1197938fc4673b4c1c434a5a9da16491f4099572d81631",
+    "foul_guard": "4d499466c5c31e84d30e7301e963b5a192a7748426f803c348c80bdeb692e0bb",
+    "foul_lock": "fd97ba5f872db2af73e31a4dbca8c934f1beb459e55b0eff06322761c8c95627",
+    "foul_model": "9a24d38233a41c60ab4ac94f54f4c640411b6357b3cd3b8b14f715ada9aa4f42",
+    "foul_spec": "4f8a65e7def27b0c3401bf777093690a5651aee8d906dfd57f1b2f6fb537e23c",
+    "foul_state": "c39c7e60927d1976bf1031e89b674df7b91793222b160da0c917e00733c437fb",
+    "plan_stage5": "93534387c3ea699c6690024fec883fd99fb95537a0922fc1f7008b3c9eada7d2"
+  },
+  "n_iter": null,
+  "name": "reference",
+  "params": {
+    "C": 0.1
+  },
+  "pickle_bytes": 5059,
+  "pickle_file": "reference.pkl",
+  "pickle_sha256": "4b080f034437eb1615b27a23c9697bb1e66c340390f14674e51218fa8f8ce59b",
+  "seeds": {
+    "SEED": 20261211,
+    "early_stopping_holdout": [
+      20261211,
+      11
+    ]
+  },
+  "specification_sha256": "df3affbd78d96926de4d7b06c7a2a56a3fde08d536d126216004c5434e450555",
+  "target": "y_any",
+  "threads": {
+    "lightgbm_num_threads": 8,
+    "threadpool_info": "recorded in the run receipt (threads.threadpool_info)",
+    "threadpool_limits": 8
+  },
+  "train": {
+    "game_types": [
+      "regular_season",
+      "playoffs"
+    ],
+    "games": 3174,
+    "part": "train",
+    "rows": 627964,
+    "rows_digest": "1118fc423d776ee88c52a0a802038eb098f5e9946eda8ca8d421825e87ec5a23",
+    "seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+    ]
+  }
+}
