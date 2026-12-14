@@ -393,12 +393,19 @@ def read_input(path, role):
     refuse_forbidden(path)
     path = Path(path)
     data = path.read_bytes()
-    resolved = path.resolve()
-    try:
-        shown = resolved.relative_to(ROOT).as_posix()
-    except ValueError:
-        shown = resolved.name
-    return data, {"path": shown, "sha256": sha256(data).hexdigest(), "bytes": len(data), "role": role}
+    return data, {"path": _shown_path(path.resolve()), "sha256": sha256(data).hexdigest(), "bytes": len(data),
+                  "role": role}
+
+
+def _shown_path(resolved):
+    """A portable record of an input path: relative to this checkout, else to the git checkout that holds it (for
+    example the main checkout's ``output/foul-study/stage5/<season>/predictions.pkl``), else the bare file name."""
+    for base in (ROOT, *(parent for parent in resolved.parents if (parent / ".git").exists())):
+        try:
+            return resolved.relative_to(base).as_posix()
+        except ValueError:
+            continue
+    return resolved.name
 
 
 def _cell(value, kind, where):
@@ -744,6 +751,8 @@ def bundle_summary(results, predictions, games=None):
                                                                        rows["p_reference"])]}
     if games and set(games) - set(timelines):
         raise ExportRefused(f"--game ids not in the predictions: {sorted(set(games) - set(timelines))}")
+    order = {season: i for i, season in enumerate(used)}
+    index.sort(key=lambda g: (order[next(s for s in used if label(s) == g["season"])], g.get("date") or "", g["game_id"]))
     summary = {"study": study, "models": models, "importance": importance, "calibration": calibration, "games": index}
     if not sample:
         summary["bar"] = {"threshold_mcfadden": results["bar"]["threshold_mcfadden"], "decision": results["bar"]["decision"],
@@ -784,8 +793,13 @@ def build_payload(summary, timelines, data_kind, allow, input_files, generator=N
     else:
         receipt = check_lock(seasons, allow, lock_module)
     # The bar keeps full precision: its decision is recomputed from the exact values (rounding could move a value
-    # next to 0 or 0.02 across its threshold); everything else is rounded to 6 decimals.
-    summary = {key: (value if key == "bar" else _rounded(value)) for key, value in summary.items()}
+    # next to 0 or 0.02 across its threshold). The tables the page prints (models, importance, calibration) also keep
+    # full precision, so the page rounds once, at display, and shows the same digits as the paper and the artifact.
+    # Everything else (the timelines' probabilities) is rounded to 6 decimals.
+    exact = ("bar", "models", "importance", "calibration")
+    summary = {key: (value if key in exact else _rounded(value)) for key, value in summary.items()}
+    for key in exact[1:]:
+        _rounded(summary.get(key))   # still refuses a non-finite value
     timelines = {game_id: _rounded(t) for game_id, t in timelines.items()}
     validate_summary(summary, seasons, data_kind)
     index = {g["game_id"]: g for g in summary["games"]}
@@ -872,7 +886,7 @@ def install_guard():
 
 
 def main(argv=None):
-    install_guard()
+    guarded = install_guard()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--output", required=True, help="new directory (must not exist)")
     parser.add_argument("--synthetic", action="store_true", help="write the seeded synthetic development sample")
@@ -895,6 +909,9 @@ def main(argv=None):
     try:
         if Path(args.output).exists():
             raise ExportRefused(f"{args.output} already exists; exports never overwrite")
+        if not guarded and not args.synthetic:
+            raise ExportRefused("whistle_research.foul_guard is not importable, so legacy outcome files cannot be "
+                                "refused; only --synthetic runs without it")
         if args.results_bundle:
             if args.synthetic or args.summary or args.possessions:
                 parser.error("--results-bundle takes only --predictions, --game, --repo and --allow-season")

@@ -101,8 +101,14 @@ non-finite numbers, strings in numeric fields and reversed intervals are rejecte
 x is the possession number (gaps from unselected possessions stay visible); y runs from 0 to the smallest of 10%,
 20%, 30%, 40%, 50%, 60%, 80% or 100% that covers every probability in the game. The main model is a solid line, the
 context reference a dashed line. Both break at missing probabilities. Recorded fouls are a dot on the model line and a
-tick on the baseline; unknown outcomes are not marked. Dashed verticals separate periods. Pointer movement or the
-arrow keys (with the chart focused) show one possession's values; the "Every possession" table lists all of them.
+tick on the baseline; unknown outcomes are not marked. Dashed verticals separate periods; a game without periods (the
+runner predictions) shows possession-number ticks instead, and the axis is titled "Possession number". Pointer
+movement or the arrow keys (with the chart focused) show one possession's values; the "Every possession" table lists
+all of them. A game whose possessions carry no period and clock, or no recorded outcome, leaves those columns out of
+the readout and the table, hides the foul key and says "Recorded outcomes are not included in this export" instead
+of counting zero fouls. The chart and the forest plots are drawn at the measured width (redrawn on resize), so their
+text keeps its size on a phone. A followed `#game=<id>` link scrolls the game explorer into view (instantly under
+reduced motion), and choosing a game writes its `#game=` link to the address bar.
 
 ## Exporter
 
@@ -127,19 +133,24 @@ may hold nothing else. The bar, the main model and reference metrics, analysis A
 reliability bins and the game list (date and teams from the hash-checked Stage 1 metadata) come from `results.json`.
 The per-possession probabilities come from each season's runner `predictions.pkl` (`p_main`, `p_reference`), whose
 sha256 must equal the one the bundle records before the file is unpickled. Those predictions carry no period, clock or
-recorded outcome, so the timelines show them as "Not available" and the chart marks no fouls. A season whose scoring
+recorded outcome, so the timelines carry none and the chart marks no fouls. A season whose scoring
 left no predictions (an aborted run; the bundle records none) is exported without games, and its bar row carries the
 withheld reason; every season the bundle records predictions for must be given. A season whose reference fit was
 withheld has no `p_reference` column (the bundle records `reference_column: null` and the reason), and its timelines
 show no reference line. A study bundle must carry its git anchor, re-checked in `--repo` (default: this checkout): the
 freeze tag at the bundle's tag commit locally and on origin, the manifest committed at the tag and the ledger committed
 on `main` (`research/foul_predictors_2026_12_11/stage6/freeze_anchor.py`). The bar is validated at full precision, so
-its recomputed decision never depends on rounding. A sample bundle (a synthetic dry run, `meta.sample: true`) is
+its recomputed decision never depends on rounding. The models, importance and calibration tables also keep full
+precision, so the page rounds them once, at display, and prints the same digits as the paper and the results artifact
+(the timelines' probabilities are rounded to 6 decimals). Games are listed by date within each season. Input paths are
+recorded relative to the checkout that holds them (for the runner predictions, the main checkout's
+`output/foul-study/stage5/<season>/predictions.pkl`). A sample bundle (a synthetic dry run, `meta.sample: true`) is
 exported as a synthetic sample: its first test-season slot only, labelled `Sample`, with no bar and no date; its
 `generator` names the results bundle as its `source` instead of a seed. The lock check is the same as for study
 outputs.
 
-- `foul_guard` is installed before any input is read, when this checkout has it.
+- `foul_guard` is installed before any input is read. Only `--synthetic` runs without it; a study or bundle export
+  is refused when `whistle_research.foul_guard` cannot be imported.
 - `SUMMARY.json` holds `study`, optional `bar`, `models`, `importance`, `calibration` and `games` in exactly the
   payload shape above; unknown keys are refused. `POSSESSIONS.csv` has the columns `game_id, season,
   possession_number, period, clock, p_model, p_reference, foul`; an empty cell is missing. Every game in the index
@@ -167,10 +178,13 @@ synthetic sample reads no outcome; its receipt says so (`method: synthetic`).
 
 ### Committed study export
 
-`predictor/data.json` and `predictor/data/games/` were written on 2026-12-13 from the committed results bundle and the
-two runner prediction files (`output/foul-study/stage5/<season>/predictions.pkl` in the main checkout; sha256s
-`dd2bdb20…6edc9` and `3b262ed6…c867a`, equal to the bundle's records), into a new scratch directory, then copied into
-`predictor/` in place of the synthetic sample:
+`predictor/data.json` and `predictor/data/games/` were first written on 2026-12-14 UTC (2026-12-13 US Eastern) from
+the committed results bundle and the two runner prediction files (`output/foul-study/stage5/<season>/predictions.pkl`
+in the main checkout; sha256s `dd2bdb20…6edc9` and `3b262ed6…0f3a9e`, equal to the bundle's records), into a new
+scratch directory, then copied into `predictor/` in place of the synthetic sample. After the Stage 6 review fixes
+(2026-12-14 UTC: full-precision tables, date order, repository-relative input paths) they were exported again the same
+way from the same bundle and predictions; only `data.json` changed (sha256 `826792ff…f1abb`), and every game file is
+byte-identical:
 
 ```sh
 MAIN=<main checkout on main, holding the gitignored frozen models and Stage 2 outputs>

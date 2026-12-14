@@ -76,8 +76,13 @@
   function outcomeText(foul) { return foul === 1 ? 'Foul recorded' : foul === 0 ? 'No foul recorded' : 'Outcome not available'; }
   function yesNo(value) { return value === true ? 'Yes' : value === false ? 'No' : 'Not available'; }
   function label(key) { return String(key).replaceAll('_', ' '); }
-  function readout(row) {
-    return `Possession ${row.possession_number} · ${periodLabel(row.period)} ${clockText(row.clock)} · Model ${percent(row.p_model)} · Reference ${percent(row.p_reference)} · ${outcomeText(row.foul)}`;
+  /* show.clock / show.outcome false: the game carries no period and clock, or no recorded outcome, on any possession. */
+  function readout(row, show = {}) {
+    const parts = [`Possession ${row.possession_number}`];
+    if (show.clock !== false) parts.push(`${periodLabel(row.period)} ${clockText(row.clock)}`);
+    parts.push(`Model ${percent(row.p_model)}`, `Reference ${percent(row.p_reference)}`);
+    if (show.outcome !== false) parts.push(outcomeText(row.foul));
+    return parts.join(' · ');
   }
 
   /* ---- validation: unknown schemas and impossible values throw ---- */
@@ -223,6 +228,16 @@
     const top = Math.max(0, ...values.filter(finite));
     return [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1].find(step => step >= top) ?? 1;
   }
+  /* About five round tick values from `low` to `high` (possession numbers, or a forest plot's log-loss axis). */
+  function niceTicks(low, high, count = 4, integer = false) {
+    if (!(high > low)) return [low];
+    const raw = (high - low) / count, magnitude = 10 ** Math.floor(Math.log10(raw));
+    let step = [1, 2, 5, 10].map(m => m * magnitude).find(s => s >= raw);
+    if (integer) step = Math.max(1, Math.round(step));
+    const out = [];
+    for (let i = Math.ceil(low / step); i * step <= high + step * 1e-9; i += 1) out.push(Number((i * step).toPrecision(12)));
+    return out;
+  }
   function chartGeometry(possessions, size = CHART) {
     if (!Array.isArray(possessions) || !possessions.length) return null;
     const plotWidth = size.width - size.left - size.right, plotHeight = size.height - size.top - size.bottom;
@@ -246,6 +261,7 @@
       model: path('p_model'), reference: path('p_reference'),
       fouls: possessions.filter(p => p.foul === 1).map(p => ({possession_number: p.possession_number, x: round(x(p.possession_number)), y: finite(p.p_model) ? round(y(p.p_model)) : null})),
       periods, yMax, ticks: [0, yMax / 2, yMax].map(value => ({value, y: round(y(value))})),
+      xTicks: niceTicks(first, last, 4, true).map(value => ({value, x: round(x(value))})), width: size.width, height: size.height,
       left: size.left, right: size.width - size.right, top: size.top, bottom: size.top + plotHeight
     };
   }
@@ -261,7 +277,8 @@
     const pad = (max - min) * 0.05; min -= pad; max += pad;
     const x = v => finite(v) ? round(size.left + (v - min) * (size.width - size.left - size.right) / (max - min)) : null;
     return {
-      zero: x(0), min, max, height: size.top + rows.length * size.row + 8,
+      zero: x(0), min, max, height: size.top + rows.length * size.row + 8, width: size.width, left: size.left,
+      ticks: niceTicks(min, max, 3).map(value => ({value, x: x(value)})),
       rows: rows.map((r, i) => ({group: r.group, y: size.top + i * size.row + size.row / 2, delta: x(r.delta), lo95: x(r.lo95), hi95: x(r.hi95), lo995: x(r.lo995), hi995: x(r.hi995)}))
     };
   }
@@ -289,6 +306,11 @@
     return node;
   }
   function target(id) { return document.getElementById(id); }
+  /* The drawing width in CSS pixels, so SVG text keeps its size on narrow screens (the default when unmeasured). */
+  function fitWidth(node, max, min) {
+    const width = node && typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect().width : 0;
+    return finite(width) && width > 0 ? Math.round(Math.max(min, Math.min(max, width))) : max;
+  }
   function appendStat(dl, name, value) { const row = element('div'); row.append(element('dt', name), element('dd', value)); dl.append(row); }
   function table(caption, headers, rows) {
     const wrap = element('div', undefined, 'table-wrap'), t = element('table'), head = element('thead'), tr = element('tr'), body = element('tbody');
@@ -304,7 +326,7 @@
   }
   function bySeason(rows, season) { return rows.filter(r => r.season === season); }
 
-  const state = {data: null, games: [], chart: null, request: 0, cache: new Map(), notice: ''};
+  const state = {data: null, games: [], chart: null, current: null, request: 0, cache: new Map(), notice: '', resize: null};
 
   function renderStatus(data) {
     const status = target('load-status'), study = data.study;
@@ -366,12 +388,16 @@
       body.append(tr);
     }
   }
-  function drawForest(rows) {
-    const g = forestGeometry(rows), chart = svg('svg', {viewBox: `0 0 ${FOREST.width} ${g.height}`, role: 'img', class: 'forest'});
-    chart.append(svg('title', {}, 'Log-loss increase when each feature group is dropped, with 95% and 99.5% intervals'));
-    chart.append(svg('line', {x1: g.zero, x2: g.zero, y1: FOREST.top - 10, y2: g.height - 4, class: 'zero'}), svg('text', {x: g.zero, y: 12, 'text-anchor': 'middle'}, '0'));
+  function drawForest(rows, season, size = FOREST) {
+    const g = forestGeometry(rows, size), chart = svg('svg', {viewBox: `0 0 ${size.width} ${g.height}`, role: 'img', class: 'forest'});
+    chart.append(svg('title', {}, `Log-loss increase when each feature group is dropped, ${season}, with 95% and 99.5% intervals`));
+    const step = g.ticks.length > 1 ? g.ticks[1].value - g.ticks[0].value : 1, digits = Math.max(0, -Math.floor(Math.log10(step)));
+    for (const t of g.ticks) {
+      chart.append(svg('line', {x1: t.x, x2: t.x, y1: size.top - 10, y2: g.height - 4, class: t.value === 0 ? 'zero' : 'grid'}));
+      chart.append(svg('text', {x: t.x, y: 12, 'text-anchor': 'middle'}, t.value === 0 ? '0' : signed(t.value, digits)));
+    }
     for (const r of g.rows) {
-      chart.append(svg('text', {x: FOREST.left - 10, y: r.y + 4, 'text-anchor': 'end'}, label(r.group)));
+      chart.append(svg('text', {x: size.left - 10, y: r.y + 4, 'text-anchor': 'end'}, label(r.group)));
       if (r.lo995 !== null) chart.append(svg('line', {x1: r.lo995, x2: r.hi995, y1: r.y, y2: r.y, class: 'whisker-wide'}));
       if (r.lo95 !== null) chart.append(svg('line', {x1: r.lo95, x2: r.hi95, y1: r.y, y2: r.y, class: 'whisker'}));
       if (r.delta !== null) chart.append(svg('circle', {cx: r.delta, cy: r.y, r: 4.5, class: 'estimate'}));
@@ -381,19 +407,21 @@
   function renderImportance(data) {
     const box = target('importance-content'); box.replaceChildren();
     if (!data.importance.length) { box.append(element('p', 'No feature-group importance in this export.', 'empty')); return; }
+    const width = fitWidth(box, FOREST.width, 340), size = {...FOREST, width, left: Math.min(FOREST.left, Math.round(width * 0.42))};
     for (const season of data.seasons) {
       const rows = bySeason(data.importance, season).slice().sort((a, b) => (finite(b.delta) ? b.delta : -Infinity) - (finite(a.delta) ? a.delta : -Infinity));
       if (!rows.length) continue;
       const block = element('div', undefined, 'season-block');
-      block.append(element('h3', season), drawForest(rows), table(`Drop-group refit, ${season}: increase in mean log loss when the group is removed (positive means the group carried information)`,
+      block.append(element('h3', season), drawForest(rows, season, size),
+        element('p', 'Dot: estimate. Thick line: 95% interval. Thin line: 99.5% interval. Right of 0: the group carried information.', 'forest-key'), table(`Drop-group refit, ${season}: increase in mean log loss when the group is removed (positive means the group carried information)`,
         ['Feature group', 'Δ log loss (dropped − full)', '95% interval', '99.5% interval'],
         rows.map(r => [label(r.group), signed(r.delta, 5), interval(r.lo95, r.hi95, 5), interval(r.lo995, r.hi995, 5)])));
       box.append(block);
     }
   }
-  function drawReliability(rows) {
+  function drawReliability(rows, season) {
     const g = calibrationGeometry(rows), s = RELIABILITY.size, chart = svg('svg', {viewBox: `0 0 ${s} ${s}`, role: 'img', class: 'reliability'});
-    chart.append(svg('title', {}, 'Observed foul rate against mean predicted probability, by bin'));
+    chart.append(svg('title', {}, `Observed foul rate against mean predicted probability, by bin, ${season}`));
     chart.append(svg('path', {d: `M${RELIABILITY.pad} ${RELIABILITY.pad}V${s - RELIABILITY.pad}H${s - RELIABILITY.pad}`, class: 'axis'}));
     chart.append(svg('line', {...g.diagonal, class: 'diagonal'}));
     chart.append(svg('text', {x: RELIABILITY.pad, y: s - 14, 'text-anchor': 'middle'}, '0'), svg('text', {x: s - RELIABILITY.pad, y: s - 14, 'text-anchor': 'middle'}, percent(g.top, 0)));
@@ -409,7 +437,7 @@
       const rows = bySeason(data.calibration, season).slice().sort((a, b) => a.bin - b.bin);
       if (!rows.length) continue;
       const block = element('div', undefined, 'season-block reliability-block');
-      block.append(element('h3', season), drawReliability(rows), table(`Reliability, ${season}: equal-count bins of the main model’s probability`,
+      block.append(element('h3', season), drawReliability(rows, season), table(`Reliability, ${season}: equal-count bins of the main model’s probability`,
         ['Bin', 'Mean predicted', 'Observed rate', 'Possessions'], rows.map(r => [number(r.bin), percent(r.mean_pred), percent(r.observed), number(r.n)])));
       box.append(block);
     }
@@ -437,10 +465,21 @@
     const id = hash.slice('#game='.length);
     return {id, game: state.data.games.find(g => g.game_id === id) || null};
   }
-  function followLink(link) {
+  function followLink(link, reveal = false) {
     state.notice = link && !link.game ? `The link asks for game ${link.id}, which is not in this export. Showing the first listed game instead.` : '';
     if (link && !state.games.includes(link.game)) target('season-select').value = '';
     fillGames(link && link.game);
+    if (reveal && link) revealGames();
+  }
+  // A followed #game= link brings the game explorer into view (the hash names no element, so the browser does not).
+  function revealGames() {
+    const section = target('games');
+    if (!section || typeof section.scrollIntoView !== 'function') return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+  }
+  function rememberGame(game) {
+    if (typeof history !== 'undefined' && history && typeof history.replaceState === 'function') history.replaceState(null, '', `#game=${game.game_id}`);
   }
   function renderGames(data) {
     const seasonSelect = target('season-select'), gameSelect = target('game-select');
@@ -448,12 +487,12 @@
     const all = element('option', 'All seasons'); all.value = '';
     seasonSelect.replaceChildren(all, ...data.seasons.map(s => { const o = element('option', s); o.value = s; return o; }));
     seasonSelect.addEventListener('change', () => { state.notice = ''; fillGames(); });
-    gameSelect.addEventListener('change', () => { const g = state.games.find(game => game.game_id === gameSelect.value); if (g) { state.notice = ''; loadGame(g); } });
+    gameSelect.addEventListener('change', () => { const g = state.games.find(game => game.game_id === gameSelect.value); if (g) { state.notice = ''; rememberGame(g); loadGame(g); } });
     const chart = target('game-chart');
     chart.addEventListener('pointermove', event => {
       if (!state.chart || typeof chart.getBoundingClientRect !== 'function') return;
       const box = chart.getBoundingClientRect(); if (!box.width) return;
-      showPossession(nearestIndex(state.chart.geometry.xs, (event.clientX - box.left) * CHART.width / box.width));
+      showPossession(nearestIndex(state.chart.geometry.xs, (event.clientX - box.left) * state.chart.geometry.width / box.width));
     });
     chart.addEventListener('keydown', event => {
       if (!state.chart) return;
@@ -463,8 +502,15 @@
       event.preventDefault(); showPossession(Math.max(0, Math.min(last, next)));
     });
     seasonSelect.value = '';
-    followLink(linkedGame());
-    if (typeof addEventListener === 'function') addEventListener('hashchange', () => { const link = linkedGame(); if (link) followLink(link); });
+    followLink(linkedGame(), true);
+    if (typeof addEventListener === 'function') {
+      addEventListener('hashchange', () => { const link = linkedGame(); if (link) followLink(link, true); });
+      // Redraw at the new width, so chart text keeps its size.
+      addEventListener('resize', () => {
+        clearTimeout(state.resize);
+        state.resize = setTimeout(() => { renderImportance(state.data); if (state.current) renderGame(state.current.game, state.current.timeline); }, 150);
+      });
+    }
   }
   function loadGame(game) {
     const request = ++state.request, status = target('game-status');
@@ -481,12 +527,17 @@
     });
   }
   function drawChart(chart, geometry) {
+    chart.setAttribute('viewBox', `0 0 ${geometry.width} ${geometry.height}`);
     const nodes = [svg('title', {id: 'game-chart-title'}, 'Foul probability at each possession start'), svg('desc', {id: 'game-chart-desc'})];
     for (const t of geometry.ticks) nodes.push(svg('line', {x1: geometry.left, x2: geometry.right, y1: t.y, y2: t.y, class: t.value === 0 ? 'baseline' : 'grid'}), svg('text', {x: geometry.left - 8, y: t.y + 4, 'text-anchor': 'end'}, percent(t.value, 0)));
     for (const p of geometry.periods) {
       if (p.x > geometry.left) nodes.push(svg('line', {x1: p.x, x2: p.x, y1: geometry.top, y2: geometry.bottom, class: 'period'}));
       nodes.push(svg('text', {x: p.x + 5, y: geometry.bottom + 20}, p.label));
     }
+    if (!geometry.periods.length) {   // no period labels: possession-number ticks instead
+      for (const t of geometry.xTicks) nodes.push(svg('line', {x1: t.x, x2: t.x, y1: geometry.bottom, y2: geometry.bottom + 4, class: 'axis'}), svg('text', {x: t.x, y: geometry.bottom + 16, 'text-anchor': 'middle'}, number(t.value)));
+    }
+    nodes.push(svg('text', {x: (geometry.left + geometry.right) / 2, y: geometry.height - 2, 'text-anchor': 'middle', class: 'axis-title'}, 'Possession number'));
     nodes.push(svg('path', {d: geometry.reference, class: 'line-reference'}), svg('path', {d: geometry.model, class: 'line-model'}));
     for (const f of geometry.fouls) {
       nodes.push(svg('line', {x1: f.x, x2: f.x, y1: geometry.bottom, y2: geometry.bottom - 8, class: 'foul-rug'}));
@@ -501,37 +552,45 @@
     const c = state.chart; if (!c || index < 0) return;
     c.index = index;
     c.cross.setAttribute('x1', c.geometry.xs[index]); c.cross.setAttribute('x2', c.geometry.xs[index]); c.cross.setAttribute('visibility', 'visible');
-    target('chart-readout').textContent = readout(c.rows[index]);
+    target('chart-readout').textContent = readout(c.rows[index], c.show);
   }
   function renderGame(game, timeline) {
-    const rows = timeline.possessions, geometry = chartGeometry(rows), synthetic = state.data.data_kind === 'synthetic';
+    state.current = {game, timeline};
+    target('game-panel').hidden = false;   // visible before the chart is measured
+    const rows = timeline.possessions, synthetic = state.data.data_kind === 'synthetic';
+    const geometry = chartGeometry(rows, {...CHART, width: fitWidth(target('game-chart'), CHART.width, 320)});
+    const show = {clock: rows.some(r => !missing(r.period) || !missing(r.clock)), outcome: rows.some(r => !missing(r.foul))};
     target('game-title').textContent = `${game.away} at ${game.home}`;
     target('game-meta').textContent = `${game.season} · ${game.date || (synthetic ? 'Synthetic, no date' : 'Date not available')} · game ${game.game_id} · ${number(rows.length)} possessions`;
     const badge = target('game-badge'); badge.hidden = !synthetic; badge.textContent = synthetic ? 'Synthetic game — generated data, not an NBA result' : '';
     const fouls = rows.filter(r => r.foul === 1).length, unknown = rows.filter(r => missing(r.foul)).length;
     const {cross, desc} = drawChart(target('game-chart'), geometry);
-    desc.textContent = `Model and reference foul probability for ${rows.length} possessions; ${fouls} recorded fouls marked${unknown ? `; ${unknown} possessions with unknown outcome` : ''}. Vertical scale 0 to ${percent(geometry.yMax, 0)}.`;
-    state.chart = {geometry, rows, cross, index: null};
+    const outcomes = show.outcome ? `; ${fouls} recorded fouls marked${unknown ? `; ${unknown} possessions with unknown outcome` : ''}` : '. Recorded outcomes are not included in this export';
+    desc.textContent = `Model and reference foul probability for ${rows.length} possessions${outcomes}. Horizontal axis: possession number. Vertical scale 0 to ${percent(geometry.yMax, 0)}.`;
+    state.chart = {geometry, rows, cross, index: null, show};
     target('chart-readout').textContent = 'Point at the chart, or focus it and use the arrow keys, to read one possession.';
-    target('foul-count').textContent = `${number(fouls)} recorded fouls${unknown ? ` · ${number(unknown)} unknown outcomes` : ''}`;
+    target('foul-key-dot').hidden = !show.outcome;
+    target('foul-count').textContent = show.outcome ? `${number(fouls)} recorded fouls${unknown ? ` · ${number(unknown)} unknown outcomes` : ''}` : 'Recorded outcomes are not included in this export';
+    const headers = ['Possession', ...(show.clock ? ['Period', 'Clock'] : []), 'Main model', 'Reference', ...(show.outcome ? ['Outcome'] : [])];
+    target('possession-head').replaceChildren(...headers.map(h => { const th = element('th', h); th.scope = 'col'; return th; }));
     const body = target('possession-rows'); body.replaceChildren();
     for (const p of rows) {
       const tr = element('tr'), th = element('th', number(p.possession_number)); th.scope = 'row'; tr.append(th);
-      for (const text of [periodLabel(p.period), clockText(p.clock), percent(p.p_model), percent(p.p_reference), outcomeText(p.foul)]) tr.append(element('td', text));
+      const cells = [...(show.clock ? [periodLabel(p.period), clockText(p.clock)] : []), percent(p.p_model), percent(p.p_reference), ...(show.outcome ? [outcomeText(p.foul)] : [])];
+      for (const text of cells) tr.append(element('td', text));
       body.append(tr);
     }
     const status = target('game-status'); status.className = 'game-status'; status.textContent = state.notice;
-    target('game-panel').hidden = false;
   }
   function render(data) {
     validate(data); state.data = data;
+    target('explorer').hidden = false;   // visible before the charts are measured; a failure below hides it again
     renderStatus(data); renderCoverage(data); renderBar(data); renderModels(data); renderImportance(data); renderCalibration(data); renderProvenance(data);
-    target('explorer').hidden = false;
     renderGames(data);
   }
 
   const api = {
-    SCHEMA, GAME_SCHEMA, CONTRACT, SAMPLE_SEASON, CHART, number, percent, signed, interval, clockText, periodLabel, outcomeText, readout,
+    SCHEMA, GAME_SCHEMA, CONTRACT, SAMPLE_SEASON, CHART, number, percent, signed, interval, clockText, periodLabel, outcomeText, readout, niceTicks,
     validate, validateGame, barDecision, niceMax, chartGeometry, nearestIndex, forestGeometry, calibrationGeometry
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

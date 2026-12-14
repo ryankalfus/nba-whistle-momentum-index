@@ -193,3 +193,46 @@ def test_explorer_bar_values_next_to_a_threshold_keep_their_side(layout, exporte
     payload, _ = exporter.build_payload(summary, timelines, kind, list(fx.TEST), [{"role": "x"}], generator,
                                         lock_module=_Lock)
     assert payload["bar"]["seasons"][0]["mcfadden"] == 0.02 - 4e-7
+
+
+def test_explorer_tables_keep_full_precision_and_games_follow_the_date(layout, exporter, monkeypatch):
+    """The page rounds the models, importance and calibration tables once, at display (review UI-2), and lists each
+    season's games by date (UI-11)."""
+    _, R = fx.run_ingest(layout)
+    frames = {s: exporter.read_predictions(layout["seasons"][s] / "predictions.pkl", s,
+                                           R["bundle"]["predictions"][s])[0] for s in fx.TEST}
+    summary, timelines, kind, generator = exporter.bundle_summary(R, frames)
+    monkeypatch.setitem(exporter.CONTRACT, "test_seasons", list(fx.TEST))
+    monkeypatch.setitem(exporter.CONTRACT, "coverage_notes", {fx.TEST[1]: R["seasons"]["coverage_notes"][fx.TEST[1]]})
+    summary["importance"][0]["delta"] = 0.000414761   # 0.00041 at 5 decimals; 0.000415 rounded twice would show 0.00042
+    payload, _ = exporter.build_payload(summary, timelines, kind, list(fx.TEST), [{"role": "x"}], generator,
+                                        lock_module=_Lock)
+    assert payload["importance"][0]["delta"] == 0.000414761
+    keys = [(g["season"], g.get("date") or "", g["game_id"]) for g in payload["games"]]
+    assert keys == sorted(keys, key=lambda k: (list(fx.TEST).index(k[0]), k[1], k[2]))
+
+
+def test_explorer_study_exports_need_the_guard(layout, ingest, exporter, monkeypatch, tmp_path):
+    """Only --synthetic runs without foul_guard; a bundle or study export fails closed (review C6)."""
+    monkeypatch.setattr(exporter, "install_guard", lambda: False)
+    _, R = fx.run_ingest(layout)
+    bundle = ingest.write_bundle(R, tmp_path / "bundle")
+    out = tmp_path / "site"
+    code = exporter.main(["--results-bundle", str(bundle), "--predictions",
+                          f"{fx.TEST[0]}={layout['seasons'][fx.TEST[0]] / 'predictions.pkl'}", "--output", str(out)])
+    assert code == 2 and not out.exists()
+    assert exporter.main(["--summary", "s.json", "--possessions", "p.csv", "--output", str(out)]) == 2
+    assert not out.exists()
+    assert exporter.main(["--synthetic", "--games", "1", "--output", str(out)]) == 0
+
+
+def test_explorer_input_paths_are_repository_relative(exporter, tmp_path):
+    repo = tmp_path / "checkout"
+    (repo / ".git").mkdir(parents=True)
+    pkl = repo / "output" / "foul-study" / "stage5" / "2030-31" / "predictions.pkl"
+    pkl.parent.mkdir(parents=True)
+    pkl.write_bytes(b"x")
+    assert exporter._shown_path(pkl.resolve()) == "output/foul-study/stage5/2030-31/predictions.pkl"
+    loose = tmp_path / "loose.pkl"
+    loose.write_bytes(b"x")
+    assert exporter._shown_path(loose.resolve()) == "loose.pkl"

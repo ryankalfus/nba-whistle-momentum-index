@@ -280,6 +280,7 @@ async function rendered(data, games = {}, hash) {
       setAttribute(name, value) { this.attributes[name] = String(value); },
       getAttribute(name) { return this.attributes[name]; },
       addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); },
+      scrollIntoView(options) { this.scrolledInto = options; },
       get firstChild() { return this.children[0]; },
       set innerHTML(value) { throw new Error(`Unsafe HTML insertion: ${value}`); },
       set outerHTML(value) { throw new Error(`Unsafe HTML insertion: ${value}`); },
@@ -452,6 +453,25 @@ test('#game= deep links select the linked game on load and on a later hash chang
   assert.match(unknown.text('game-status'), /game <b>x<\/b>, which is not in this export/);
 });
 
+test('a followed #game= link scrolls the game explorer into view; a plain load does not', async () => {
+  const d = fixture();
+  const linked = await rendered(d, {'9920000001': timeline()}, '#game=9920000001');
+  assert.equal(JSON.stringify(linked.nodes.get('games').scrolledInto), '{"behavior":"smooth","block":"start"}');
+  const plain = await rendered(d, {'9920000001': timeline()}, '');
+  assert.equal(plain.nodes.get('games'), undefined, 'no game link: the page stays where the reader is');
+  await plain.navigate('#game=9920000001');
+  assert.equal(JSON.stringify(plain.nodes.get('games').scrolledInto), '{"behavior":"smooth","block":"start"}');
+});
+
+test('readout and ticks: missing columns are left out per game; tick values are round', () => {
+  const row = {possession_number: 9, period: null, clock: null, p_model: 0.25, p_reference: 0.2, foul: null};
+  assert.equal(ui.readout(row, {clock: false, outcome: false}), 'Possession 9 · Model 25.0% · Reference 20.0%');
+  assert.equal(ui.readout(row), 'Possession 9 · Not available Not available · Model 25.0% · Reference 20.0% · Outcome not available');
+  assert.deepEqual(ui.niceTicks(1, 185, 4, true), [50, 100, 150]);
+  assert.deepEqual(ui.niceTicks(-0.0003, 0.0009, 3), [0, 0.0005]);
+  assert.deepEqual(ui.niceTicks(7, 7), [7]);
+});
+
 /* ---- synthetic development sample (fixture) ---- */
 test('synthetic sample fixture is synthetic, labelled, valid and complete', () => {
   assert.equal(ui.validate(sample), sample);
@@ -530,6 +550,44 @@ test('committed export comes from the committed results bundle and is valid and 
     assert.equal(exported.length, 1);
     assert.equal(exported[0].sha256, record.sha256);
   }
+});
+
+test('committed export keeps the bundle table values exactly, so the page rounds once (no double rounding)', () => {
+  const ablation = new Map(bundle.ablation.rows.flatMap(r => r.per_season.map(q => [`${r.group} ${q.season}`, q])));
+  assert.equal(committed.importance.length, ablation.size);
+  for (const row of committed.importance) {
+    const q = ablation.get(`${row.group} ${row.season}`);
+    assert.deepEqual([row.delta, row.lo95, row.hi95, row.lo995, row.hi995], [q.delta_logloss, ...q.ci95, ...q.ci995], `${row.group} ${row.season}`);
+  }
+  // The paper and the artifact print 0.00041 (lineup_player_rates, 2024-25); a value rounded to 6 decimals first showed 0.00042.
+  const lineup = committed.importance.find(r => r.group === 'lineup_player_rates' && r.season === '2024-25');
+  assert.equal(ui.signed(lineup.delta, 5), '+0.00041');
+  for (const season of CONTRACT_FILE.test_seasons) {
+    const bar = bundle.bar.seasons.find(r => r.season === season);
+    const main = committed.models.find(m => m.season === season && m.name === 'Main model');
+    assert.deepEqual([main.skill, main.auc, main.pr_auc, main.brier_skill], [bar.mcfadden, bar.auc, bar.pr_auc, bar.brier_skill]);
+    const bins = bundle.calibration.reliability.find(r => r.season === season).bins;
+    assert.deepEqual(committed.calibration.filter(c => c.season === season).map(c => [c.mean_pred, c.observed, c.n]), bins.map(b => [b.mean_pred, b.observed, b.n]));
+  }
+});
+
+test('committed export lists the games of each season by date', () => {
+  for (const season of CONTRACT_FILE.test_seasons) {
+    const keys = committed.games.filter(g => g.season === season).map(g => `${g.date} ${g.game_id}`);
+    assert.deepEqual(keys, keys.slice().sort());
+  }
+  assert.ok(committed.input_files.filter(f => f.role.startsWith('runner predictions')).every(f => /^output\/foul-study\/stage5\/\d{4}-\d{2}\/predictions\.pkl$/.test(f.path)));
+});
+
+test('a game without recorded outcomes, periods or clocks says so instead of counting zero fouls', async () => {
+  const id = committed.games[0].game_id;
+  const r = await rendered(committed, committedGames, `#game=${id}`);
+  assert.equal(r.text('foul-count').trim(), 'Recorded outcomes are not included in this export');
+  assert.equal(r.nodes.get('foul-key-dot').hidden, true);
+  assert.doesNotMatch(r.text('game-chart'), /recorded fouls marked/);
+  assert.match(r.text('game-chart'), /Possession number/);
+  assert.equal(r.text('possession-head').replace(/\s+/g, ' ').trim(), 'Possession Main model Reference');
+  assert.doesNotMatch(r.text('possession-rows'), /Not available|Outcome/);
 });
 
 test('committed export renders the decision, the 2025-26 coverage note and a test-season game', async () => {
