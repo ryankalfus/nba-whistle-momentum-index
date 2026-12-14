@@ -1,0 +1,232 @@
+{
+ "record": "foul-predictor-v1.1 Stage 5: pinned sha256 of the result and receipt files",
+ "recorded_at_utc": "2026-12-14",
+ "paths": "repository-relative; output/ is gitignored and exists only in the operator checkout, so these hashes are the committed binding of those files",
+ "freeze": {
+  "tag": "foul-spec-v1-freeze",
+  "tag_commit": "2fd449d19e22f33cf095ffd2bb9be708d3ebdf8d",
+  "freeze_commit": "d4ffa2973ffa8490937a21ca2ef8b25518430b67",
+  "manifest": "research/foul_predictors_2026_12_11/freeze/freeze_manifest.json",
+  "manifest_sha256": "2eb17af61f7de36349c17042ce16b44889ddf1957d9ff780a5170e6fc6180e27",
+  "spec": "docs/FOUL_PREDICTOR_SPEC.md",
+  "spec_sha256": "520b5efd5ede99e2c61cd8fd8384eb3be078b511767a25d498e3b51917a726cd",
+  "spec_file_sha256": "2a4b77ed0877a326b7aeccacd26bff1df062915201f7e326825899101f0e67cd"
+ },
+ "decision": {
+  "category": "real_but_below_bar",
+  "decided_at_utc": "2026-12-14T00:54:41Z",
+  "replay_agreement": "exact in both seasons (|diff| = 0.0 for McFadden skill and both interval endpoints); replay category real_but_below_bar, the same as the runner"
+ },
+ "files": [
+  {
+   "path": "output/foul-study/replay/2024-25/replay_receipt.json",
+   "role": "independent replay receipt, 2024-25 (final split)",
+   "bytes": 20970,
+   "sha256": "594cfea62dc59b63b7e1bc7be17c5c82bac6c49761b73e2f76af3cee782766bb",
+   "equals": [
+    "output/foul-study/stage5_review/integrity/audit_integrity.json numbers.unpinned_hashes_recorded_by_this_audit"
+   ]
+  },
+  {
+   "path": "output/foul-study/replay/2025-26/replay_receipt.json",
+   "role": "independent replay receipt, 2025-26 (final split)",
+   "bytes": 21472,
+   "sha256": "9c8be6b4e6ac286aff228c6a49e0959817e17b3852b1b2374f5732adb836aa07",
+   "equals": [
+    "output/foul-study/stage5_review/integrity/audit_integrity.json numbers.unpinned_hashes_recorded_by_this_audit"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/2024-25/receipt.json",
+   "role": "runner receipt, 2024-25",
+   "bytes": 20024,
+   "sha256": "c46ac659d0682e7866a8ef6168d84cee22d31999ac4ab3e86faec51ef6ca1d39",
+   "equals": [
+    "scoring_ledger.json scoring_completed 2024-25 receipt_sha256"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/2025-26/receipt.json",
+   "role": "runner receipt, 2025-26",
+   "bytes": 20831,
+   "sha256": "6cd94b4fc55b9a266fee71858e0531dbada5568fdccb8524e97689ac393c3f5c",
+   "equals": [
+    "scoring_ledger.json scoring_completed 2025-26 receipt_sha256"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/2024-25/primary/result.json",
+   "role": "primary analysis (spec section 8), 2024-25",
+   "bytes": 3203,
+   "sha256": "b932053c8ba294fa9af48b89a28b567bfa28d9c5f5b36338d8f5232d132802b8",
+   "equals": [
+    "output/foul-study/stage5/2024-25/receipt.json output_files[\"primary/result.json\"]",
+    "scoring_ledger.json scoring_completed 2024-25 output_files[\"primary/result.json\"]"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/2025-26/primary/result.json",
+   "role": "primary analysis (spec section 8), 2025-26",
+   "bytes": 3797,
+   "sha256": "f07dad4fcb719c5298b2eb3caea876c93aa0c1ceb008bb7755a109fc7a95d3a0",
+   "equals": [
+    "output/foul-study/stage5/2025-26/receipt.json output_files[\"primary/result.json\"]",
+    "scoring_ledger.json scoring_completed 2025-26 output_files[\"primary/result.json\"]"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/decision/decision.json",
+   "role": "decision record (category real_but_below_bar)",
+   "bytes": 2097,
+   "sha256": "9caf8b4411b6ac6033a297e0df3155bcc9f9050267f97d04744011942ff15af9",
+   "equals": [
+    "scoring_ledger.json decision_recorded decision_sha256"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/2024-25/predictions.pkl",
+   "role": "stored predictions of every frozen model, 2024-25",
+   "bytes": 76567117,
+   "sha256": "dd2bdb20b1b84a60632868310d54b2c15020368c98065cea0111b0c6f5b6edc9",
+   "equals": [
+    "output/foul-study/stage5/2024-25/predictions.json sha256",
+    "output/foul-study/stage5/2024-25/receipt.json predictions.sha256",
+    "scoring_ledger.json scoring_completed 2024-25 output_files[\"predictions.pkl\"]"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5/2025-26/predictions.pkl",
+   "role": "stored predictions of every frozen model, 2025-26",
+   "bytes": 68630683,
+   "sha256": "3b262ed64720c3b89afdbd3dcc0d07223a27371bf44b62debdd5d33e130f3a9e",
+   "equals": [
+    "output/foul-study/stage5/2025-26/predictions.json sha256",
+    "output/foul-study/stage5/2025-26/receipt.json predictions.sha256",
+    "scoring_ledger.json scoring_completed 2025-26 output_files[\"predictions.pkl\"]"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage5_logs/progress.log",
+   "role": "operator progress log of Stage 5 (stage5_real.sh)",
+   "bytes": 1196,
+   "sha256": "4eedae70239a3c33c362c294732d2f8139707b44ca7f737a208d7f75e7f7419e",
+   "equals": [
+    "output/foul-study/stage5_review/integrity/audit_integrity.json numbers.unpinned_hashes_recorded_by_this_audit"
+   ]
+  },
+  {
+   "path": "output/foul-study/stage4/freeze_real/logs/progress.log",
+   "role": "operator progress log of the freeze (freeze_real_a.sh, freeze_real_b.sh)",
+   "bytes": 1320,
+   "sha256": "c210739cdf13d25a0282f97cbcad37bda2daeed2fdb57bbce62fc7d9177d5c33",
+   "equals": []
+  },
+  {
+   "path": "output/foul-study/stage4/rehearsal/dev_55ac5da/dryrun_dev/replay_dev/replay_receipt.json",
+   "role": "pre-freeze development dry run of the frozen replay script (8d90a4b1...) with --feature-crosscheck (spec 10P diagnostic)",
+   "bytes": 29526,
+   "sha256": "8a6dc4fa6e58ce705cf6573ea44cdbf990aeb854887c0004e11073c86b8baff5",
+   "equals": []
+  }
+ ],
+ "ledger": {
+  "path": "research/foul_predictors_2026_12_11/results/scoring_ledger.json",
+  "entries": 5,
+  "sha256_at_dda8322": "a3272c75a3e266cb8b637cdb25469a090d387e563eeb86958e8d7e4339113dbf",
+  "commits_after_tag": [
+   {
+    "commit": "00ec8fac35172cbbc89c84fe725f6223f5d84d90",
+    "committed": "2026-12-13T19:28:15-05:00",
+    "subject": "foul-runner: scoring_started 2024-25 (124fe1b33ef543588c221098e76b5cdd)",
+    "role": "scoring_started 2024-25 (attempt marker + ledger entry; committed before the target read, pushed with the completion)"
+   },
+   {
+    "commit": "d6f20b076a18c2e8ebfd930d3da128ab8be818ea",
+    "committed": "2026-12-13T19:38:21-05:00",
+    "subject": "foul-runner: scoring_completed 2024-25 completed (124fe1b33ef543588c221098e76b5cdd)",
+    "role": "scoring_completed 2024-25"
+   },
+   {
+    "commit": "e17e6f0c7ef6123b9207722b1f7abb54fe4ed7ae",
+    "committed": "2026-12-13T19:41:02-05:00",
+    "subject": "operator: replay marker 2024-25",
+    "role": "replay marker 2024-25 (operator)"
+   },
+   {
+    "commit": "e536fd73b0cd0a8a1728c4d019722ada0cc79a8f",
+    "committed": "2026-12-13T19:42:46-05:00",
+    "subject": "foul-runner: scoring_started 2025-26 (e116013a8a9840eeb0e0d1057b8200cd)",
+    "role": "scoring_started 2025-26"
+   },
+   {
+    "commit": "5e598df37c706164999439ec9bc3bdc8078d7bf8",
+    "committed": "2026-12-13T19:53:59-05:00",
+    "subject": "foul-runner: scoring_completed 2025-26 completed (e116013a8a9840eeb0e0d1057b8200cd)",
+    "role": "scoring_completed 2025-26"
+   },
+   {
+    "commit": "34a07262f51724ca3aa6c43e5497272d58183746",
+    "committed": "2026-12-13T19:54:42-05:00",
+    "subject": "foul-runner: decision_recorded",
+    "role": "decision_recorded"
+   },
+   {
+    "commit": "dda83225bcbfcb761bb9e4e1c4882ed48262c971",
+    "committed": "2026-12-13T20:00:17-05:00",
+    "subject": "operator: replay marker 2025-26",
+    "role": "replay marker 2025-26 (operator)"
+   }
+  ]
+ },
+ "operator_scripts": {
+  "freeze_real_a.sh": {
+   "copy": "research/foul_predictors_2026_12_11/stage5/operator/freeze_real_a.sh",
+   "original": "output/foul-study/stage4/freeze_prep/scripts/freeze_real_a.sh",
+   "bytes": 4448,
+   "sha256": "3d36909edb364acc071b1f72306d468e1a1299d656cabbcc813087b0aafedeb2"
+  },
+  "freeze_real_b.sh": {
+   "copy": "research/foul_predictors_2026_12_11/stage5/operator/freeze_real_b.sh",
+   "original": "output/foul-study/stage4/freeze_prep/scripts/freeze_real_b.sh",
+   "bytes": 2037,
+   "sha256": "19ac0d7bf5e57b3e25d58f84a3ef1d5f01cf9c52b3968a77b57ecdd12be8a1e2"
+  },
+  "check_sidecars.py": {
+   "copy": "research/foul_predictors_2026_12_11/stage5/operator/check_sidecars.py.txt",
+   "original": "output/foul-study/stage4/freeze_prep/scripts/check_sidecars.py",
+   "bytes": 887,
+   "sha256": "c9de2d4710823eb12e1bc3401ea30c2a8a7ffba2d58968bcf2e13fcd4683ec8a"
+  },
+  "compare_real_draft.py": {
+   "copy": "research/foul_predictors_2026_12_11/stage5/operator/compare_real_draft.py.txt",
+   "original": "output/foul-study/stage4/freeze_prep/scripts/compare_real_draft.py",
+   "bytes": 880,
+   "sha256": "191277cb1ce5963d314c642754e26677749b0c776664d9e444a8671abf2e356a"
+  },
+  "stage5_real.sh": {
+   "copy": "research/foul_predictors_2026_12_11/stage5/operator/stage5_real.sh",
+   "original": "output/foul-study/stage4/freeze_prep/scripts/stage5_real.sh",
+   "bytes": 4243,
+   "sha256": "a344417876aae588f2c6e1b702ee5c6a26bd1aa444db2cc57768be07890e242c"
+  }
+ },
+ "post_hoc": {
+  "label": "post hoc, NOT pre-registered (analysis O completions; descriptive only)",
+  "script": "research/foul_predictors_2026_12_11/stage5/posthoc_O.py",
+  "script_sha256": "f0fe0355e7d89a192b6b7e12166daac0691e77f80d2c6cdb65f0cab2ca008aec",
+  "output": "research/foul_predictors_2026_12_11/stage5/posthoc_O.json",
+  "output_sha256": "09a8214d4966ce1ed189f94d954bc0c378ab312c1883a6aa4492479947c2bc64"
+ },
+ "findings": {
+  "F1": {
+   "finding": "decision.json and the ledger decision_recorded entry carry no spec_sha256 (integrity audit: the 2 of 199 failed checks)",
+   "binding": "both carry manifest_sha256 2eb17af61f7de36349c17042ce16b44889ddf1957d9ff780a5170e6fc6180e27 and tag_commit 2fd449d19e22f33cf095ffd2bb9be708d3ebdf8d; the manifest's spec block holds spec_sha256 520b5efd5ede99e2c61cd8fd8384eb3be078b511767a25d498e3b51917a726cd, so the spec is bound through the manifest. Every scoring_started/scoring_completed entry and both runner receipts carry spec_sha256 directly.",
+   "action": "recorded (docs/DECISIONS.md 2026-12-14); the ledger is not edited; a later runner version should write spec_sha256 on the decision record"
+  },
+  "F3": {
+   "finding": "each runner receipt keeps only its target-read record: target_access holds the one season-and-training load_targets read, while lock.locked_reads counts 5",
+   "binding": "the other 4 locked reads rest on the runner in-process integrity check (integrity_problems = [] in both receipts and ledger entries)",
+   "action": "stated as an auditability limit; a later runner should log the full foul_lock.access_log()"
+  }
+ }
+}

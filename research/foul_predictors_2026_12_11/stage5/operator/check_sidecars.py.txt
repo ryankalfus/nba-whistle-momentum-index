@@ -1,0 +1,19 @@
+"""Freeze-prep operator note (candidate README section 4): final_v5 stays valid only if the modules its tabular
+sidecars record are byte-identical at the freeze commit. Checks every models/*.json sidecar's module_sha256 against the
+files of this checkout. Usage (cwd = checkout): check_sidecars.py <frozen model dir>"""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+d = Path(sys.argv[1])
+bad, n = [], 0
+for p in sorted((d / "models").glob("*.json")):
+    rec = json.loads(p.read_text()).get("module_sha256") or {}
+    for name, h in rec.items():
+        n += 1
+        f = Path("src/whistle_research") / f"{name}.py"
+        if hashlib.sha256(f.read_bytes()).hexdigest() != h:
+            bad.append(f"{p.name}:{name}")
+print(json.dumps({"sidecars": len(list((d / 'models').glob('*.json'))), "module_entries": n, "mismatches": bad}))
+sys.exit(1 if bad or not n else 0)
