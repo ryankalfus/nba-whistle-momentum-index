@@ -3,7 +3,7 @@
 # equal the freeze commit; fast-forward main; annotated tag foul-spec-v1-freeze on origin/main; push the tag
 # (irreversible); verify --deep; runner --status. Run from the main checkout. Stops at the first failure.
 set -u
-R=/Users/ryankalfus_1/Downloads/codex-projects/nba-whistle-project
+R=__OPERATOR_CHECKOUT__
 cd $R
 L=$R/output/foul-study/stage4/freeze_real/logs
 MAN=research/foul_predictors_2026_12_11/freeze/freeze_manifest.json

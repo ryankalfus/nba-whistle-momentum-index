@@ -93,6 +93,16 @@ def jsonable(value):
 
 
 def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--data-root", type=Path, default=ROOT,
+                        help="checkout whose output/ holds the Stage 5 outputs and Stage 2 tables (default: this one)")
+    parser.add_argument("--output", type=Path, default=HERE / "posthoc_O.json",
+                        help="new file to write; an existing file (such as the committed record) is never overwritten")
+    args = parser.parse_args(argv)
+    # Refuse before any import or locked read: the committed posthoc_O.json is a record, and a rerun must not replace it.
+    if args.output.exists():
+        raise SystemExit(f"{args.output} exists; refusing to overwrite a record (give a new --output path)")
+
     from whistle_research import foul_guard
 
     foul_guard.install()
@@ -101,11 +111,6 @@ def main(argv=None) -> int:
     import numpy as np
     import pandas as pd
 
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--data-root", type=Path, default=ROOT,
-                        help="checkout whose output/ holds the Stage 5 outputs and Stage 2 tables (default: this one)")
-    parser.add_argument("--output", type=Path, default=HERE / "posthoc_O.json")
-    args = parser.parse_args(argv)
     data = args.data_root.resolve()
 
     # --- inputs, each checked against the committed ledger / freeze manifest ------------------------------------
@@ -257,7 +262,8 @@ def main(argv=None) -> int:
                         "scipy": __import__("scipy").__version__, "sklearn": __import__("sklearn").__version__},
         "script": str(Path(__file__).resolve().relative_to(ROOT)),
     }
-    args.output.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    with args.output.open("x", encoding="utf-8") as handle:  # "x": fail rather than overwrite
+        handle.write(json.dumps(result, indent=1, sort_keys=True) + "\n")
     print(json.dumps({"written": args.output.name, "self_check": reproduced,
                       "delong": result["delong_sensitivity"]}, indent=1))
     return 0

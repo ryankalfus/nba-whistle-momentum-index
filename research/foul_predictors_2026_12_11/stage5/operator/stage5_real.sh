@@ -5,7 +5,7 @@
 # (--prior-receipt, results x2); commit+push marker; status. One checkout (this main checkout) only. Stops at the
 # first failure: after a hard kill of a runner, close the season with --abandon, never rescore.
 set -u
-R=/Users/ryankalfus_1/Downloads/codex-projects/nba-whistle-project
+R=__OPERATOR_CHECKOUT__
 cd $R
 PY=$R/.venv/bin/python
 export DYLD_FALLBACK_LIBRARY_PATH=$R/.venv/lib/python3.14/site-packages/sklearn/.dylibs

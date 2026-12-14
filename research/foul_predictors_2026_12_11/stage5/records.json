@@ -183,37 +183,47 @@
    "copy": "research/foul_predictors_2026_12_11/stage5/operator/freeze_real_a.sh",
    "original": "output/foul-study/stage4/freeze_prep/scripts/freeze_real_a.sh",
    "bytes": 4448,
-   "sha256": "3d36909edb364acc071b1f72306d468e1a1299d656cabbcc813087b0aafedeb2"
+   "sha256": "3d36909edb364acc071b1f72306d468e1a1299d656cabbcc813087b0aafedeb2",
+   "committed_copy_sha256": "81f88359371086031b8fdeeaff7f877070b8f8dd736dd644cdb8ab72076ab06a",
+   "committed_copy_differs": "line R= only: the copy reads R=__OPERATOR_CHECKOUT__ where the script that ran held the operator's absolute checkout path; restoring it gives the bytes and sha256 above"
   },
   "freeze_real_b.sh": {
    "copy": "research/foul_predictors_2026_12_11/stage5/operator/freeze_real_b.sh",
    "original": "output/foul-study/stage4/freeze_prep/scripts/freeze_real_b.sh",
    "bytes": 2037,
-   "sha256": "19ac0d7bf5e57b3e25d58f84a3ef1d5f01cf9c52b3968a77b57ecdd12be8a1e2"
+   "sha256": "19ac0d7bf5e57b3e25d58f84a3ef1d5f01cf9c52b3968a77b57ecdd12be8a1e2",
+   "committed_copy_sha256": "c05536b42605da3da1d5ab72203c42325394ef66bbbaa122fee20a3da3d44d67",
+   "committed_copy_differs": "line R= only: the copy reads R=__OPERATOR_CHECKOUT__ where the script that ran held the operator's absolute checkout path; restoring it gives the bytes and sha256 above"
   },
   "check_sidecars.py": {
    "copy": "research/foul_predictors_2026_12_11/stage5/operator/check_sidecars.py.txt",
    "original": "output/foul-study/stage4/freeze_prep/scripts/check_sidecars.py",
    "bytes": 887,
-   "sha256": "c9de2d4710823eb12e1bc3401ea30c2a8a7ffba2d58968bcf2e13fcd4683ec8a"
+   "sha256": "c9de2d4710823eb12e1bc3401ea30c2a8a7ffba2d58968bcf2e13fcd4683ec8a",
+   "committed_copy_sha256": "c9de2d4710823eb12e1bc3401ea30c2a8a7ffba2d58968bcf2e13fcd4683ec8a"
   },
   "compare_real_draft.py": {
    "copy": "research/foul_predictors_2026_12_11/stage5/operator/compare_real_draft.py.txt",
    "original": "output/foul-study/stage4/freeze_prep/scripts/compare_real_draft.py",
    "bytes": 880,
-   "sha256": "191277cb1ce5963d314c642754e26677749b0c776664d9e444a8671abf2e356a"
+   "sha256": "191277cb1ce5963d314c642754e26677749b0c776664d9e444a8671abf2e356a",
+   "committed_copy_sha256": "191277cb1ce5963d314c642754e26677749b0c776664d9e444a8671abf2e356a"
   },
   "stage5_real.sh": {
    "copy": "research/foul_predictors_2026_12_11/stage5/operator/stage5_real.sh",
    "original": "output/foul-study/stage4/freeze_prep/scripts/stage5_real.sh",
    "bytes": 4243,
-   "sha256": "a344417876aae588f2c6e1b702ee5c6a26bd1aa444db2cc57768be07890e242c"
+   "sha256": "a344417876aae588f2c6e1b702ee5c6a26bd1aa444db2cc57768be07890e242c",
+   "committed_copy_sha256": "a6cdcf0703a77cf7ba2e4fe024d4b716b4d410c8a1f7960f8deaaa19b4a0325c",
+   "committed_copy_differs": "line R= only: the copy reads R=__OPERATOR_CHECKOUT__ where the script that ran held the operator's absolute checkout path; restoring it gives the bytes and sha256 above"
   }
  },
  "post_hoc": {
   "label": "post hoc, NOT pre-registered (analysis O completions; descriptive only)",
   "script": "research/foul_predictors_2026_12_11/stage5/posthoc_O.py",
-  "script_sha256": "f0fe0355e7d89a192b6b7e12166daac0691e77f80d2c6cdb65f0cab2ca008aec",
+  "script_sha256_as_run": "f0fe0355e7d89a192b6b7e12166daac0691e77f80d2c6cdb65f0cab2ca008aec",
+  "script_sha256_committed": "11084fed024e464ccab968a779117c8c360fd15b5509ef94daf4f93e4e748d94",
+  "script_change_after_run": "output guard only (2026-12-14 UTC review fix C7): argument parsing moved first, an existing --output is refused before any import or locked read, and the output is written with mode 'x'; the computation is unchanged",
   "output": "research/foul_predictors_2026_12_11/stage5/posthoc_O.json",
   "output_sha256": "09a8214d4966ce1ed189f94d954bc0c378ab312c1883a6aa4492479947c2bc64"
  },

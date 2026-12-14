@@ -5,7 +5,7 @@
 # draft (only created_at_utc may differ), stage exactly 26 files, scripts/check.py, commit, push. The PR is created by
 # the operator afterwards. Run from the main checkout. Stops at the first failure.
 set -u
-R=/Users/ryankalfus_1/Downloads/codex-projects/nba-whistle-project
+R=__OPERATOR_CHECKOUT__
 cd $R
 P=output/foul-study/stage4/freeze_prep
 L=$R/output/foul-study/stage4/freeze_real/logs
