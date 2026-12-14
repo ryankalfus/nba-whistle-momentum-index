@@ -1,0 +1,1006 @@
+% References for docs/paper/FOUL_PAPER.md (foul-predictor-v1).
+% Literature entries above the "second citation check" section are limited to citations marked VERIFIED or CORRECTED
+% in the 2026-12-11 source check (output/foul-study/literature/literature_verification.md), in their corrected form.
+% Items that check lists as UNVERIFIABLE or "not re-checked" are absent there (e.g. Kenter 2015, Rochford 2018,
+% Williamson et al. 2023). The entries of the "second citation check" section were checked on 2026-12-14 UTC
+% (2026-12-13 US Eastern): DOI metadata through Crossref (api.crossref.org/works/<doi>), otherwise the publisher's,
+% proceedings' or news page; each note says which. Saito & Rehmsmeier 2015, DeLong et al. 1988 and Lundberg & Lee
+% 2017, absent after the first check, are among them. The `note` field records what was read (FT full text, ABS
+% abstract/landing page, SEC secondary, CR Crossref metadata) and any scope limit that the paper's text must respect.
+
+% ---------------------------------------------------------------- referees, bias, call accuracy
+
+@article{price2010racial,
+  author  = {Price, J. and Wolfers, J.},
+  title   = {Racial Discrimination Among {NBA} Referees},
+  journal = {The Quarterly Journal of Economics},
+  year    = {2010},
+  volume  = {125},
+  number  = {4},
+  pages   = {1859--1887},
+  doi     = {10.1162/qjec.2010.125.4.1859},
+  note    = {ABS; magnitudes from NBER Working Paper 13206 (FT), sample 1991-92 to 2003-04}
+}
+
+@article{pope2018awareness,
+  author  = {Pope, D. G. and Price, J. and Wolfers, J.},
+  title   = {Awareness Reduces Racial Bias},
+  journal = {Management Science},
+  year    = {2018},
+  volume  = {64},
+  number  = {11},
+  pages   = {4988--4995},
+  doi     = {10.1287/mnsc.2017.2901},
+  note    = {FT (Brookings working-paper version); change after 2007 significant only at p < 0.1}
+}
+
+@article{price2012subperfect,
+  author  = {Price, J. and Remer, M. and Stone, D. F.},
+  title   = {Subperfect Game: Profitable Biases of {NBA} Referees},
+  journal = {Journal of Economics \& Management Strategy},
+  year    = {2012},
+  volume  = {21},
+  number  = {1},
+  pages   = {271--300},
+  doi     = {10.1111/j.1530-9134.2011.00325.x},
+  note    = {ABS; identified from discretionary vs less discretionary turnover calls; cite direction only, magnitudes unverifiable}
+}
+
+@article{mocan2024ingroup,
+  author  = {Mocan, N. H. and Osborne-Christenson, E.},
+  title   = {In-Group Favoritism and Peer Effects in Wrongful Acquittals: National Basketball Association Referees as Judges},
+  journal = {The Journal of Law and Economics},
+  year    = {2024},
+  volume  = {67},
+  number  = {4},
+  pages   = {731--766},
+  doi     = {10.1086/731740},
+  note    = {ABS; about missed calls in L2M reports (games within 3 points, last 2 minutes); no in-group bias in called fouls}
+}
+
+@article{deutscher2015noreferee,
+  author  = {Deutscher, C.},
+  title   = {No referee bias in the {NBA}: New evidence with leagues' assessment data},
+  journal = {Journal of Sports Analytics},
+  year    = {2015},
+  volume  = {1},
+  number  = {2},
+  pages   = {91--96},
+  doi     = {10.3233/JSA-150012},
+  note    = {ABS; close-game L2M call correctness only (113 games, 1,229 calls)}
+}
+
+@article{pelechrinis2023implicit,
+  author  = {Pelechrinis, K.},
+  title   = {Quantifying implicit biases in refereeing using {NBA} referees as a testbed},
+  journal = {Scientific Reports},
+  year    = {2023},
+  volume  = {13},
+  pages   = {4664},
+  doi     = {10.1038/s41598-023-31799-y},
+  note    = {L2M reports, games within 5 points, since 2015}
+}
+
+@article{belasen2025betting,
+  author  = {Belasen, A. and Belasen, A. T. and Olbrecht, A. M.},
+  title   = {With the Game on the (Betting) Line: {NBA} Referee Performance in the Last Two Minutes},
+  journal = {Journal of Sports Economics},
+  year    = {2025},
+  volume  = {26},
+  number  = {8},
+  pages   = {913--935},
+  doi     = {10.1177/15270025251369447},
+  note    = {ABS}
+}
+
+@article{gift2014napoleon,
+  author  = {Gift, P. and Rodenberg, R. M.},
+  title   = {Napoleon Complex: Height Bias Among National Basketball Association Referees},
+  journal = {Journal of Sports Economics},
+  year    = {2014},
+  volume  = {15},
+  number  = {5},
+  pages   = {541--558},
+  doi     = {10.1177/1527002514535168},
+  note    = {ABS; referee height, not crew identity; 4.13/4.03 fouls per player-48 are press figures (SEC)}
+}
+
+@misc{duma2026referee,
+  author        = {Duma, N. and Benaharon, L.},
+  title         = {Quantifying Officiating Impact in the {NBA}: A Referee Impact Metric Analysis Using {ESPN} Win-Probability Data},
+  year          = {2026},
+  eprint        = {2605.17845},
+  archivePrefix = {arXiv},
+  note          = {Preprint; ABS; authors call results observational screening signals}
+}
+
+@misc{guan2026missed,
+  author        = {Guan, T. and Zhou, Y.},
+  title         = {Missed Fouls under Selective Review: What the {NBA}'s Last Two Minute Reports Identify},
+  year          = {2026},
+  eprint        = {2611.39689},
+  archivePrefix = {arXiv},
+  primaryClass  = {stat.AP},
+  doi           = {10.48550/arXiv.2611.39689},
+  note          = {Preprint, v1 29 Nov 2026; FT; unit is a pair-level proximity segment (2015-16 tracking, 631 games), not a possession}
+}
+
+% ---------------------------------------------------------------- home advantage and crowds
+
+@article{harris2019home,
+  author  = {Harris, A. R. and Roebber, P. J.},
+  title   = {{NBA} team home advantage: Identifying key factors using an artificial neural network},
+  journal = {PLOS ONE},
+  year    = {2019},
+  volume  = {14},
+  number  = {7},
+  pages   = {e0220630},
+  doi     = {10.1371/journal.pone.0220630},
+  note    = {FT; team-season association, not evidence of referee bias}
+}
+
+@article{leota2022home,
+  author  = {Leota, J. and others},
+  title   = {Home is where the hustle is: the influence of crowds on effort and home advantage in the National Basketball Association},
+  journal = {Journal of Sports Sciences},
+  year    = {2022},
+  volume  = {40},
+  number  = {20},
+  pages   = {2343--2352},
+  doi     = {10.1080/02640414.2022.2154933},
+  note    = {ABS; the foul-differential null is from secondary coverage (SEC)}
+}
+
+@article{gong2022crowd,
+  author  = {Gong, H.},
+  title   = {The Effect of the Crowd on Home Bias: Evidence from {NBA} Games During the {COVID}-19 Pandemic},
+  journal = {Journal of Sports Economics},
+  year    = {2022},
+  volume  = {23},
+  number  = {7},
+  pages   = {950--975},
+  doi     = {10.1177/15270025211073337}
+}
+
+@article{liao2023home,
+  author  = {Liao, P.-A. and Zheng, Y.-L. and Jane, W.-J.},
+  title   = {Home Court Advantage and Referee Bias: Evidence from {NBA} Games Amid the {COVID}-19 Pandemic},
+  journal = {Asian Journal of Applied Economics},
+  year    = {2023},
+  volume  = {30},
+  number  = {2},
+  pages   = {120--140},
+  note    = {FT}
+}
+
+@article{ehrlich2023attendance,
+  author  = {Ehrlich, J. and Potter, J.},
+  title   = {Estimating the effect of attendance on home advantage in the National Basketball Association},
+  journal = {Applied Economics Letters},
+  year    = {2023},
+  volume  = {30},
+  number  = {11},
+  pages   = {1471--1482},
+  doi     = {10.1080/13504851.2022.2061898},
+  note    = {ABS}
+}
+
+@article{mchill2020bubble,
+  author  = {McHill, A. W. and Chinoy, E. D.},
+  title   = {Utilizing the National Basketball Association's {COVID}-19 restart ``bubble'' to uncover the impact of travel and circadian disruption on athletic performance},
+  journal = {Scientific Reports},
+  year    = {2020},
+  volume  = {10},
+  pages   = {21827},
+  doi     = {10.1038/s41598-020-78901-2},
+  note    = {FT}
+}
+
+@article{paulauskas2022euroleague,
+  author  = {Paulauskas, R{\=u}tenis and Stumbras, Mykolas and Coutinho, Diogo and Figueira, Bruno},
+  title   = {Exploring the impact of the {COVID}-19 pandemic in Euroleague Basketball},
+  journal = {Frontiers in Psychology},
+  year    = {2022},
+  volume  = {13},
+  pages   = {979518},
+  doi     = {10.3389/fpsyg.2022.979518},
+  note    = {FT re-check: home FTA advantage fell; fouls committed and received not significant}
+}
+
+% ---------------------------------------------------------------- evening out, makeup calls
+
+@article{anderson2009officiating,
+  author  = {Anderson, K. J. and Pierce, D. A.},
+  title   = {Officiating bias: The effect of foul differential on foul calls in {NCAA} basketball},
+  journal = {Journal of Sports Sciences},
+  year    = {2009},
+  volume  = {27},
+  number  = {7},
+  pages   = {687--694},
+  doi     = {10.1080/02640410902729733},
+  note    = {ABS; 60\%/69\% figures are press-release figures (SEC)}
+}
+
+@article{noecker2012new,
+  author  = {Noecker, C. A. and Roback, P.},
+  title   = {New insights on the tendency of {NCAA} basketball officials to even out foul calls},
+  journal = {Journal of Quantitative Analysis in Sports},
+  year    = {2012},
+  volume  = {8},
+  number  = {3},
+  doi     = {10.1515/1559-0410.1402},
+  note    = {ABS; no page numbers in Crossref}
+}
+
+@article{gift2015sequential,
+  author  = {Gift, P.},
+  title   = {Sequential Judgment Effects in the Workplace: Evidence from the National Basketball Association},
+  journal = {Economic Inquiry},
+  year    = {2015},
+  volume  = {53},
+  number  = {2},
+  pages   = {1259--1274},
+  doi     = {10.1111/ecin.12186},
+  note    = {ABS; offensive-foul and violation calls; defensive fouls not studied; 16-66\% figures are SEC only}
+}
+
+@article{shu2026cba,
+  author  = {Shu, F. and Zhang, L. and Xu, X. and Xu, R.},
+  title   = {Situational influences on officiating performance: An analysis of foul calls in the {Chinese} basketball association league ({CBA})},
+  journal = {PLOS ONE},
+  year    = {2026},
+  volume  = {21},
+  number  = {2},
+  pages   = {e0342151},
+  doi     = {10.1371/journal.pone.0342151},
+  note    = {FT; cite descriptive percentages, not the odds ratios}
+}
+
+% ---------------------------------------------------------------- players, foul trouble, stars
+
+@article{chu2020foul,
+  author  = {Chu, D. and Swartz, T. B.},
+  title   = {Foul accumulation in the {NBA}},
+  journal = {Journal of Quantitative Analysis in Sports},
+  year    = {2020},
+  volume  = {16},
+  number  = {4},
+  pages   = {301--309},
+  doi     = {10.1515/jqas-2019-0119},
+  note    = {FT (preprint); stability of between-player differences across seasons not tested}
+}
+
+@article{maymin2012trouble,
+  author  = {Maymin, A. and Maymin, P. and Shen, E.},
+  title   = {How Much Trouble Is Early Foul Trouble? Strategically Idling Resources in the {NBA}},
+  journal = {International Journal of Sport Finance},
+  year    = {2012},
+  volume  = {7},
+  number  = {4},
+  pages   = {324--339},
+  note    = {FT; RePEc:jsf:intjsf:v:7:y:2012:i:4:p:324-339; earlier version SSRN 1736633 and Sloan SAC 2011}
+}
+
+@article{caudill2014red,
+  author  = {Caudill, S. B. and Mixon, Jr., F. G. and Wallace, S.},
+  title   = {Life on the Red Carpet: Star Players and Referee Bias in the National Basketball Association},
+  journal = {International Journal of the Economics of Business},
+  year    = {2014},
+  volume  = {21},
+  number  = {2},
+  pages   = {245--253},
+  doi     = {10.1080/13571516.2014.903110},
+  note    = {ABS; playoff fourth quarters, per-minute FTA}
+}
+
+% ---------------------------------------------------------------- end game, rule eras, schedule
+
+@article{annis2006optimal,
+  author  = {Annis, D. H.},
+  title   = {Optimal End-Game Strategy in Basketball},
+  journal = {Journal of Quantitative Analysis in Sports},
+  year    = {2006},
+  volume  = {2},
+  number  = {2},
+  doi     = {10.2202/1559-0410.1030},
+  note    = {ABS; the leading team fouling with a 3-point lead}
+}
+
+@article{mcfarlane2019endgame,
+  author  = {McFarlane, P. S.},
+  title   = {Evaluating {NBA} end-of-game decision-making},
+  journal = {Journal of Sports Analytics},
+  year    = {2019},
+  volume  = {5},
+  number  = {1},
+  pages   = {17--22},
+  doi     = {10.3233/JSA-180231},
+  note    = {ABS}
+}
+
+@misc{nba2022takefoul,
+  author       = {{National Basketball Association}},
+  title        = {{NBA} Board of Governors approves heightened penalty for transition take foul},
+  howpublished = {NBA.com},
+  year         = {2022},
+  month        = jul,
+  day          = {13},
+  note         = {FT}
+}
+
+@misc{kram2022take,
+  author       = {Kram, Z.},
+  title        = {Take That! The {NBA} Is Speeding Up, Thanks to a New Rule},
+  howpublished = {The Ringer},
+  year         = {2022},
+  month        = nov,
+  day          = {10},
+  note         = {FT, journalism}
+}
+
+@mastersthesis{long2022rule,
+  author = {Long, J.},
+  title  = {The 2021 {NBA} Rule Change: Analyzing Strategic Adjustments and Changes in Worker Productivity},
+  school = {Clemson University},
+  type   = {{M.S.} thesis (Economics)},
+  year   = {2022},
+  note   = {ABS; not peer reviewed}
+}
+
+@misc{bbref_league_averages,
+  author       = {{Sports Reference LLC}},
+  title        = {{NBA} League Averages -- Per Game},
+  howpublished = {Basketball-Reference.com},
+  note         = {FT; read 2026-12-11}
+}
+
+@article{yang2021congestion,
+  author  = {Yang, J. and Wu, C. and Zhou, C. and Zhang, S. and Leicht, A. S. and G{\'o}mez, M.-{\'A}.},
+  title   = {Influence of Match Congestion on Performances in the National Basketball Association},
+  journal = {Frontiers in Psychology},
+  year    = {2021},
+  volume  = {12},
+  pages   = {630769},
+  doi     = {10.3389/fpsyg.2021.630769},
+  note    = {FT; reported F and P values are internally inconsistent}
+}
+
+% ---------------------------------------------------------------- benchmarks
+
+@inproceedings{sicilia2019deephoops,
+  author    = {Sicilia, A. and Pelechrinis, K. and Goldsberry, K.},
+  title     = {{DeepHoops}: Evaluating Micro-Actions in Basketball Using Deep Feature Representations of Spatio-Temporal Data},
+  booktitle = {Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery \& Data Mining},
+  year      = {2019},
+  pages     = {2096--2104},
+  doi       = {10.1145/3292500.3330719},
+  note      = {FT}
+}
+
+@article{anzer2021goal,
+  author  = {Anzer and Bauer},
+  title   = {A Goal Scoring Probability Model for Shots Based on Synchronized Positional and Event Data in Football (Soccer)},
+  journal = {Frontiers in Sports and Active Living},
+  year    = {2021},
+  volume  = {3},
+  pages   = {624475},
+  doi     = {10.3389/fspor.2021.624475},
+  note    = {FT; cite AUCs from Table 2}
+}
+
+@article{mead2023xg,
+  author  = {Mead and O'Hare and McMenemy},
+  title   = {Expected goals in football: Improving model performance and demonstrating value},
+  journal = {PLOS ONE},
+  year    = {2023},
+  volume  = {18},
+  number  = {4},
+  pages   = {e0282295},
+  doi     = {10.1371/journal.pone.0282295},
+  note    = {FT}
+}
+
+@article{iapteff2025xg,
+  author  = {Iapteff, Lo{\"i}c and others},
+  title   = {Toward interpretable expected goals modeling using {Bayesian} mixed models},
+  journal = {Frontiers in Sports and Active Living},
+  year    = {2025},
+  volume  = {7},
+  pages   = {1504362},
+  doi     = {10.3389/fspor.2025.1504362},
+  note    = {FT}
+}
+
+% ---------------------------------------------------------------- methods
+
+@article{gneiting2007strictly,
+  author  = {Gneiting, T. and Raftery, A. E.},
+  title   = {Strictly Proper Scoring Rules, Prediction, and Estimation},
+  journal = {Journal of the American Statistical Association},
+  year    = {2007},
+  volume  = {102},
+  number  = {477},
+  pages   = {359--378},
+  doi     = {10.1198/016214506000001437}
+}
+
+@article{vancalster2019calibration,
+  author  = {{Van Calster}, B. and others},
+  title   = {Calibration: the {Achilles} heel of predictive analytics},
+  journal = {BMC Medicine},
+  year    = {2019},
+  volume  = {17},
+  pages   = {230},
+  doi     = {10.1186/s12916-019-1466-7},
+  note    = {STRATOS TG6; calibration-hierarchy details not checked}
+}
+
+@incollection{mcfadden1979quantitative,
+  author    = {McFadden, D.},
+  title     = {Quantitative Methods for Analysing Travel Behaviour of Individuals: Some Recent Developments},
+  booktitle = {Behavioural Travel Modelling},
+  editor    = {Hensher and Stopher},
+  publisher = {Croom Helm},
+  year      = {1979},
+  pages     = {279--318},
+  note      = {Read as Cowles Foundation Discussion Paper 474 (1977), pp. 35-36; the 0.2-0.4 remark concerns travel-choice models and is not used as a benchmark}
+}
+
+@book{hosmer2013applied,
+  author    = {Hosmer, D. W. and Lemeshow, S. and Sturdivant, R. X.},
+  title     = {Applied Logistic Regression},
+  edition   = {3rd},
+  publisher = {Wiley},
+  year      = {2013},
+  doi       = {10.1002/9781118548387},
+  note      = {Section 5.2.4, p. 177, via a secondary source; AUC bands are guidance, not a standard}
+}
+
+@article{hooker2021unrestricted,
+  author  = {Hooker, G. and Mentch, L. and Zhou, S.},
+  title   = {Unrestricted permutation forces extrapolation: variable importance requires at least one more model, or there is no free variable importance},
+  journal = {Statistics and Computing},
+  year    = {2021},
+  volume  = {31},
+  number  = {6},
+  pages   = {82},
+  doi     = {10.1007/s11222-021-10057-z}
+}
+
+@article{lundberg2020local,
+  author  = {Lundberg, S. M. and others},
+  title   = {From local explanations to global understanding with explainable {AI} for trees},
+  journal = {Nature Machine Intelligence},
+  year    = {2020},
+  volume  = {2},
+  number  = {1},
+  pages   = {56--67},
+  doi     = {10.1038/s42256-019-0138-9}
+}
+
+@inproceedings{grinsztajn2022tree,
+  author    = {Grinsztajn, L. and Oyallon, E. and Varoquaux, G.},
+  title     = {Why do tree-based models still outperform deep learning on typical tabular data?},
+  booktitle = {Advances in Neural Information Processing Systems 35, Datasets and Benchmarks Track},
+  year      = {2022},
+  note      = {Medium-sized data (about 10K samples)}
+}
+
+@article{shwartzziv2022tabular,
+  author  = {Shwartz-Ziv, R. and Armon, A.},
+  title   = {Tabular data: Deep learning is not all you need},
+  journal = {Information Fusion},
+  year    = {2022},
+  volume  = {81},
+  pages   = {84--90},
+  doi     = {10.1016/j.inffus.2021.11.011}
+}
+
+@inproceedings{simpson2022seq2event,
+  author    = {Simpson, I. and Beal, R. J. and Locke, D. and Norman, T. J.},
+  title     = {{Seq2Event}: Learning the Language of Soccer Using Transformer-based Match Event Prediction},
+  booktitle = {Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining},
+  year      = {2022},
+  pages     = {3898--3908},
+  doi       = {10.1145/3534678.3539138},
+  note      = {Citation verified; performance against baselines not checked}
+}
+
+% ---------------------------------------------------------------- data sources and rules (pinned, hash-verified)
+
+@misc{data_shufinskiy_nba_data,
+  author       = {shufinskiy},
+  title        = {nba\_data: {NBA} play-by-play archives (cdnnba\_*.tar.xz)},
+  howpublished = {GitHub repository \url{https://github.com/shufinskiy/nba_data}},
+  note         = {Commits e829d4678be1e075f99e5d41a1c5f97089be446b and 46488f0f8e1cab58fc1256511ea808166a443a15; per-file sha256 in the source manifests}
+}
+
+@misc{data_l2m,
+  author       = {atlhawksfanatic},
+  title        = {{L2M}: {NBA} Last Two Minute reports, referee assignments and box files},
+  howpublished = {GitHub repository \url{https://github.com/atlhawksfanatic/L2M}},
+  note         = {Commit 330ab64acf052fbfd7b4b111294e4b835f26799e; assignments.csv sha256 1c09dbb32d07dd9e8003e1d6dca78565312668d6e4941ed552e2daa91d197c72}
+}
+
+@misc{data_espn_schedules,
+  author       = {{ESPN}},
+  title        = {{NBA} team schedules},
+  howpublished = {ESPN site API},
+  note         = {Snapshots of 2026-11-02 (manifest sha256 7911aff9...9086) and 2026-12-11 (manifest sha256 8e1cf4b1...50c1)}
+}
+
+@misc{nba_rule12,
+  author       = {{National Basketball Association}},
+  title        = {Official Rule No. 12: Fouls and Penalties},
+  howpublished = {\url{https://official.nba.com/rule-no-12-fouls-and-penalties/}},
+  note         = {Read 2026-11-09 (docs/PLAN_STAGE5.md); Section B.V team fouls and penalty}
+}
+
+% ---------------------------------------------------------------- second citation check (2026-12-14 UTC)
+% ---- rule eras, rules and dates
+
+@misc{nbc2024ftdown,
+  author       = {Helin, K.},
+  title        = {Scoring, free throw rates are down after the All-Star break. Did the {NBA} tweak its rules?},
+  howpublished = {NBC Sports (ProBasketballTalk), 14 March 2024, \url{https://www.nbcsports.com/nba/news/scoring-free-throw-rates-are-down-after-the-all-star-break-did-the-nba-tweak-its-rules}},
+  note         = {FT; reports Seth Partnow (Dunc'd On Prime): "5.2 fewer free throw attempts after Feb. 1 compared to before" (the article does not say per game); says there was no league directive to referees; cited as Helin (2024a)}
+}
+
+@misc{nbc2024memo,
+  author       = {Helin, K.},
+  title        = {{NBA} tells teams in memo it did not tell referees to reduce scoring},
+  howpublished = {NBC Sports, 15 March 2024, \url{https://www.nbcsports.com/nba/news/nba-tells-teams-in-memo-it-did-not-tell-referees-to-reduce-scoring}},
+  note         = {FT; "Scoring has been down in the NBA since Feb. 1"; the league's memo denies a directive; cited as Helin (2024b)}
+}
+
+@misc{espn2024memo,
+  author       = {Wojnarowski, A.},
+  title        = {{NBA} memo: Officiating focus among factors in scoring decline},
+  howpublished = {ESPN, 15 March 2024, \url{https://www.espn.com/nba/story/_/id/39741326}},
+  note         = {FT (read at africa.espn.com, same story id); "there was no directive from the league office to reduce scoring"; does not mention Feb. 1}
+}
+
+@misc{nba2024starting5,
+  author       = {{National Basketball Association}},
+  title        = {Starting 5, Feb. 22: {Stephen Curry}, {Luka Doncic}, {Kevin Durant} \& the home stretch},
+  howpublished = {NBA.com, 22 February 2024, \url{https://www.nba.com/news/nba-starting-5-feb-22-2024}},
+  note         = {FT; supports 2024-02-22 as the first game day after the 2024 All-Star break ("when the season starts up again tonight")}
+}
+
+@misc{nba2017l2m,
+  author       = {{National Basketball Association}},
+  title        = {{NBA} announces changes to last two minute reports},
+  howpublished = {NBA.com, 17 October 2017, \url{https://www.nba.com/news/nba-changes-last-two-minute-reports-2017-18}},
+  note         = {FT; reports since March 2015; games within 3 points at any time in the last 2 minutes of the 4th quarter or overtime. No later statement of the criteria was found}
+}
+
+@misc{espn2025heave,
+  author       = {{ESPN News Services}},
+  title        = {Long end-of-quarter shots to count against {NBA} teams, not players},
+  howpublished = {ESPN, 10 September 2025, \url{https://africa.espn.com/nba/story/_/id/46217260/long-end-quarter-shots-count-nba-teams-not-players}},
+  note         = {FT; the rule covers the first three periods. The NBA Communications release itself was not located}
+}
+
+@misc{cbs2025heave,
+  author       = {Pereles, Z.},
+  title        = {{NBA} to count missed end-of-quarter heaves as team field goals to encourage buzzer-beating attempts, per report},
+  howpublished = {CBS Sports, 10 September 2025, \url{https://www.cbssports.com/nba/news/nba-to-count-missed-end-of-quarter-heaves-as-team-field-goals-to-encourage-buzzer-beating-attempts-per-report}},
+  note         = {FT; quotes NBA Communications: a miss within the final 3 s of the first three periods, from beyond the center circle extended, on a play that started in the backcourt}
+}
+
+@misc{data_cup_finals,
+  author       = {{ESPN} and {NBC News}},
+  title        = {{NBA} Cup final game recaps, 2023-12-09, 2024-12-17 and 2025-12-16},
+  howpublished = {\url{https://www.espn.com/nba/recap/_/gameId/401809839}; \url{https://www.nbcnews.com/sports/nba/knicks-win-nba-cup-rallying-beat-spurs-124-113-rcna249637}},
+  note         = {FT for the 2025-12-16 final (both pages); 2023-12-09 and 2024-12-17 confirmed by search results only (CBS Sports, theScore). The full source list is foul_features.CUP_FINALS_SOURCE}
+}
+
+% ---- evaluation and statistics
+
+@article{delong1988comparing,
+  author  = {DeLong, E. R. and DeLong, D. M. and Clarke-Pearson, D. L.},
+  title   = {Comparing the Areas under Two or More Correlated Receiver Operating Characteristic Curves: A Nonparametric Approach},
+  journal = {Biometrics},
+  year    = {1988},
+  volume  = {44},
+  number  = {3},
+  pages   = {837--845},
+  doi     = {10.2307/2531595},
+  note    = {CR; end page from PubMed (PMID 3203132)}
+}
+
+@article{sun2014fast,
+  author  = {Sun, X. and Xu, W.},
+  title   = {Fast Implementation of {DeLong}'s Algorithm for Comparing the Areas Under Correlated Receiver Operating Characteristic Curves},
+  journal = {IEEE Signal Processing Letters},
+  year    = {2014},
+  volume  = {21},
+  number  = {11},
+  pages   = {1389--1393},
+  doi     = {10.1109/LSP.2014.2337313},
+  note    = {CR; foul_eval.delong_test uses this midrank placement-value method}
+}
+
+@incollection{platt2000probabilities,
+  author    = {Platt, J. C.},
+  title     = {Probabilities for {SV} Machines},
+  booktitle = {Advances in Large Margin Classifiers},
+  editor    = {Smola, A. J. and Bartlett, P. and Sch{\"o}lkopf, B. and Schuurmans, D.},
+  publisher = {MIT Press},
+  year      = {2000},
+  pages     = {61--74},
+  doi       = {10.7551/mitpress/1113.003.0008},
+  note      = {CR (chapter title as Crossref lists it; the 1999 technical report is "Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods"); year 2000, not 1999}
+}
+
+@article{holm1979simple,
+  author  = {Holm, S.},
+  title   = {A Simple Sequentially Rejective Multiple Test Procedure},
+  journal = {Scandinavian Journal of Statistics},
+  year    = {1979},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  note    = {SEC (zbMATH; JSTOR 4615733, https://www.jstor.org/stable/4615733, did not load); no DOI}
+}
+
+@article{efron1979bootstrap,
+  author  = {Efron, B.},
+  title   = {Bootstrap Methods: Another Look at the Jackknife},
+  journal = {The Annals of Statistics},
+  year    = {1979},
+  volume  = {7},
+  number  = {1},
+  pages   = {1--26},
+  doi     = {10.1214/aos/1176344552},
+  note    = {CR}
+}
+
+@book{davison1997bootstrap,
+  author    = {Davison, A. C. and Hinkley, D. V.},
+  title     = {Bootstrap Methods and their Application},
+  publisher = {Cambridge University Press},
+  year      = {1997},
+  doi       = {10.1017/CBO9780511802843},
+  note      = {CR; cited for the bootstrap generally, the section giving the (1 + \#)/(B + 1) p-value was not checked}
+}
+
+@article{field2007bootstrapping,
+  author  = {Field, C. A. and Welsh, A. H.},
+  title   = {Bootstrapping Clustered Data},
+  journal = {Journal of the Royal Statistical Society: Series B (Statistical Methodology)},
+  year    = {2007},
+  volume  = {69},
+  number  = {3},
+  pages   = {369--390},
+  doi     = {10.1111/j.1467-9868.2007.00593.x},
+  note    = {CR}
+}
+
+@article{cameron2008bootstrap,
+  author  = {Cameron, A. C. and Gelbach, J. B. and Miller, D. L.},
+  title   = {Bootstrap-Based Improvements for Inference with Clustered Errors},
+  journal = {The Review of Economics and Statistics},
+  year    = {2008},
+  volume  = {90},
+  number  = {3},
+  pages   = {414--427},
+  doi     = {10.1162/rest.90.3.414},
+  note    = {CR}
+}
+
+@article{brier1950verification,
+  author  = {Brier, G. W.},
+  title   = {Verification of Forecasts Expressed in Terms of Probability},
+  journal = {Monthly Weather Review},
+  year    = {1950},
+  volume  = {78},
+  number  = {1},
+  pages   = {1--3},
+  doi     = {10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2},
+  note    = {CR}
+}
+
+@article{good1952rational,
+  author  = {Good, I. J.},
+  title   = {Rational Decisions},
+  journal = {Journal of the Royal Statistical Society: Series B (Methodological)},
+  year    = {1952},
+  volume  = {14},
+  number  = {1},
+  pages   = {107--114},
+  doi     = {10.1111/j.2517-6161.1952.tb00104.x},
+  note    = {CR; origin of the logarithmic score}
+}
+
+@article{cox1958two,
+  author  = {Cox, D. R.},
+  title   = {Two Further Applications of a Model for Binary Regression},
+  journal = {Biometrika},
+  year    = {1958},
+  volume  = {45},
+  number  = {3-4},
+  pages   = {562--565},
+  doi     = {10.1093/biomet/45.3-4.562},
+  note    = {CR; origin of the calibration slope and intercept}
+}
+
+@article{saito2015precision,
+  author  = {Saito, T. and Rehmsmeier, M.},
+  title   = {The Precision-Recall Plot Is More Informative than the {ROC} Plot When Evaluating Binary Classifiers on Imbalanced Datasets},
+  journal = {PLOS ONE},
+  year    = {2015},
+  volume  = {10},
+  number  = {3},
+  pages   = {e0118432},
+  doi     = {10.1371/journal.pone.0118432},
+  note    = {FT; the PR baseline is y = P / (P + N)}
+}
+
+@article{bamber1975area,
+  author  = {Bamber, D.},
+  title   = {The area above the ordinal dominance graph and the area below the receiver operating characteristic graph},
+  journal = {Journal of Mathematical Psychology},
+  year    = {1975},
+  volume  = {12},
+  number  = {4},
+  pages   = {387--415},
+  doi     = {10.1016/0022-2496(75)90001-2},
+  note    = {CR}
+}
+
+@article{hanley1982meaning,
+  author  = {Hanley, J. A. and McNeil, B. J.},
+  title   = {The meaning and use of the area under a receiver operating characteristic ({ROC}) curve},
+  journal = {Radiology},
+  year    = {1982},
+  volume  = {143},
+  number  = {1},
+  pages   = {29--36},
+  doi     = {10.1148/radiology.143.1.7063747},
+  note    = {CR}
+}
+
+@incollection{mcfadden1974conditional,
+  author    = {McFadden, D.},
+  title     = {Conditional logit analysis of qualitative choice behavior},
+  booktitle = {Frontiers in Econometrics},
+  editor    = {Zarembka, P.},
+  publisher = {Academic Press},
+  year      = {1974},
+  pages     = {105--142},
+  note      = {SEC only (two bibliographic records); the primary source was not opened. Cited for the likelihood-ratio index (McFadden's rho squared)}
+}
+
+% ---- model families, attributions and training
+
+@inproceedings{ke2017lightgbm,
+  author    = {Ke, G. and Meng, Q. and Finley, T. and Wang, T. and Chen, W. and Ma, W. and Ye, Q. and Liu, T.-Y.},
+  title     = {{LightGBM}: A Highly Efficient Gradient Boosting Decision Tree},
+  booktitle = {Advances in Neural Information Processing Systems 30},
+  year      = {2017},
+  url       = {https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html},
+  note      = {ABS (proceedings page); no page numbers given there}
+}
+
+@article{friedman2001greedy,
+  author  = {Friedman, J. H.},
+  title   = {Greedy function approximation: A gradient boosting machine},
+  journal = {The Annals of Statistics},
+  year    = {2001},
+  volume  = {29},
+  number  = {5},
+  pages   = {1189--1232},
+  doi     = {10.1214/aos/1013203451},
+  note    = {CR; gradient boosting and partial dependence}
+}
+
+@article{goldstein2015peeking,
+  author  = {Goldstein, A. and Kapelner, A. and Bleich, J. and Pitkin, E.},
+  title   = {Peeking Inside the Black Box: Visualizing Statistical Learning With Plots of Individual Conditional Expectation},
+  journal = {Journal of Computational and Graphical Statistics},
+  year    = {2015},
+  volume  = {24},
+  number  = {1},
+  pages   = {44--65},
+  doi     = {10.1080/10618600.2014.907095},
+  note    = {CR}
+}
+
+@inproceedings{lundberg2017unified,
+  author    = {Lundberg, S. M. and Lee, S.-I.},
+  title     = {A Unified Approach to Interpreting Model Predictions},
+  booktitle = {Advances in Neural Information Processing Systems 30},
+  year      = {2017},
+  url       = {https://proceedings.neurips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html},
+  note      = {ABS (proceedings page); no page numbers given there}
+}
+
+@article{breiman2001random,
+  author  = {Breiman, L.},
+  title   = {Random Forests},
+  journal = {Machine Learning},
+  year    = {2001},
+  volume  = {45},
+  number  = {1},
+  pages   = {5--32},
+  doi     = {10.1023/A:1010933404324},
+  note    = {CR; permutation importance}
+}
+
+@inproceedings{cho2014learning,
+  author    = {Cho, K. and van Merri{\"e}nboer, B. and Gulcehre, C. and Bahdanau, D. and Bougares, F. and Schwenk, H. and Bengio, Y.},
+  title     = {Learning Phrase Representations using {RNN} Encoder--Decoder for Statistical Machine Translation},
+  booktitle = {Proceedings of the 2014 Conference on Empirical Methods in Natural Language Processing ({EMNLP})},
+  year      = {2014},
+  pages     = {1724--1734},
+  doi       = {10.3115/v1/D14-1179},
+  note      = {CR; the GRU}
+}
+
+@inproceedings{vaswani2017attention,
+  author    = {Vaswani, A. and others},
+  title     = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems 30},
+  year      = {2017},
+  url       = {https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html},
+  note      = {ABS (proceedings page); no page numbers given there}
+}
+
+@inproceedings{xiong2020layer,
+  author    = {Xiong, R. and others},
+  title     = {On Layer Normalization in the Transformer Architecture},
+  booktitle = {Proceedings of the 37th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {119},
+  year      = {2020},
+  pages     = {10524--10533},
+  url       = {https://proceedings.mlr.press/v119/xiong20b.html},
+  note      = {ABS (PMLR page); pre-norm Transformer}
+}
+
+@inproceedings{loshchilov2019decoupled,
+  author    = {Loshchilov, I. and Hutter, F.},
+  title     = {Decoupled Weight Decay Regularization},
+  booktitle = {International Conference on Learning Representations ({ICLR})},
+  year      = {2019},
+  url       = {https://openreview.net/forum?id=Bkg6RiCqY7},
+  note      = {SEC for the venue (arXiv:1711.05101 comment; the OpenReview page was behind a bot check); AdamW}
+}
+
+@misc{hendrycks2016gelu,
+  author       = {Hendrycks, D. and Gimpel, K.},
+  title        = {Gaussian Error Linear Units ({GELUs})},
+  howpublished = {arXiv:1606.08415},
+  year         = {2016},
+  note         = {ABS}
+}
+
+% ---- regression, mixed models, robust errors and shrinkage
+
+@article{lecessie1992ridge,
+  author  = {{le Cessie}, S. and {van Houwelingen}, J. C.},
+  title   = {Ridge Estimators in Logistic Regression},
+  journal = {Applied Statistics},
+  year    = {1992},
+  volume  = {41},
+  number  = {1},
+  pages   = {191--201},
+  doi     = {10.2307/2347628},
+  note    = {CR; end page from zbMATH}
+}
+
+@article{bates2015lme4,
+  author  = {Bates, D. and M{\"a}chler, M. and Bolker, B. and Walker, S.},
+  title   = {Fitting Linear Mixed-Effects Models Using {lme4}},
+  journal = {Journal of Statistical Software},
+  year    = {2015},
+  volume  = {67},
+  number  = {1},
+  pages   = {1--48},
+  doi     = {10.18637/jss.v067.i01},
+  note    = {CR; pages from the journal's metadata}
+}
+
+@article{liang1986longitudinal,
+  author  = {Liang, K.-Y. and Zeger, S. L.},
+  title   = {Longitudinal data analysis using generalized linear models},
+  journal = {Biometrika},
+  year    = {1986},
+  volume  = {73},
+  number  = {1},
+  pages   = {13--22},
+  doi     = {10.1093/biomet/73.1.13},
+  note    = {CR; cluster-robust (sandwich) standard errors}
+}
+
+@article{cameron2015practitioner,
+  author  = {Cameron, A. C. and Miller, D. L.},
+  title   = {A Practitioner's Guide to Cluster-Robust Inference},
+  journal = {Journal of Human Resources},
+  year    = {2015},
+  volume  = {50},
+  number  = {2},
+  pages   = {317--372},
+  doi     = {10.3368/jhr.50.2.317},
+  note    = {CR}
+}
+
+@article{efron1975data,
+  author  = {Efron, B. and Morris, C.},
+  title   = {Data Analysis Using {Stein}'s Estimator and its Generalizations},
+  journal = {Journal of the American Statistical Association},
+  year    = {1975},
+  volume  = {70},
+  number  = {350},
+  pages   = {311--319},
+  doi     = {10.1080/01621459.1975.10479864},
+  note    = {CR; shrinkage of rates toward a common value}
+}
+
+% ---- software
+
+@article{pedregosa2011scikit,
+  author  = {Pedregosa, F. and others},
+  title   = {Scikit-learn: Machine Learning in {Python}},
+  journal = {Journal of Machine Learning Research},
+  year    = {2011},
+  volume  = {12},
+  number  = {85},
+  pages   = {2825--2830},
+  url     = {https://jmlr.org/papers/v12/pedregosa11a.html},
+  note    = {ABS (journal page)}
+}
+
+@inproceedings{paszke2019pytorch,
+  author    = {Paszke, A. and others},
+  title     = {{PyTorch}: An Imperative Style, High-Performance Deep Learning Library},
+  booktitle = {Advances in Neural Information Processing Systems 32},
+  year      = {2019},
+  url       = {https://proceedings.neurips.cc/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html},
+  note      = {ABS (proceedings page); no page numbers given there}
+}
+
+@inproceedings{seabold2010statsmodels,
+  author    = {Seabold, S. and Perktold, J.},
+  title     = {Statsmodels: Econometric and Statistical Modeling with {Python}},
+  booktitle = {Proceedings of the 9th Python in Science Conference},
+  year      = {2010},
+  pages     = {92--96},
+  doi       = {10.25080/Majora-92bf1922-011},
+  note      = {CR}
+}
+
+@article{harris2020numpy,
+  author  = {Harris, C. R. and others},
+  title   = {Array programming with {NumPy}},
+  journal = {Nature},
+  year    = {2020},
+  volume  = {585},
+  number  = {7825},
+  pages   = {357--362},
+  doi     = {10.1038/s41586-020-2649-2},
+  note    = {CR}
+}
+
+@article{virtanen2020scipy,
+  author  = {Virtanen, P. and others},
+  title   = {{SciPy} 1.0: Fundamental Algorithms for Scientific Computing in {Python}},
+  journal = {Nature Methods},
+  year    = {2020},
+  volume  = {17},
+  number  = {3},
+  pages   = {261--272},
+  doi     = {10.1038/s41592-019-0686-2},
+  note    = {CR}
+}
+
+@inproceedings{mckinney2010pandas,
+  author    = {McKinney, W.},
+  title     = {Data Structures for Statistical Computing in {Python}},
+  booktitle = {Proceedings of the 9th Python in Science Conference},
+  year      = {2010},
+  pages     = {56--61},
+  doi       = {10.25080/Majora-92bf1922-00a},
+  note      = {CR}
+}
