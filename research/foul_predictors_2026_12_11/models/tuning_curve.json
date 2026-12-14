@@ -1,0 +1,179 @@
+{
+  "base_rate": 0.16943836248663002,
+  "base_rate_source": "pooled y_any rate of all tuning-fold training rows",
+  "evaluate_seasons": [
+    "2023-24"
+  ],
+  "label": "tuning fold (Stage 4 preview): subsets of the tuning-fold training games scored on the tuning evaluation season; not held-out evidence",
+  "note": "at fraction 1.0 every seed draws the same games, so the three models coincide",
+  "points": [
+    {
+      "best_iter": 145,
+      "fraction": 0.1,
+      "games": 231,
+      "log_loss": 0.43858676689660275,
+      "n": 45616,
+      "seed": 0,
+      "skill": 0.014733056476317952
+    },
+    {
+      "best_iter": 83,
+      "fraction": 0.1,
+      "games": 231,
+      "log_loss": 0.437968104565738,
+      "n": 45786,
+      "seed": 1,
+      "skill": 0.01612285569009153
+    },
+    {
+      "best_iter": 57,
+      "fraction": 0.1,
+      "games": 231,
+      "log_loss": 0.43873466520020793,
+      "n": 45859,
+      "seed": 2,
+      "skill": 0.014400809084139432
+    },
+    {
+      "best_iter": 105,
+      "fraction": 0.2,
+      "games": 461,
+      "log_loss": 0.437873914480022,
+      "n": 91023,
+      "seed": 0,
+      "skill": 0.01633444980297427
+    },
+    {
+      "best_iter": 127,
+      "fraction": 0.2,
+      "games": 461,
+      "log_loss": 0.4373944104506829,
+      "n": 91217,
+      "seed": 1,
+      "skill": 0.017411635675993575
+    },
+    {
+      "best_iter": 179,
+      "fraction": 0.2,
+      "games": 461,
+      "log_loss": 0.43737952327892154,
+      "n": 91547,
+      "seed": 2,
+      "skill": 0.017445079088622806
+    },
+    {
+      "best_iter": 200,
+      "fraction": 0.35,
+      "games": 807,
+      "log_loss": 0.43699718565404966,
+      "n": 159805,
+      "seed": 0,
+      "skill": 0.01830398467238481
+    },
+    {
+      "best_iter": 161,
+      "fraction": 0.35,
+      "games": 807,
+      "log_loss": 0.4369648994374292,
+      "n": 159637,
+      "seed": 1,
+      "skill": 0.018376514316160053
+    },
+    {
+      "best_iter": 218,
+      "fraction": 0.35,
+      "games": 807,
+      "log_loss": 0.4367302690526264,
+      "n": 159967,
+      "seed": 2,
+      "skill": 0.0189036017240366
+    },
+    {
+      "best_iter": 211,
+      "fraction": 0.5,
+      "games": 1154,
+      "log_loss": 0.43660836982104323,
+      "n": 228506,
+      "seed": 0,
+      "skill": 0.01917744328147719
+    },
+    {
+      "best_iter": 337,
+      "fraction": 0.5,
+      "games": 1154,
+      "log_loss": 0.43652114619993876,
+      "n": 228614,
+      "seed": 1,
+      "skill": 0.019373387521146812
+    },
+    {
+      "best_iter": 200,
+      "fraction": 0.5,
+      "games": 1154,
+      "log_loss": 0.4364027873780766,
+      "n": 228819,
+      "seed": 2,
+      "skill": 0.01963927569529389
+    },
+    {
+      "best_iter": 280,
+      "fraction": 0.75,
+      "games": 1730,
+      "log_loss": 0.43618214033856334,
+      "n": 342735,
+      "seed": 0,
+      "skill": 0.020134950099145676
+    },
+    {
+      "best_iter": 239,
+      "fraction": 0.75,
+      "games": 1730,
+      "log_loss": 0.43631782937481084,
+      "n": 342687,
+      "seed": 1,
+      "skill": 0.019830130318651107
+    },
+    {
+      "best_iter": 305,
+      "fraction": 0.75,
+      "games": 1730,
+      "log_loss": 0.4362362136689034,
+      "n": 342899,
+      "seed": 2,
+      "skill": 0.020013476609903602
+    },
+    {
+      "best_iter": 447,
+      "fraction": 1.0,
+      "games": 2307,
+      "log_loss": 0.4360494814961902,
+      "n": 457181,
+      "seed": 0,
+      "skill": 0.0204329626750408
+    },
+    {
+      "best_iter": 447,
+      "fraction": 1.0,
+      "games": 2307,
+      "log_loss": 0.4360494814961902,
+      "n": 457181,
+      "seed": 1,
+      "skill": 0.0204329626750408
+    },
+    {
+      "best_iter": 447,
+      "fraction": 1.0,
+      "games": 2307,
+      "log_loss": 0.4360494814961902,
+      "n": 457181,
+      "seed": 2,
+      "skill": 0.0204329626750408
+    }
+  ],
+  "rule": "foul_spec.secondary_analyses()['M']: for seed s, default_rng(stream('learning_curve_subsets', s)).permutation over the fold's training games sorted by game_id; the subset of fraction f is the first max(2, floor(f * n + 0.5)) games (nested in f); n* by the early-stopping rule inside the subset (holdout_size of its games, stream early_stopping_holdout over its sorted games); the subset model is refit on the whole subset for n* iterations, raw probabilities. Tuning-fold subsets are scored on 2023-24 in Stage 4; subsets of all training games are frozen and scored on the test seasons",
+  "train_seasons": [
+    "2020-21",
+    "2021-22",
+    "2022-23"
+  ]
+}

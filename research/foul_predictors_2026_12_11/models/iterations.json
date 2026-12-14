@@ -1,0 +1,1098 @@
+{
+  "addone:context": {
+    "best_iter": 186,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 186,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4500825009985185,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 236,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:endgame_pressure": {
+    "best_iter": 166,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 166,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.44996396482386963,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 216,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:game_flow": {
+    "best_iter": 284,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 284,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4499677972247338,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 334,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:lineup_player_rates": {
+    "best_iter": 228,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 228,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.449205039269872,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 278,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:lineup_profiles": {
+    "best_iter": 357,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 357,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4491301270991938,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 407,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:player_foul_trouble": {
+    "best_iter": 286,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 286,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4498110979305532,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 336,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:possession_start": {
+    "best_iter": 235,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 235,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4488549836462906,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 285,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:referee_crew": {
+    "best_iter": 204,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 204,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4501595775557928,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 254,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:schedule_setting": {
+    "best_iter": 232,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 232,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4499508486851312,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 282,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "addone:team_prior_rates": {
+    "best_iter": 207,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 207,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4498332988785519,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 257,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "crew_pbp": {
+    "best_iter": 320,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 320,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4473567222454425,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 370,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:endgame_pressure": {
+    "best_iter": 405,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 405,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.44739712311294266,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 455,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:game_clock_score": {
+    "best_iter": 226,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 226,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.448577908062237,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 276,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:game_flow": {
+    "best_iter": 297,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 297,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.44733912796580977,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 347,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:lineup_player_rates": {
+    "best_iter": 400,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 400,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4474134105163095,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 450,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:lineup_profiles": {
+    "best_iter": 354,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 354,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.44743724658452916,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 404,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:player_foul_trouble": {
+    "best_iter": 394,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 394,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.447423436200144,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 444,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:possession_start": {
+    "best_iter": 382,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 382,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4486587091263707,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 432,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:referee_crew": {
+    "best_iter": 318,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 318,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4473490355446927,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 368,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:schedule_setting": {
+    "best_iter": 390,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 390,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4474450366284976,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 440,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:team_fouls_bonus": {
+    "best_iter": 470,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 470,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4477064423978238,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 520,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "drop:team_prior_rates": {
+    "best_iter": 319,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 319,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.44741986637642633,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 369,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "hgb_best": {
+    "best_iter": 275,
+    "protocol": "tuning",
+    "source": "tuning selection"
+  },
+  "history_added": {
+    "best_iter": 318,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 318,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4473791420130913,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 368,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "lc:0.1:0": {
+    "best_iter": 88,
+    "early_stop": {
+      "best_iter": 88,
+      "fit_games": 285,
+      "fit_rows": 56461,
+      "holdout_games": 32,
+      "holdout_logloss": 0.4500167585620185,
+      "holdout_rows": 6272,
+      "reached_max_iter": false,
+      "stopped_at": 138,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.1:1": {
+    "best_iter": 101,
+    "early_stop": {
+      "best_iter": 101,
+      "fit_games": 285,
+      "fit_rows": 56162,
+      "holdout_games": 32,
+      "holdout_logloss": 0.4481373501114896,
+      "holdout_rows": 6308,
+      "reached_max_iter": false,
+      "stopped_at": 151,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.1:2": {
+    "best_iter": 188,
+    "early_stop": {
+      "best_iter": 188,
+      "fit_games": 285,
+      "fit_rows": 56504,
+      "holdout_games": 32,
+      "holdout_logloss": 0.4532259563400435,
+      "holdout_rows": 6336,
+      "reached_max_iter": false,
+      "stopped_at": 238,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.2:0": {
+    "best_iter": 222,
+    "early_stop": {
+      "best_iter": 222,
+      "fit_games": 571,
+      "fit_rows": 113173,
+      "holdout_games": 64,
+      "holdout_logloss": 0.4426216589474612,
+      "holdout_rows": 12579,
+      "reached_max_iter": false,
+      "stopped_at": 272,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.2:1": {
+    "best_iter": 142,
+    "early_stop": {
+      "best_iter": 142,
+      "fit_games": 571,
+      "fit_rows": 112702,
+      "holdout_games": 64,
+      "holdout_logloss": 0.4396289427140133,
+      "holdout_rows": 12649,
+      "reached_max_iter": false,
+      "stopped_at": 192,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.2:2": {
+    "best_iter": 156,
+    "early_stop": {
+      "best_iter": 156,
+      "fit_games": 571,
+      "fit_rows": 113013,
+      "holdout_games": 64,
+      "holdout_logloss": 0.4468423527087502,
+      "holdout_rows": 12756,
+      "reached_max_iter": false,
+      "stopped_at": 206,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.35:0": {
+    "best_iter": 198,
+    "early_stop": {
+      "best_iter": 198,
+      "fit_games": 1000,
+      "fit_rows": 198114,
+      "holdout_games": 111,
+      "holdout_logloss": 0.444327350118989,
+      "holdout_rows": 21926,
+      "reached_max_iter": false,
+      "stopped_at": 248,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.35:1": {
+    "best_iter": 308,
+    "early_stop": {
+      "best_iter": 308,
+      "fit_games": 1000,
+      "fit_rows": 197277,
+      "holdout_games": 111,
+      "holdout_logloss": 0.44662555885312455,
+      "holdout_rows": 22169,
+      "reached_max_iter": false,
+      "stopped_at": 358,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.35:2": {
+    "best_iter": 148,
+    "early_stop": {
+      "best_iter": 148,
+      "fit_games": 1000,
+      "fit_rows": 197921,
+      "holdout_games": 111,
+      "holdout_logloss": 0.44866550172351716,
+      "holdout_rows": 22040,
+      "reached_max_iter": false,
+      "stopped_at": 198,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.5:0": {
+    "best_iter": 339,
+    "early_stop": {
+      "best_iter": 339,
+      "fit_games": 1428,
+      "fit_rows": 282597,
+      "holdout_games": 159,
+      "holdout_logloss": 0.443020061985791,
+      "holdout_rows": 31490,
+      "reached_max_iter": false,
+      "stopped_at": 389,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.5:1": {
+    "best_iter": 284,
+    "early_stop": {
+      "best_iter": 284,
+      "fit_games": 1428,
+      "fit_rows": 282060,
+      "holdout_games": 159,
+      "holdout_logloss": 0.4435848157075804,
+      "holdout_rows": 31485,
+      "reached_max_iter": false,
+      "stopped_at": 334,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.5:2": {
+    "best_iter": 234,
+    "early_stop": {
+      "best_iter": 234,
+      "fit_games": 1428,
+      "fit_rows": 282336,
+      "holdout_games": 159,
+      "holdout_logloss": 0.4496035129108755,
+      "holdout_rows": 31660,
+      "reached_max_iter": false,
+      "stopped_at": 284,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.75:0": {
+    "best_iter": 319,
+    "early_stop": {
+      "best_iter": 319,
+      "fit_games": 2143,
+      "fit_rows": 423825,
+      "holdout_games": 238,
+      "holdout_logloss": 0.4485954854443962,
+      "holdout_rows": 47319,
+      "reached_max_iter": false,
+      "stopped_at": 369,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.75:1": {
+    "best_iter": 280,
+    "early_stop": {
+      "best_iter": 280,
+      "fit_games": 2143,
+      "fit_rows": 423734,
+      "holdout_games": 238,
+      "holdout_logloss": 0.4466305556834263,
+      "holdout_rows": 47100,
+      "reached_max_iter": false,
+      "stopped_at": 330,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:0.75:2": {
+    "best_iter": 341,
+    "early_stop": {
+      "best_iter": 341,
+      "fit_games": 2143,
+      "fit_rows": 424257,
+      "holdout_games": 238,
+      "holdout_logloss": 0.4406974793535777,
+      "holdout_rows": 47200,
+      "reached_max_iter": false,
+      "stopped_at": 391,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:1.0:0": {
+    "best_iter": 382,
+    "early_stop": {
+      "best_iter": 382,
+      "fit_games": 2857,
+      "fit_rows": 565222,
+      "holdout_games": 317,
+      "holdout_logloss": 0.43873398906712274,
+      "holdout_rows": 62742,
+      "reached_max_iter": false,
+      "stopped_at": 432,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:1.0:1": {
+    "best_iter": 382,
+    "early_stop": {
+      "best_iter": 382,
+      "fit_games": 2857,
+      "fit_rows": 565222,
+      "holdout_games": 317,
+      "holdout_logloss": 0.43873398906712274,
+      "holdout_rows": 62742,
+      "reached_max_iter": false,
+      "stopped_at": 432,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lc:1.0:2": {
+    "best_iter": 382,
+    "early_stop": {
+      "best_iter": 382,
+      "fit_games": 2857,
+      "fit_rows": 565222,
+      "holdout_games": 317,
+      "holdout_logloss": 0.43873398906712274,
+      "holdout_rows": 62742,
+      "reached_max_iter": false,
+      "stopped_at": 432,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "within_subset",
+    "source": "early stop within subset"
+  },
+  "lightgbm_best": {
+    "best_iter": 447,
+    "protocol": "tuning",
+    "source": "tuning selection"
+  },
+  "logistic_all": {
+    "best_iter": null,
+    "protocol": "none",
+    "source": "none"
+  },
+  "main": {
+    "best_iter": 447,
+    "protocol": "tuning",
+    "source": "tuning selection"
+  },
+  "main_no_gameflow": {
+    "best_iter": 297,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 297,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.44733912796580977,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 347,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "main_no_lineup": {
+    "best_iter": 251,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 251,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.4481035407871486,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 301,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "reference": {
+    "best_iter": null,
+    "protocol": "none",
+    "source": "none"
+  },
+  "y_nonshooting": {
+    "best_iter": 292,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 292,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.261073243286203,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 342,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  },
+  "y_shooting": {
+    "best_iter": 215,
+    "data": {
+      "part": "tune_train",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23"
+      ]
+    },
+    "early_stop": {
+      "best_iter": 215,
+      "fit_games": 2076,
+      "fit_rows": 411485,
+      "holdout_games": 231,
+      "holdout_logloss": 0.3186862653614925,
+      "holdout_rows": 45696,
+      "reached_max_iter": false,
+      "stopped_at": 265,
+      "stream": [
+        20261211,
+        11
+      ]
+    },
+    "protocol": "reselect",
+    "source": "early stop on tune_train"
+  }
+}

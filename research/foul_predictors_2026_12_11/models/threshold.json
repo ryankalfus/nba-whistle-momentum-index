@@ -1,0 +1,20 @@
+{
+  "f1": 0.3046992238100028,
+  "fold_stream": [
+    20261211,
+    12
+  ],
+  "folds": 5,
+  "note": "out-of-fold predictions reuse the configuration and n* chosen on the tuning fold; in the real split the 2023-24 rows that chose them lie inside the folds, so training-season out-of-fold results (threshold, analyses G, I, J, L on training rows) are labelled out-of-fold with the selection reused",
+  "platt_map": null,
+  "precision": 0.1943868196343444,
+  "recall": 0.70448914498353,
+  "rule": "classification threshold t maximizing F1 of the main model's out-of-fold predictions on the training seasons with the Platt map applied if recalibration was chosen (5 folds: rank mod 5 of default_rng(stream('oof_folds')).permutation of the sorted game ids; final configuration, fixed n*); predict 1 iff p >= t; candidates = the distinct out-of-fold probabilities (the thresholds of precision_recall_curve); ties -> smallest t",
+  "seasons": [
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24"
+  ],
+  "threshold": 0.15593371030446115
+}
