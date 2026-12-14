@@ -14,6 +14,8 @@ LEGACY_LINT = [
     "wmi_possessions.py", "wmi_utils.py", "tests/test_all_wmi_hypotheses.py",
     "tests/test_wmi_validation.py",
 ]
+# Committed study scripts outside src/ that the freeze manifest does not bind.
+STUDY_LINT = ["research/foul_predictors_2026_12_11/stage5/posthoc_O.py"]
 
 
 def run(command: list[str], *, cwd: Path = ROOT, env: dict | None = None) -> None:
@@ -26,7 +28,7 @@ def main() -> None:
         raise SystemExit("Run this check with .venv/bin/python scripts/check.py")
     python = sys.executable
     run([python, "-m", "pip", "check"])
-    run([python, "-m", "ruff", "check", *LEGACY_LINT, "src", "scripts", "tests/v2"])
+    run([python, "-m", "ruff", "check", *LEGACY_LINT, *STUDY_LINT, "src", "scripts", "tests/v2"])
     run([python, "-m", "pytest", "-q"])
     run(["node", "tests/test_site.cjs"])
     run(["node", "--test", "tests/test_v2_site.cjs"])

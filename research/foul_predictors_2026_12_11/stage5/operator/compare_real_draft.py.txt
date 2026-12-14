@@ -1,0 +1,16 @@
+"""Real freeze: which top-level blocks of the built freeze manifest differ from the candidate draft
+(output/foul-study/stage4/rehearsal/candidate/draft_manifest/freeze_manifest.draft.json, built from final_v5 and the
+real bound inputs at f20b9ce, whose bound bytes equal 55ac5da's)? Only created_at_utc may differ.
+Usage: compare_real_draft.py <draft.json> <built.json>"""
+import json
+import sys
+
+a, b = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+diff = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+detail = {}
+for k in diff:
+    if isinstance(a.get(k), dict) and isinstance(b.get(k), dict):
+        detail[k] = sorted(x for x in set(a[k]) | set(b[k]) if a[k].get(x) != b[k].get(x))
+ok = set(diff) <= {"created_at_utc"}
+print(json.dumps({"differing_blocks": diff, "detail": detail, "only_created_at_differs": ok}, indent=2))
+sys.exit(0 if ok else 1)

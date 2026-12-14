@@ -568,3 +568,74 @@ Reason: an adversarial review of `f474d54`/`d1eb5cb` (findings F1–F5, R-PROSP-
   - The real 2024-25 `assignments.csv` rows were parsed only for their season code.
   - No protected outcome was printed, summarized or modelled, and every receipt shows no guard violation.
   - The scratch clones (synthetic data plus full checkouts) were moved to the Trash after the reviews; their evidence, logs and scripts are kept.
+
+## 2026-12-14 UTC (2026-12-13 US Eastern) — Stage 5 run, decision and records
+
+Dates and times in this entry are UTC, as in the ledger.
+
+- **State.** Stage 5 is implemented and automated-verified. Its results are committed to the public repository (branch `codex/foul-stage5-record`, PR #32) and **not released on the project site** (entry below). They are retrospective held-out evaluations of recorded calls on previously exposed seasons, with no causal, intent or call-correctness reading.
+- **Freeze, as run** (operator scripts `freeze_real_a.sh` and `freeze_real_b.sh`, log `output/foul-study/stage4/freeze_real/logs/progress.log`).
+  - Part A, 2026-12-13T23:54:48Z to 2026-12-14T00:01:46Z: every check passed (the build without the `.gitignore` was refused, as part A requires), and the freeze commit `d4ffa29` was pushed with manifest `2eb17af6...`.
+  - PR #31 was merged as `2fd449d`.
+  - Part B: tag `foul-spec-v1-freeze` on `2fd449d` pushed at 00:13:02Z; `foul_freeze verify --deep` and `foul_runner --status` exited 0 by 00:13:48Z.
+- **Stage 5, as run** (operator script `stage5_real.sh`, from the main checkout at the tag commit; log `output/foul-study/stage5_logs/progress.log`). Every step exited 0, in the declared order:
+  1. `foul_runner --status`: 00:26:48Z to 00:27:15Z.
+  2. Runner 2024-25: 00:27:15Z to 00:38:21Z (667 s wall, peak RSS 6.3 GB). Its `scoring_started` commit `00ec8fa` was made at 00:28:15Z and targets were read at 00:31:20Z. Pushed with `scoring_completed` as `d6f20b0` at 00:38:23Z.
+  3. Replay 2024-25: 00:38:23Z to 00:41:02Z (158 s). Marker `e17e6f0` pushed at 00:41:04Z.
+  4. `foul_runner --status`: 00:41:04Z to 00:41:39Z.
+  5. Runner 2025-26: 00:41:39Z to 00:54:01Z (741 s). `scoring_started` `e536fd7` at 00:42:46Z, targets read at 00:46:12Z. Pushed as `5e598df` at 00:54:03Z.
+  6. `--decide`: 00:54:03Z to 00:54:43Z. `decision_recorded` `34a0726` pushed at 00:54:45Z.
+  7. Replay 2025-26 (given the 2024-25 replay receipt, the 2025-26 primary result and `decision.json`): 00:54:45Z to 01:00:16Z (331 s). Marker `dda8322` pushed at 01:00:20Z.
+  8. `foul_runner --status`: exit 0 at 01:01:03Z.
+  - Total 34 minutes. There was no retry, no abandoned season and no second attempt. Each `scoring_started` commit was local while its season's targets were read and reached origin with the completion, as the runner and the script implement.
+- **Decision.** `--decide` recorded the pre-registered category in `decision.json` (sha256 `9caf8b44...`, ledger entry `decision_recorded`). The category, the bar values and their intervals are in `research/foul_predictors_2026_12_11/stage5/RESULTS.md` §1; this page does not repeat them while the results are not released on the site. The 2025-26 season includes 31 of the 85 playoff games (coverage note).
+- **Verification.**
+  - The independent replay agrees exactly in both seasons (|Δ| = 0.0 for skill and both interval endpoints), with the same category.
+  - An independent rederivation (no runner, eval or replay imports) reproduces every primary, bar and secondary number.
+  - An analyses review recomputed at least one number per analysis A-O.
+  - The integrity audit passed 197 of 199 checks; the 2 failures are F1 below.
+  - Files: `output/foul-study/stage5_review/` and `research/foul_predictors_2026_12_11/stage5/RESULTS.md` §5.
+- **Records** (`research/foul_predictors_2026_12_11/stage5/`; no bound file changed):
+  - `RESULTS.md`: the verified results summary, re-checked against the outputs, with the limits and reporting notes.
+  - `records.json`: pinned sha256 of both replay receipts (`594cfea6...`, `9c8be6b4...`), both runner receipts (`c46ac659...`, `6cd94b4f...`), both `primary/result.json`, `decision.json` (`9caf8b44...`), both `predictions.pkl`, the Stage 5 and freeze progress logs, and the development dry-run replay receipt. Each hash is cross-checked against the ledger, the receipts or the integrity audit where one records it. It also lists the 7 ledger commits after the tag (`00ec8fa`, `d6f20b0`, `e17e6f0`, `e536fd7`, `5e598df`, `34a0726`, `dda8322`). `output/` is gitignored, so these hashes are the committed binding of those files.
+  - `operator/`: copies of the operator scripts that ran (record only), with their as-run sha256 below. The two Python helpers are byte-identical. (Corrected by review fix C2, entry below: the shell copies were first committed byte-identical, embedding the operator's absolute checkout path; their `R=` line now reads `R=__OPERATOR_CHECKOUT__`, and restoring it reproduces the as-run sha256.)
+    - `freeze_real_a.sh` `3d36909e...`
+    - `freeze_real_b.sh` `19ac0d7b...`
+    - `check_sidecars.py` `c9de2d47...`
+    - `compare_real_draft.py` `191277cb...`
+    - `stage5_real.sh` `a3444178...` (the integrity audit recorded the same hash after the run)
+  - No hash of these scripts was recorded before they ran. The evidence is their file times and the matching logs (`operator/README.md`).
+  - The two Python helpers are stored with a `.txt` suffix (bytes unchanged) so the static guard test, which scans every `.py` file under `research/foul_predictors_2026_12_11/stage*/` as study code, does not treat a record as study code.
+- **Test fix, no bound file changed.** `tests/v2/test_foul_runner.py::test_dev_mode_runs_full_pipeline_on_2021_22` asserted that the results ledger does not exist after a dev run. Stage 5 committed the ledger (`00ec8fa` onward), so `scripts/check.py` failed on `main` from then on. The test now asserts that a dev run leaves the ledger byte-identical, which keeps its intent (dev mode never writes the ledger).
+- **F1: the decision record carries no `spec_sha256`.** `decision.json` and the ledger's `decision_recorded` entry bind the spec through manifest `2eb17af6...`, whose spec block holds `spec_sha256` `520b5efd...`. Every scoring entry and both runner receipts carry `spec_sha256` directly. The ledger is not edited; a later runner version should write it.
+- **F3: each runner receipt keeps only its target-read record.** `target_access` holds the one `load_targets` read, while `lock.locked_reads` counts 5. The other 4 reads rest on the runner's in-process integrity check (`integrity_problems=[]`). This is an auditability limit; a later runner should log the full `foul_lock.access_log()`.
+- **Post hoc analysis O completion, NOT pre-registered.**
+  - Spec §10O asks for O's primary and secondary metrics. The stored O result omits two §9 items: the paired DeLong check, and the end-game vs other breakdown for the reference and for the paired difference.
+  - `stage5/posthoc_O.py` computes them by calling the frozen `foul_eval` functions as `step_secondary_metrics` does, on the stored 2025-26 predictions and the targets read through `foul_lock.load_targets` under `foul_guard.install()`. Output: `stage5/posthoc_O.json`.
+  - It first recomputes the stored 2025-26 `secondary_metrics` and `analysis_O` results and refuses unless every number matches exactly; they did (max |diff| 0.0).
+  - The end-game and other bootstrap streams (`[SEED, 2, 1000/1001]` over the playoff games) are a post hoc choice.
+  - Computed after every outcome had been seen: descriptive only, not a bar test, no bearing on the decision. It is labelled post hoc wherever it is reported.
+- **Exposure statement: pre-spec guard gap (2026-12-11).** Until the Stage 2 second-review fix, `foul_guard` allowed the Stage 1 cohort files. A per-season `outcome.mean()` over `rows.selected.jsonl` was therefore possible and was printed under the guard of the time (entry "Stage 2 feature decisions", second review fixes).
+  - It exposes season-level base rates only, for every cohort season including both test seasons; no possession-level outcome.
+  - It was fixed before the spec was written: the guard now refuses those files by name.
+  - No model, feature, threshold or bar used it.
+  - It is added to the prior-exposure limits of `RESULTS.md`.
+- **The predictor explorer is not deployed.** The Stage 6 explorer (`predictor/` and its `index.html` nav link, branch `codex/foul-stage6-writeup`) stays on its branch and does not reach `main`. Reason: GitHub Pages serves the public site from `main`'s root, so merging it would publish it. Owner instruction: explorer "on a branch, no deploy".
+
+## 2026-12-14 UTC (2026-12-13 US Eastern) — Stage 5 record: review fixes
+
+Reason: an adversarial review of the Stage 5 record (`57ef24d`) and the Stage 6 branches (findings C1, C2, C3, C7, F1, F5, F10, F13, N9). Ryan can reverse any of it. No bound file and no Stage 5 output changed; nothing was rerun.
+
+- **The results are not released on the project site until the owner decides (C1).** The repository is public, and GitHub Pages builds the site from `main`'s root with a legacy Jekyll build. Merging PR #32 or the paper branch would therefore have put `RESULTS.md`, `records.json`, `posthoc_O.*`, the paper and the results bundle on the site. The earlier wording "not published: no paper, page or explorer carries them" was wrong: the numbers are already readable on the pushed branches and in PR #32.
+  - A new root `_config.yml` excludes the Stage 5 results files, `stage5/operator/`, `stage6/`, `docs/paper/` and `predictor/` from the Pages build. `tests/v2/test_site_release_guard.py` fails if the file or an entry is missing, or if a `.nojekyll` file would turn Jekyll off. The files stay in the repository.
+  - `STATUS.md` and this file, which the site serves, no longer repeat the decision category or its numbers; they point to `RESULTS.md`.
+  - The state is now worded "committed to the public repository, not released on the project site" everywhere.
+  - **Owner decision needed:** whether to release the results on the site. Releasing means deleting the matching `_config.yml` entries and test entries. The exclusion takes effect only once merged; it has not been checked on a live Pages build.
+- **The operator script copies are portable (C2).** The three shell copies in `stage5/operator/` now read `R=__OPERATOR_CHECKOUT__` where the scripts that ran held the operator's absolute home-directory path. Every other byte is unchanged. Restoring the line reproduces the as-run sha256 (checked for all three against the originals); `records.json` keeps both hashes for each copy. The path remains in the history of `57ef24d` (no force push); `main` already holds legacy files with the same path.
+- **One Stage 5 record, one date convention (C3, N9).** This branch is the single record of the Stage 5 run. The Stage 6 paper branch is stacked on it and records only the writeup. Stage 5 dates are UTC, as in the ledger, with the US Eastern date in parentheses where it differs (the run was on the evening of 2026-12-13, US Eastern).
+- **`posthoc_O.py` never overwrites its record (C7).** It refuses an existing `--output` (the default is the committed `posthoc_O.json`) right after `foul_guard.install()`, before the study imports and any locked read, and writes with mode `x`. The computation is unchanged. `records.json` keeps the sha256 of the script that ran (`f0fe0355...`) and of the committed script. `tests/v2/test_foul_stage5_posthoc_record.py` checks the refusal, and `scripts/check.py` now lints the script.
+- **`RESULTS.md` (F1, F5, F10, F13).**
+  - The prior-exposure list is complete: the inventory rows for the 2024-25 regular season and playoffs and the 2025-26 snapshot, the November 2026 exploratory and `meeting-ab-v1` fits, the lineup audit, the guard gap, the LL-1 log reads and the freeze rehearsals.
+  - The heave-attribution limit is added.
+  - L's "evening out" reading now covers only `foul_differential` and the same-defense (even) lags. The negative odd lags and the either-team `recent_foul` point the other way.
+  - E's partial-dependence range now excludes the constant `era_2024b`.

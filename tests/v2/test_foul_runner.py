@@ -731,6 +731,8 @@ def dev_data(tmp_path, monkeypatch):
 
 def test_dev_mode_runs_full_pipeline_on_2021_22(dev_data):
     before = len(foul_lock.access_log())
+    ledger = foul_runner.ledger_path()  # committed since Stage 5 (2026-12-14): it must stay byte-identical
+    ledger_before = ledger.read_bytes() if ledger.exists() else None
     out = dev_data.root / "dev-run"
     receipt = foul_runner.run_dev(dev_data.models, dev_data.features, out)
     assert receipt["mode"] == "dev" and receipt["status"] == "completed", receipt["failed_steps"]
@@ -753,7 +755,7 @@ def test_dev_mode_runs_full_pipeline_on_2021_22(dev_data):
             == np.array(sorted(zip(expected["game_id"], expected["possession_number"])), dtype=object)).all()
     result = json.loads((out / "primary" / "result.json").read_text())
     assert result["rows"] == len(expected) and result["season"] == "2021-22"
-    assert not foul_runner.ledger_path().exists()
+    assert (ledger.read_bytes() if ledger.exists() else None) == ledger_before  # dev mode never writes the ledger
     with pytest.raises(foul_runner.RunnerRefusal, match="exists"):
         foul_runner.run_dev(dev_data.models, dev_data.features, out)
 
