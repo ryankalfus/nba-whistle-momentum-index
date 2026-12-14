@@ -7,10 +7,18 @@ its charts mark no fouls. It is built like `v2/`: plain HTML/CSS/JavaScript, eve
 `textContent`, and a `validate()` that throws on an unknown schema, an unknown key or an impossible value instead of
 showing a fallback.
 
-The committed `predictor/data.json` and `predictor/data/games/` are a **synthetic development sample**. They are
-produced by a seeded generator that reads no file and no NBA outcome. Its season label is `Sample`, never a real
-season, and its games carry no date. The page labels it "Development sample — not results" and marks every game panel
-as generated data. A synthetic payload can never carry a bar decision: both the page and the exporter reject one.
+The committed `predictor/data.json` and `predictor/data/games/` are the **study export**: the verified Stage 5 results
+bundle (`research/foul_predictors_2026_12_11/stage6/results_bundle`, `results.json` sha256 `a34d209b…4bb14`) and each
+test season's runner `predictions.pkl`, exported on 2026-12-13 (see *Committed study export* below). It holds the
+retrospective held-out evaluation of 2024-25 and 2025-26 (decision *real but below the bar*), 1,584 game timelines
+(838 and 746 games, every scored possession once) and the declared 2025-26 coverage note. The runner's predictions
+carry no period, clock or recorded outcome, so the timelines mark no fouls. This page stays on its branch
+(`codex/foul-stage6-writeup`) and is not deployed: GitHub Pages serves `main`'s root.
+
+The seeded **synthetic development sample** (season label `Sample`, no dates, read from no file and no NBA outcome) is
+kept as the test fixture `tests/fixtures/predictor_sample/`. The page labels such a payload "Development sample — not
+results" and marks every game panel as generated data; a synthetic payload can never carry a bar decision: both the
+page and the exporter reject one.
 
 ## Files
 
@@ -21,7 +29,9 @@ as generated data. A synthetic payload can never carry a bar decision: both the 
 | `predictor/data/games/<game_id>.json` | one possession timeline per game, schema `foul-predictor-game-v1` |
 | `research/foul_predictors_2026_12_11/stage6/bar_contract.json` | shared with the results artifact: the decision enum (`foul_spec.DECISION_CATEGORIES`), the withheld state (`foul_spec.WITHHELD`), the prospective states (`foul_spec.PROSPECTIVE_STATES`, withheld included), bar-row fields and the comparison fields a withheld row may not carry, declared test and prospective seasons, the eleven main feature groups, subsets, and the 2025-26 coverage note; `tests/v2/test_foul_artifact.py` checks it against `foul_spec` |
 | `scripts/export_predictor_site.py` | the only writer of the payload and timelines (synthetic, results-bundle or study inputs) |
-| `tests/test_predictor_site.cjs` | `node --test`: schema, text-only rendering, missing values, chart geometry, `#game=` links, exporter |
+| `tests/test_predictor_site.cjs` | `node --test`: schema, text-only rendering, missing values, chart geometry, `#game=` links, exporter, the committed export against the committed bundle |
+| `tests/fixtures/predictor_sample/` | the synthetic development sample (`--synthetic`), used by the page and exporter tests |
+| `tests/v2/test_predictor_export.py` | the exporter against sealed synthetic Stage 5 bundles: bundle and prediction hashes, the git anchor, partial seasons |
 
 ## Serving
 
@@ -155,16 +165,42 @@ so a protected label hidden in a free-text field or an extra key is refused like
 allowlist, seasons and the lock state) is stored in `lock`. A refusal exits with status 2 and writes nothing. The
 synthetic sample reads no outcome; its receipt says so (`method: synthetic`).
 
-### Regenerating the committed sample
+### Committed study export
+
+`predictor/data.json` and `predictor/data/games/` were written on 2026-12-13 from the committed results bundle and the
+two runner prediction files (`output/foul-study/stage5/<season>/predictions.pkl` in the main checkout; sha256s
+`dd2bdb20…6edc9` and `3b262ed6…c867a`, equal to the bundle's records), into a new scratch directory, then copied into
+`predictor/` in place of the synthetic sample:
+
+```sh
+MAIN=<main checkout on main, holding the gitignored frozen models and Stage 2 outputs>
+PYTHONPATH=$MAIN/src DYLD_FALLBACK_LIBRARY_PATH=$MAIN/.venv/lib/python3.14/site-packages/sklearn/.dylibs \
+  .venv/bin/python -c 'import sys, runpy, whistle_research; sys.argv = ["export_predictor_site.py", *sys.argv[1:]];
+runpy.run_path("scripts/export_predictor_site.py", run_name="__main__")' \
+  --results-bundle research/foul_predictors_2026_12_11/stage6/results_bundle \
+  --predictions 2024-25=$MAIN/output/foul-study/stage5/2024-25/predictions.pkl \
+  --predictions 2025-26=$MAIN/output/foul-study/stage5/2025-26/predictions.pkl \
+  --allow-season 2024-25 --allow-season 2025-26 --repo . --output NEW_DIR
+```
+
+The outcome lock is evaluated by `foul_lock` from the main checkout (`whistle_research` is imported from `$MAIN/src`
+before the script runs, so the exporter's `foul_guard` and `foul_lock` are that checkout's frozen modules, byte-equal to
+this branch's): phase 2 lifts only where `foul_freeze.verify()` finds every bound file, the gitignored frozen models and
+Stage 2 outputs included, and a worktree of this branch holds none of them, so a run with this branch's own `src/`
+refuses the test seasons (fail closed, as it should). The export's `lock` receipt records the main checkout's `HEAD`
+(`dda8322`) and no locked season. `tests/test_predictor_site.cjs` checks the committed export against the committed
+bundle: its sha256, the bar values at full precision, the decision, every game's season, date and teams, the per-season
+game and possession counts and the predictions' sha256s.
+
+### Regenerating the synthetic sample fixture
 
 ```sh
 .venv/bin/python scripts/export_predictor_site.py --synthetic --output predictor-sample-new
-rm -r predictor/data predictor/data.json && mv predictor-sample-new/data predictor-sample-new/data.json predictor/
-rmdir predictor-sample-new
+rm -r tests/fixtures/predictor_sample && mv predictor-sample-new tests/fixtures/predictor_sample
 ```
 
-The node test regenerates the sample in a temporary directory and fails if the committed files differ. It ignores the
-`exporter` and `lock` receipts.
+The node test regenerates the sample twice in a temporary directory and fails if the two exports or the fixture
+differ. It ignores the `exporter` and `lock` receipts.
 
 The synthetic generator draws possessions with a known foul probability built from the study's eleven feature-group
 names. It includes an end-game intentional-foul effect, a short foul-history effect and game-level crew effects. The
@@ -189,12 +225,14 @@ these generated possessions. They show the page working; they say nothing about 
 - exact chart, forest and reliability geometry;
 - rendering in a fake DOM whose `innerHTML`, `outerHTML` and `insertAdjacentHTML` throw;
 - error and empty states, and the coverage note in all three places;
-- the committed sample's labels and completeness.
+- the synthetic sample fixture's labels and completeness;
+- the committed study export against the committed results bundle, and its rendering (decision, coverage note,
+  no synthetic badge).
 
 The exporter tests run the script with `.venv/bin/python`, or `PREDICTOR_PYTHON` when set. Without either they
 **fail**; `PREDICTOR_SKIP_PYTHON=1` skips them explicitly. They check:
 
-- that the committed sample is reproducible;
+- that the synthetic sample fixture is reproducible;
 - that an existing output directory is refused;
 - a study export the page accepts, with hashed inputs, and a bundle whose every link resolves inside it;
 - refusal of NaN values, unknown keys and a bar on development seasons;

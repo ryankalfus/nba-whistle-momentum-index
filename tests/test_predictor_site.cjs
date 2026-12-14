@@ -12,7 +12,7 @@ const PAGE = path.join(ROOT, 'predictor');
 const clone = value => JSON.parse(JSON.stringify(value));
 
 // Fixtures use development-season labels and synthetic-looking ids only; protected seasons (2022-23 to 2025-26)
-// never carry values here. Bar arithmetic uses fictitious far-future labels injected as the contract.
+// carry values only in the committed export, read from predictor/ and the committed results bundle. Bar arithmetic uses fictitious far-future labels injected as the contract.
 const CONTRACT_FILE = JSON.parse(fs.readFileSync(path.join(ROOT, 'research', 'foul_predictors_2026_12_11', 'stage6', 'bar_contract.json'), 'utf8'));
 const FICTION = {...ui.CONTRACT, test_seasons: ['2098-99', '2099-00'], prospective_season: '2100-01'};
 function fixture() {
@@ -30,6 +30,10 @@ function fixture() {
     input_files: [{path: 'research/example/summary.json', sha256: 'b'.repeat(64), bytes: 10, role: 'summary'}]
   };
 }
+// The seeded synthetic development sample (exporter --synthetic), kept as a fixture: predictor/ now holds the study export.
+const SAMPLE_DIR = path.join(ROOT, 'tests', 'fixtures', 'predictor_sample');
+const sample = JSON.parse(fs.readFileSync(path.join(SAMPLE_DIR, 'data.json'), 'utf8'));
+const sampleGames = Object.fromEntries(sample.games.map(g => [g.game_id, JSON.parse(fs.readFileSync(path.join(SAMPLE_DIR, 'data', 'games', `${g.game_id}.json`), 'utf8'))]));
 function timeline() {
   return {schema_version: 'foul-predictor-game-v1', game_id: '9920000001', season: '2020-21', possessions: [
     {possession_number: 1, period: 1, clock: 720, p_model: 0.1, p_reference: 0.1, foul: 0},
@@ -448,11 +452,8 @@ test('#game= deep links select the linked game on load and on a later hash chang
   assert.match(unknown.text('game-status'), /game <b>x<\/b>, which is not in this export/);
 });
 
-/* ---- committed development sample ---- */
-const sample = JSON.parse(fs.readFileSync(path.join(PAGE, 'data.json'), 'utf8'));
-const sampleGames = Object.fromEntries(sample.games.map(g => [g.game_id, JSON.parse(fs.readFileSync(path.join(PAGE, 'data', 'games', `${g.game_id}.json`), 'utf8'))]));
-
-test('committed sample is synthetic, labelled, valid and complete', () => {
+/* ---- synthetic development sample (fixture) ---- */
+test('synthetic sample fixture is synthetic, labelled, valid and complete', () => {
   assert.equal(ui.validate(sample), sample);
   assert.equal(sample.data_kind, 'synthetic');
   assert.equal(sample.study.status, 'development-sample');
@@ -460,11 +461,11 @@ test('committed sample is synthetic, labelled, valid and complete', () => {
   assert.deepEqual(sample.seasons, ['Sample']);
   assert.doesNotMatch(JSON.stringify(sample), /(?<![\d-])\d{4}-\d{2}(?![\d-])/, 'the synthetic sample carries no real season label');
   for (const game of sample.games) { assert.match(game.game_id, /^99/); assert.equal(game.date, undefined); ui.validateGame(sampleGames[game.game_id], game); }
-  const files = fs.readdirSync(path.join(PAGE, 'data', 'games')).sort();
+  const files = fs.readdirSync(path.join(SAMPLE_DIR, 'data', 'games')).sort();
   assert.deepEqual(files, sample.games.map(g => `${g.game_id}.json`).sort());
 });
 
-test('committed sample renders the development-sample warning everywhere it matters', async () => {
+test('synthetic sample renders the development-sample warning everywhere it matters', async () => {
   const r = await rendered(sample, sampleGames);
   assert.match(r.text('load-status'), /Development sample — not results/);
   assert.match(r.text('load-status'), /No NBA outcome was read/);
@@ -472,6 +473,75 @@ test('committed sample renders the development-sample warning everywhere it matt
   assert.equal(r.nodes.get('game-badge').hidden, false);
   assert.match(r.text('game-badge'), /Synthetic game — generated data, not an NBA result/);
   assert.match(r.text('game-select'), /Synthetic, no date · Synthetic away 1 at Synthetic home 1/);
+});
+
+/* ---- committed study export (the verified Stage 5 results bundle) ---- */
+// predictor/data.json and predictor/data/games/ are the export of the committed results bundle and the runner's
+// predictions (docs/EXPLORER_PREDICTOR.md). The checks below read only committed files: the bundle and the export.
+const BUNDLE_DIR = path.join(ROOT, 'research', 'foul_predictors_2026_12_11', 'stage6', 'results_bundle');
+const bundleBytes = fs.readFileSync(path.join(BUNDLE_DIR, 'results.json'));
+const bundle = JSON.parse(bundleBytes.toString('utf8'));
+const committed = JSON.parse(fs.readFileSync(path.join(PAGE, 'data.json'), 'utf8'));
+const committedGames = Object.fromEntries(committed.games.map(g => [g.game_id, JSON.parse(fs.readFileSync(path.join(PAGE, 'data', 'games', `${g.game_id}.json`), 'utf8'))]));
+
+test('committed export comes from the committed results bundle and is valid and complete', () => {
+  assert.equal(ui.validate(committed), committed);
+  assert.equal(committed.data_kind, 'study');
+  assert.equal(committed.study.status, 'retrospective-held-out-evaluation');
+  assert.equal(committed.study.freeze_tag, 'foul-spec-v1-freeze');
+  assert.equal(committed.generator, undefined);
+  assert.deepEqual(committed.seasons, CONTRACT_FILE.test_seasons);
+  assert.deepEqual(committed.lock.seasons, CONTRACT_FILE.test_seasons);
+  assert.deepEqual(committed.lock.locked_seasons, []);
+  const digest = require('node:crypto').createHash('sha256').update(bundleBytes).digest('hex');
+  assert.match(fs.readFileSync(path.join(BUNDLE_DIR, 'SHA256SUMS'), 'utf8'), new RegExp(`^${digest} +results\\.json\\n$`));
+  const source = committed.input_files.filter(f => f.role === 'results bundle');
+  assert.equal(source.length, 1);
+  assert.equal(source[0].sha256, digest, 'predictor/data.json is not the export of the committed results bundle');
+  assert.equal(committed.bar.decision, bundle.bar.decision);
+  assert.deepEqual(committed.bar.seasons.map(r => r.season), bundle.bar.seasons.map(r => r.season));
+  for (const row of committed.bar.seasons) {
+    const expected = bundle.bar.seasons.find(r => r.season === row.season);
+    assert.equal(row.mcfadden, expected.mcfadden);
+    assert.equal(row.delta_logloss, expected.delta_logloss);
+    assert.deepEqual(row.delta_logloss_ci95, expected.delta_logloss_ci95);
+  }
+  const metadata = new Map(bundle.bundle.games.map(g => [g.game_id, g]));
+  for (const game of committed.games) {
+    const known = metadata.get(game.game_id);
+    assert.ok(known, `${game.game_id} is not in the bundle's game list`);
+    for (const key of ['season', 'date', 'home', 'away']) assert.equal(game[key], known[key], `${game.game_id} ${key}`);
+  }
+  const files = fs.readdirSync(path.join(PAGE, 'data', 'games')).sort();
+  assert.deepEqual(files, committed.games.map(g => `${g.game_id}.json`).sort());
+  const rows = {};
+  for (const game of committed.games) {
+    const t = committedGames[game.game_id];
+    ui.validateGame(t, game);
+    assert.ok(t.possessions.every(p => p.foul === null && p.period === null && p.clock === null),
+      `${game.game_id}: the runner predictions carry no recorded outcome, period or clock`);
+    rows[game.season] = (rows[game.season] || 0) + t.possessions.length;
+  }
+  for (const season of CONTRACT_FILE.test_seasons) {
+    const record = bundle.bundle.predictions[season];
+    assert.equal(rows[season], record.rows, `${season}: every runner prediction row is exported once`);
+    assert.equal(committed.games.filter(g => g.season === season).length, record.games, `${season}: every scored game is exported`);
+    const exported = committed.input_files.filter(f => f.role === `runner predictions (${season})`);
+    assert.equal(exported.length, 1);
+    assert.equal(exported[0].sha256, record.sha256);
+  }
+});
+
+test('committed export renders the decision, the 2025-26 coverage note and a test-season game', async () => {
+  const r = await rendered(committed, committedGames);
+  assert.match(r.text('load-status'), /Retrospective held-out evaluation/);
+  assert.doesNotMatch(r.text('load-status'), /Development sample/);
+  assert.match(r.text('bar-content'), /Decision: Real but below the bar/);
+  assert.equal(r.nodes.get('bar-coverage').hidden, false);
+  assert.match(r.text('bar-coverage'), /2025-26 coverage\.\s+Playoffs incomplete: 60 of the 85 games are archived/);
+  assert.equal(r.nodes.get('game-panel').hidden, false);
+  assert.equal(r.nodes.get('game-badge').hidden, true);
+  assert.deepEqual(r.requests.slice(0, 1), ['data.json']);
 });
 
 /* ---- exporter (needs the project Python; fails without it unless PREDICTOR_SKIP_PYTHON=1) ---- */
@@ -486,15 +556,26 @@ const SCRIPT = path.join(ROOT, 'scripts', 'export_predictor_site.py');
 function exporter(args) { return spawnSync(PYTHON, [SCRIPT, ...args], {encoding: 'utf8', env: {...process.env, PYTHONPATH: path.join(ROOT, 'src')}}); }
 function withTemp(run) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'predictor-test-')); try { return run(dir); } finally { fs.rmSync(dir, {recursive: true, force: true}); } }
 
-test('exporter regenerates the committed synthetic sample and refuses to overwrite', {skip: skipPython}, () => withTemp(dir => {
-  const out = path.join(dir, 'sample');
+test('exporter regenerates the synthetic sample fixture deterministically and refuses to overwrite', {skip: skipPython}, () => withTemp(dir => {
+  const out = path.join(dir, 'sample'), twin = path.join(dir, 'twin');
   const done = exporter(['--synthetic', '--output', out]);
   assert.equal(done.status, 0, done.stderr);
+  assert.equal(exporter(['--synthetic', '--output', twin]).status, 0);
   const fresh = JSON.parse(fs.readFileSync(path.join(out, 'data.json'), 'utf8'));
   ui.validate(fresh);
+  assert.equal(fresh.data_kind, 'synthetic');
+  assert.deepEqual(fresh.seasons, ['Sample']);
+  assert.doesNotMatch(JSON.stringify(fresh), /(?<![\d-])\d{4}-\d{2}(?![\d-])/, 'the synthetic sample carries no real season label');
   const strip = d => { const {exporter: _e, lock: _l, ...rest} = d; return rest; };
-  assert.deepEqual(strip(fresh), strip(sample), 'predictor/data.json is stale: regenerate it (docs/EXPLORER_PREDICTOR.md)');
-  for (const game of fresh.games) assert.equal(fs.readFileSync(path.join(out, 'data', 'games', `${game.game_id}.json`), 'utf8'), fs.readFileSync(path.join(PAGE, 'data', 'games', `${game.game_id}.json`), 'utf8'));
+  assert.deepEqual(strip(JSON.parse(fs.readFileSync(path.join(twin, 'data.json'), 'utf8'))), strip(fresh));
+  assert.deepEqual(strip(fresh), strip(sample), 'tests/fixtures/predictor_sample is stale: regenerate it (docs/EXPLORER_PREDICTOR.md)');
+  for (const game of fresh.games) {
+    assert.match(game.game_id, /^99/); assert.equal(game.date, undefined);
+    const body = fs.readFileSync(path.join(out, 'data', 'games', `${game.game_id}.json`), 'utf8');
+    ui.validateGame(JSON.parse(body), game);
+    assert.equal(fs.readFileSync(path.join(twin, 'data', 'games', `${game.game_id}.json`), 'utf8'), body);
+    assert.equal(fs.readFileSync(path.join(SAMPLE_DIR, 'data', 'games', `${game.game_id}.json`), 'utf8'), body);
+  }
   const again = exporter(['--synthetic', '--output', out]);
   assert.equal(again.status, 2);
   assert.match(again.stderr, /already exists/);

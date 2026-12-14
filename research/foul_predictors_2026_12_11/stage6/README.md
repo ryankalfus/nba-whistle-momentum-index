@@ -1,7 +1,10 @@
 # Stage 6: from the one-time scoring to the paper, the artifact and the explorer
 
-No test season has been scored. Nothing here holds a 2024-25 or 2025-26 result; the paper's generated blocks hold
-placeholders until the real Stage 5 outputs exist.
+Stage 5 is done (2026-12-13): each test season was scored once under the freeze `foul-spec-v1-freeze` (`2fd449d`),
+the decision is *real but below the bar* and the independent replay reproduced both seasons. The real results bundle
+is committed here as `results_bundle/` (`results.json` sha256
+`a34d209b55699e56df62d30b865eb365c3894e300ce6521c3ba10daa74e4bb14`), and the paper's Section 6 blocks are rendered from
+it.
 
 | File | Role |
 |---|---|
@@ -9,6 +12,7 @@ placeholders until the real Stage 5 outputs exist.
 | `freeze_anchor.py` | The git anchor of a study bundle: the freeze tag (local and origin), the manifest committed at the tag and the ledger committed on `main`; used by the ingest and re-checked by every consumer. |
 | `bar_contract.json` | Decision enum, withheld state, bar parameters, declared seasons, groups, subsets and the 2025-26 coverage note, shared by the artifact, the explorer and the ingest (`tests/v2/test_foul_artifact.py` checks it against `foul_spec`). |
 | `artifact/` | The private results page (`build_artifact.py --bundle`). |
+| `results_bundle/` | The real results bundle (`results.json`, `SHA256SUMS`), written by the ingest below on 2026-12-13. |
 
 ## Ingest (`foul-results-ingest-v1`)
 
@@ -87,8 +91,9 @@ directory), sha256, size and the record its expected hash came from. The output 
 its own).
 
 **Consumers.** `render-paper` (the paper's Section 6 blocks), `artifact/build_artifact.py --bundle` and
-`scripts/export_predictor_site.py --results-bundle` (plus each season's runner `predictions.pkl`, checked against the
-bundle's sha256 before it is unpickled) each re-check `SHA256SUMS` and, for a study bundle, the git anchor
+`scripts/export_predictor_site.py --results-bundle` (the explorer's exporter, kept with the explorer on the branch
+`codex/foul-stage6-writeup`, not deployed; plus each season's runner `predictions.pkl`, checked against the bundle's
+sha256 before it is unpickled) each re-check `SHA256SUMS` and, for a study bundle, the git anchor
 (`freeze_anchor.verify`, in `--repo`), and read nothing else. `render-paper --in-place` needs the bundle inside this
 repository: it is committed with the paper, and every block names its path and `results.json` sha256.
 `render-paper --check` and `tests/v2/test_foul_results_ingest.py` re-render the blocks from the bundle the paper
@@ -99,3 +104,24 @@ names (placeholders while it names none), so the results commit keeps the test u
 a sample bundle into the paper (`--in-place`, `--check`); use `--output` with a scratch path. The tests seal
 `tests/v2/fixtures/foul_stage5_synthetic.json` (synthetic runner results with fictitious far-future seasons) into a
 layout with consistent hashes (`tests/v2/foul_results_fixture.py`).
+
+## The real ingest (2026-12-13)
+
+Run from a worktree of this repository with `origin/main` at `dda8322` (the ledger's commit) fetched, the Stage 5
+outputs in the main checkout's ignored `output/foul-study/`:
+
+```sh
+O=<main checkout>/output/foul-study
+PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/ingest_results.py ingest \
+    --ledger research/foul_predictors_2026_12_11/results/scoring_ledger.json \
+    --manifest research/foul_predictors_2026_12_11/freeze/freeze_manifest.json \
+    --season 2024-25=$O/stage5/2024-25 --season 2025-26=$O/stage5/2025-26 --decision $O/stage5/decision \
+    --replay 2024-25=$O/replay/2024-25 --replay 2025-26=$O/replay/2025-26 \
+    --metadata research/foul_sources_2026_12_11/game_metadata.csv \
+    --output research/foul_predictors_2026_12_11/stage6/results_bundle --repo .
+```
+
+It verified 47 inputs and passed all eight check groups (`bundle.checks`), the git anchor included (tag at `2fd449d`
+locally and on origin, the manifest equal to the tag's, the ledger equal to `origin/main`'s at `dda8322`). No step was
+failed, withheld or aborted; the replay agreement is *reproduced*. `ingest_results.py verify` and
+`render-paper --check` pass on the committed bundle. The ingest code was not changed for this run.
