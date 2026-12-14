@@ -1,0 +1,896 @@
+{
+ "analysis": "O (2025-26 playoffs alone): the section-9 items analysis O did not store",
+ "coverage_note": "2025-26 playoffs: cdnnba_po_2025 holds 60 of the 85 games ESPN lists. The archive is cut by date, not by outcome: it ends 2026-05-09 and the missing games are 2026-05-10 to 2026-06-13. Round 1 is complete; round 2 is partial (CLE-DET missing 4 games, MIN-SAS 3, LAL-OKC 1, NYK-PHI 1); the conference finals (OKC-SAS, CLE-NYK) and the Finals (NYK-SAS) are missing: 25 games in all. The owner accepted this on 2026-12-11 (\"accept for now\"); no other source was sought. 31 of the 60 archived games pass whole_game_quality_filter_v1. Source: research/foul_sources_2026_12_11/completeness_report.md.",
+ "definitions": {
+  "bar_rule_flags": "the statistical/practical flags inside bar_rule_values are bar_test's output; they are descriptive only here (a subset is never a bar test)",
+  "base_rate": "pooled 2020-21 to 2023-24 y_any rate (equal to the stored primary base rate)",
+  "bootstrap_streams": "post hoc choice: foul_eval.subset_stream(2, 'endgame') = [SEED, 2, 1000] and subset_stream(2, 'other') = [SEED, 2, 1001], the section-9 subset streams, drawn over the playoff games of each part (2,000 whole-game resamples)",
+  "delong_sensitivity": "foul_eval.delong_test(y, p_main, p_reference) on the playoff rows, as foul_runner.step_secondary_metrics computes it for a full season (sensitivity only: possessions treated as independent)",
+  "endgame_other": "foul_runner.step_secondary_metrics's end-game/other block on the playoff rows: foul_eval.endgame_mask(period, clock) (period >= 4 and clock <= 180 s); bar_test, paired_auc_bootstrap and secondary_metrics (threshold from the frozen threshold.json) per part"
+ },
+ "delong_sensitivity": {
+  "auc_model": 0.5928038551599399,
+  "auc_reference": 0.550561277557901,
+  "delta": 0.04224257760203898,
+  "interval_95": [
+   0.027542603228670626,
+   0.05694255197540733
+  ],
+  "p_value": 1.778735794753955e-08,
+  "se": 0.007500124741740091,
+  "z": 5.632250003383057
+ },
+ "endgame": {
+  "available": true,
+  "bar_rule_values": {
+   "base_rate": 0.16775324700142047,
+   "delta_interval_95": [
+    -0.08786008655585281,
+    -0.04177535451475516
+   ],
+   "delta_interval_99_5": [
+    -0.0971484775342144,
+    -0.03197207063407106
+   ],
+   "delta_mean_log_loss": -0.06452415616708057,
+   "games": 31,
+   "level": 0.95,
+   "ll_base": 0.5504129093020143,
+   "ll_model": 0.47004083061119556,
+   "ll_reference": 0.534564986778276,
+   "p_value": 0.0009995002498750624,
+   "practical": true,
+   "practical_threshold": 0.02,
+   "reference_skill": 0.028792788570012218,
+   "reference_skill_interval_95": [
+    -0.005411358896837025,
+    0.05895357380048238
+   ],
+   "resamples": 2000,
+   "rng": "numpy.random.default_rng([20261211, 2, 1000]).integers(n_games, size=(resamples, n_games))",
+   "rows": 393,
+   "season_index": [
+    2,
+    1000
+   ],
+   "seed": 20261211,
+   "share_ge_0": 0.0,
+   "share_le_0": 1.0,
+   "skill": 0.1460214274275281,
+   "skill_interval_95": [
+    0.09893425414272958,
+    0.1897237179059491
+   ],
+   "statistical": true,
+   "undeclared_descriptive": {
+    "keys": [
+     "skill_interval_95",
+     "reference_skill_interval_95"
+    ],
+    "note": "percentile interval of the McFadden skill over the same whole-game draws; fixed in code, not declared by the specification and not part of the bar (descriptive only)"
+   }
+  },
+  "model": {
+   "base_log_loss": 0.5504129093020143,
+   "base_rate": 0.16775324700142047,
+   "brier": 0.1495835711310963,
+   "brier_skill": 0.17043299592803218,
+   "calibration": {
+    "intercept": 0.09908798507042262,
+    "slope": 1.374697569259917,
+    "slope_fit_intercept": 0.5832583247541874
+   },
+   "classification": {
+    "accuracy": 0.43256997455470736,
+    "confusion_matrix": [
+     [
+      88,
+      215
+     ],
+     [
+      8,
+      82
+     ]
+    ],
+    "f1": 0.42377260981912146,
+    "fn": 8,
+    "fp": 215,
+    "precision": 0.2760942760942761,
+    "predicted_positive_rate": 0.7557251908396947,
+    "recall": 0.9111111111111111,
+    "rows": 393,
+    "specificity": 0.29042904290429045,
+    "threshold": 0.15593371030446115,
+    "tn": 88,
+    "tp": 82
+   },
+   "log_loss": 0.47004083061119556,
+   "mcfadden": 0.1460214274275281,
+   "positives": 90,
+   "pr_auc": 0.496906377205518,
+   "pr_auc_lift": 2.169824513797429,
+   "prevalence": 0.22900763358778625,
+   "reliability": {
+    "equal_count": [
+     {
+      "bin": 0,
+      "count": 40,
+      "lower": null,
+      "mean_predicted": 0.08318032953965351,
+      "observed_rate": 0.05,
+      "p_max": 0.10650255731741778,
+      "p_min": 0.018593885072465267,
+      "positives": 2,
+      "upper": null
+     },
+     {
+      "bin": 1,
+      "count": 40,
+      "lower": null,
+      "mean_predicted": 0.12375131280059466,
+      "observed_rate": 0.1,
+      "p_max": 0.14578133677923671,
+      "p_min": 0.10686616817436051,
+      "positives": 4,
+      "upper": null
+     },
+     {
+      "bin": 2,
+      "count": 40,
+      "lower": null,
+      "mean_predicted": 0.15769240091604897,
+      "observed_rate": 0.15,
+      "p_max": 0.16739224936296423,
+      "p_min": 0.14625862695647654,
+      "positives": 6,
+      "upper": null
+     },
+     {
+      "bin": 3,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.1739251236145054,
+      "observed_rate": 0.20512820512820512,
+      "p_max": 0.18011095866486027,
+      "p_min": 0.16777915170684063,
+      "positives": 8,
+      "upper": null
+     },
+     {
+      "bin": 4,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.1871020928810056,
+      "observed_rate": 0.3076923076923077,
+      "p_max": 0.1929212431240001,
+      "p_min": 0.18120695655084648,
+      "positives": 12,
+      "upper": null
+     },
+     {
+      "bin": 5,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.19710819556211875,
+      "observed_rate": 0.15384615384615385,
+      "p_max": 0.20385701620702798,
+      "p_min": 0.19298214383474233,
+      "positives": 6,
+      "upper": null
+     },
+     {
+      "bin": 6,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.20955177589211738,
+      "observed_rate": 0.2564102564102564,
+      "p_max": 0.21569885011738213,
+      "p_min": 0.20388376271172504,
+      "positives": 10,
+      "upper": null
+     },
+     {
+      "bin": 7,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.22200611632908887,
+      "observed_rate": 0.1794871794871795,
+      "p_max": 0.2296401358030741,
+      "p_min": 0.21595319826480405,
+      "positives": 7,
+      "upper": null
+     },
+     {
+      "bin": 8,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.24246817196347287,
+      "observed_rate": 0.15384615384615385,
+      "p_max": 0.27291128865110864,
+      "p_min": 0.23062288158591712,
+      "positives": 6,
+      "upper": null
+     },
+     {
+      "bin": 9,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.5476291217368766,
+      "observed_rate": 0.7435897435897436,
+      "p_max": 0.851053067179295,
+      "p_min": 0.2853454881802525,
+      "positives": 29,
+      "upper": null
+     }
+    ],
+    "equal_count_bins": 10
+   },
+   "roc_auc": 0.6937293729372938,
+   "rows": 393
+  },
+  "paired_auc": {
+   "auc_model": 0.6937293729372938,
+   "auc_model_interval_95": [
+    0.6437268138490664,
+    0.7414429435899651
+   ],
+   "auc_reference": 0.5596626329299597,
+   "auc_reference_interval_95": [
+    0.5033555735649492,
+    0.6185892590809341
+   ],
+   "estimate": 0.1340667400073341,
+   "games": 31,
+   "interval_95": [
+    0.08595046408393871,
+    0.1867118406285073
+   ],
+   "interval_99_5": [
+    0.06804481116995996,
+    0.2107156753729671
+   ],
+   "p_value": 0.0009995002498750624,
+   "p_value_rule": "two-sided: p = min(1, 2 * min(1 + #{d*_b <= 0}, 1 + #{d*_b >= 0}) / (B + 1)) over the B = 2000 bootstrap replicates d*_b of the paired statistic",
+   "resamples": 2000,
+   "rng": "numpy.random.default_rng([20261211, 2, 1000]).integers(n_games, size=(resamples, n_games))",
+   "rows": 393,
+   "season_index": [
+    2,
+    1000
+   ],
+   "seed": 20261211,
+   "share_ge_0": 1.0,
+   "share_le_0": 0.0,
+   "undefined_resamples": 0
+  },
+  "reference": {
+   "base_log_loss": 0.5504129093020143,
+   "base_rate": 0.16775324700142047,
+   "brier": 0.17547914203221102,
+   "brier_skill": 0.02682022476117807,
+   "calibration": {
+    "intercept": -0.05862777749366331,
+    "slope": 0.7949804738870566,
+    "slope_fit_intercept": -0.29230698777302244
+   },
+   "classification": {
+    "accuracy": 0.22900763358778625,
+    "confusion_matrix": [
+     [
+      0,
+      303
+     ],
+     [
+      0,
+      90
+     ]
+    ],
+    "f1": 0.37267080745341613,
+    "fn": 0,
+    "fp": 303,
+    "precision": 0.22900763358778625,
+    "predicted_positive_rate": 1.0,
+    "recall": 1.0,
+    "rows": 393,
+    "specificity": 0.0,
+    "threshold": 0.15593371030446115,
+    "tn": 0,
+    "tp": 90
+   },
+   "log_loss": 0.534564986778276,
+   "mcfadden": 0.028792788570012218,
+   "positives": 90,
+   "pr_auc": 0.2697369002184742,
+   "pr_auc_lift": 1.177851130954004,
+   "prevalence": 0.22900763358778625,
+   "reliability": {
+    "equal_count": [
+     {
+      "bin": 0,
+      "count": 40,
+      "lower": null,
+      "mean_predicted": 0.16915934562294396,
+      "observed_rate": 0.1,
+      "p_max": 0.17974516778228247,
+      "p_min": 0.15610876091195694,
+      "positives": 4,
+      "upper": null
+     },
+     {
+      "bin": 1,
+      "count": 40,
+      "lower": null,
+      "mean_predicted": 0.1863128909882971,
+      "observed_rate": 0.25,
+      "p_max": 0.1934449824749981,
+      "p_min": 0.18092191671702207,
+      "positives": 10,
+      "upper": null
+     },
+     {
+      "bin": 2,
+      "count": 40,
+      "lower": null,
+      "mean_predicted": 0.20014920956978893,
+      "observed_rate": 0.225,
+      "p_max": 0.20543882834977706,
+      "p_min": 0.1937013792846511,
+      "positives": 9,
+      "upper": null
+     },
+     {
+      "bin": 3,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.21268833430800926,
+      "observed_rate": 0.20512820512820512,
+      "p_max": 0.21920601679987367,
+      "p_min": 0.20577617773131088,
+      "positives": 8,
+      "upper": null
+     },
+     {
+      "bin": 4,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.2245731424640001,
+      "observed_rate": 0.2564102564102564,
+      "p_max": 0.23056112202313137,
+      "p_min": 0.21948253072606008,
+      "positives": 10,
+      "upper": null
+     },
+     {
+      "bin": 5,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.23714488295654762,
+      "observed_rate": 0.15384615384615385,
+      "p_max": 0.2418285042247665,
+      "p_min": 0.23066831871318663,
+      "positives": 6,
+      "upper": null
+     },
+     {
+      "bin": 6,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.25643590671629823,
+      "observed_rate": 0.3076923076923077,
+      "p_max": 0.2714289513276966,
+      "p_min": 0.2421636121944847,
+      "positives": 12,
+      "upper": null
+     },
+     {
+      "bin": 7,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.2831095617547098,
+      "observed_rate": 0.28205128205128205,
+      "p_max": 0.292593461625322,
+      "p_min": 0.27264400694933977,
+      "positives": 11,
+      "upper": null
+     },
+     {
+      "bin": 8,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.3030362173158716,
+      "observed_rate": 0.2564102564102564,
+      "p_max": 0.3129569304406326,
+      "p_min": 0.29346318635741236,
+      "positives": 10,
+      "upper": null
+     },
+     {
+      "bin": 9,
+      "count": 39,
+      "lower": null,
+      "mean_predicted": 0.3253866723816474,
+      "observed_rate": 0.2564102564102564,
+      "p_max": 0.3425616138873789,
+      "p_min": 0.3131456020891789,
+      "positives": 10,
+      "upper": null
+     }
+    ],
+    "equal_count_bins": 10
+   },
+   "roc_auc": 0.5596626329299597,
+   "rows": 393
+  }
+ },
+ "environment": {
+  "numpy": "2.5.4",
+  "pandas": "3.1.0",
+  "python": "3.14.7",
+  "scipy": "1.18.1",
+  "sklearn": "1.9.1"
+ },
+ "games": 31,
+ "inputs_sha256": {
+  "output/foul-study/stage2/features_v5/locked/features/manifest.json": "5aac36cc990ffcd94abc64b12da34476ea4507ad18c709a4ac3a7b096b5159e5",
+  "output/foul-study/stage5/2025-26/analysis_O/result.json": "b37eedbc78649dcc6a12ab9411fb4bf245b67014e22bf318cb78d6122eb8cb0a",
+  "output/foul-study/stage5/2025-26/predictions.pkl": "3b262ed64720c3b89afdbd3dcc0d07223a27371bf44b62debdd5d33e130f3a9e",
+  "output/foul-study/stage5/2025-26/primary/result.json": "f07dad4fcb719c5298b2eb3caea876c93aa0c1ceb008bb7755a109fc7a95d3a0",
+  "output/foul-study/stage5/2025-26/secondary_metrics/result.json": "b486750bb067fb350d9f40493b8b801388a22eade36c059466fa53b131eca3f1",
+  "research/foul_predictors_2026_12_11/models/threshold.json": "edc471328a9da0ff206209a1990c7744b737845e60643506b4089a5fa1809d7b"
+ },
+ "label": "post hoc, NOT pre-registered: computed 2026-12-14 after the Stage 5 outcomes were seen; descriptive only; not a bar test; no bearing on the decision",
+ "locked_reads": [
+  {
+   "files_sha256": {
+    "2025-26.pkl": "dd0b635394954e7f74edb307b847121f4b02c765ca297c43fc4db1a407195ada"
+   },
+   "lock_evaluated": true,
+   "locked_seasons": [],
+   "phase_in_force": null,
+   "purpose": "stage5 posthoc_O (post hoc, not pre-registered): analysis O DeLong and end-game/other completions",
+   "seasons": [
+    "2025-26"
+   ],
+   "table": "features"
+  },
+  {
+   "files_sha256": {
+    "2020-21": "f33814f2511e395aabcba7c3d969fe2776768373e9154a0c24fd11dd9ff1b861",
+    "2021-22": "f36e800779c7f5e0541afd50a29e377d477498fb88d62e9119b5a69e63b95203",
+    "2022-23": "33e0dee29762c50e840c3ee0a56d38c5340d05b2b1bbbb93a655403346b6bde2",
+    "2023-24": "3a6eba5de2aa36389b4e2b8367a6c575f1dba0bb560fd1823dd9d2e4b126d213",
+    "2025-26": "4f7ce317eff550f9134f909322eda95960687d3dd1e6c585d2188dd7e022615a"
+   },
+   "lock_evaluated": true,
+   "locked_seasons": [],
+   "phase_in_force": null,
+   "purpose": "stage5 posthoc_O (post hoc, not pre-registered): analysis O DeLong and end-game/other completions",
+   "seasons": [
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24",
+    "2025-26"
+   ],
+   "table": null
+  }
+ ],
+ "other": {
+  "available": true,
+  "bar_rule_values": {
+   "base_rate": 0.16775324700142047,
+   "delta_interval_95": [
+    -0.006334367919222881,
+    -0.002368787475411247
+   ],
+   "delta_interval_99_5": [
+    -0.006979862995404988,
+    -0.0016304696838536725
+   ],
+   "delta_mean_log_loss": -0.004297919139428891,
+   "games": 31,
+   "level": 0.95,
+   "ll_base": 0.48622470234711085,
+   "ll_model": 0.4788343583194831,
+   "ll_reference": 0.483132277458912,
+   "p_value": 0.0009995002498750624,
+   "practical": false,
+   "practical_threshold": 0.02,
+   "reference_skill": 0.006360073589990467,
+   "reference_skill_interval_95": [
+    0.0025995541296171855,
+    0.009603036888378314
+   ],
+   "resamples": 2000,
+   "rng": "numpy.random.default_rng([20261211, 2, 1001]).integers(n_games, size=(resamples, n_games))",
+   "rows": 5547,
+   "season_index": [
+    2,
+    1001
+   ],
+   "seed": 20261211,
+   "share_ge_0": 0.0,
+   "share_le_0": 1.0,
+   "skill": 0.015199441723040663,
+   "skill_interval_95": [
+    0.009783729964489136,
+    0.02052725463713521
+   ],
+   "statistical": true,
+   "undeclared_descriptive": {
+    "keys": [
+     "skill_interval_95",
+     "reference_skill_interval_95"
+    ],
+    "note": "percentile interval of the McFadden skill over the same whole-game draws; fixed in code, not declared by the specification and not part of the bar (descriptive only)"
+   }
+  },
+  "model": {
+   "base_log_loss": 0.48622470234711085,
+   "base_rate": 0.16775324700142047,
+   "brier": 0.1516021278360729,
+   "brier_skill": 0.013549936697142995,
+   "calibration": {
+    "intercept": 0.15461573319841904,
+    "slope": 1.170394688141677,
+    "slope_fit_intercept": 0.42429853270320245
+   },
+   "classification": {
+    "accuracy": 0.4442040742743826,
+    "confusion_matrix": [
+     [
+      1712,
+      2787
+     ],
+     [
+      296,
+      752
+     ]
+    ],
+    "f1": 0.32788314802703294,
+    "fn": 296,
+    "fp": 2787,
+    "precision": 0.21248940378638034,
+    "predicted_positive_rate": 0.6380025238867857,
+    "recall": 0.7175572519083969,
+    "rows": 5547,
+    "specificity": 0.38052900644587684,
+    "threshold": 0.15593371030446115,
+    "tn": 1712,
+    "tp": 752
+   },
+   "log_loss": 0.4788343583194831,
+   "mcfadden": 0.015199441723040663,
+   "positives": 1048,
+   "pr_auc": 0.2412891677203854,
+   "pr_auc_lift": 1.2771288295276504,
+   "prevalence": 0.18893095366864973,
+   "reliability": {
+    "equal_count": [
+     {
+      "bin": 0,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.09697709082943035,
+      "observed_rate": 0.08828828828828829,
+      "p_max": 0.12014882272699512,
+      "p_min": 0.01655790849354359,
+      "positives": 49,
+      "upper": null
+     },
+     {
+      "bin": 1,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.1296275716043928,
+      "observed_rate": 0.16396396396396395,
+      "p_max": 0.13790137914106115,
+      "p_min": 0.12018166564830292,
+      "positives": 91,
+      "upper": null
+     },
+     {
+      "bin": 2,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.14412744136155947,
+      "observed_rate": 0.17477477477477477,
+      "p_max": 0.14984492109914743,
+      "p_min": 0.13791793851407422,
+      "positives": 97,
+      "upper": null
+     },
+     {
+      "bin": 3,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.15481400341604398,
+      "observed_rate": 0.16216216216216217,
+      "p_max": 0.15953844625003585,
+      "p_min": 0.1498676568275381,
+      "positives": 90,
+      "upper": null
+     },
+     {
+      "bin": 4,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.16405265488930887,
+      "observed_rate": 0.1891891891891892,
+      "p_max": 0.16847714107291395,
+      "p_min": 0.15954954560205636,
+      "positives": 105,
+      "upper": null
+     },
+     {
+      "bin": 5,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.17261713888232866,
+      "observed_rate": 0.1873873873873874,
+      "p_max": 0.177409913196806,
+      "p_min": 0.1684779185062281,
+      "positives": 104,
+      "upper": null
+     },
+     {
+      "bin": 6,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.18173740942612482,
+      "observed_rate": 0.2,
+      "p_max": 0.1860942776904719,
+      "p_min": 0.17741466913852985,
+      "positives": 111,
+      "upper": null
+     },
+     {
+      "bin": 7,
+      "count": 554,
+      "lower": null,
+      "mean_predicted": 0.19131116374616916,
+      "observed_rate": 0.18953068592057762,
+      "p_max": 0.1967181604446164,
+      "p_min": 0.18612468223865988,
+      "positives": 105,
+      "upper": null
+     },
+     {
+      "bin": 8,
+      "count": 554,
+      "lower": null,
+      "mean_predicted": 0.20324697170307018,
+      "observed_rate": 0.26173285198555957,
+      "p_max": 0.2104748839075516,
+      "p_min": 0.19672954664258657,
+      "positives": 145,
+      "upper": null
+     },
+     {
+      "bin": 9,
+      "count": 554,
+      "lower": null,
+      "mean_predicted": 0.22765742272553974,
+      "observed_rate": 0.27256317689530685,
+      "p_max": 0.42996504836294724,
+      "p_min": 0.21048676304427752,
+      "positives": 151,
+      "upper": null
+     }
+    ],
+    "equal_count_bins": 10
+   },
+   "roc_auc": 0.5834193009812189,
+   "rows": 5547
+  },
+  "paired_auc": {
+   "auc_model": 0.5834193009812189,
+   "auc_model_interval_95": [
+    0.5658291485252085,
+    0.6012506001524577
+   ],
+   "auc_reference": 0.5463109698677738,
+   "auc_reference_interval_95": [
+    0.5300165090362914,
+    0.5607431414678512
+   ],
+   "estimate": 0.037108331113445026,
+   "games": 31,
+   "interval_95": [
+    0.021819182496448597,
+    0.05281605902523504
+   ],
+   "interval_99_5": [
+    0.01627118459005719,
+    0.059765863996195004
+   ],
+   "p_value": 0.0009995002498750624,
+   "p_value_rule": "two-sided: p = min(1, 2 * min(1 + #{d*_b <= 0}, 1 + #{d*_b >= 0}) / (B + 1)) over the B = 2000 bootstrap replicates d*_b of the paired statistic",
+   "resamples": 2000,
+   "rng": "numpy.random.default_rng([20261211, 2, 1001]).integers(n_games, size=(resamples, n_games))",
+   "rows": 5547,
+   "season_index": [
+    2,
+    1001
+   ],
+   "seed": 20261211,
+   "share_ge_0": 1.0,
+   "share_le_0": 0.0,
+   "undefined_resamples": 0
+  },
+  "reference": {
+   "base_log_loss": 0.48622470234711085,
+   "base_rate": 0.16775324700142047,
+   "brier": 0.15276103663259324,
+   "brier_skill": 0.0060091081348562225,
+   "calibration": {
+    "intercept": 0.10309256198104141,
+    "slope": 0.9590627346480639,
+    "slope_fit_intercept": 0.03962772529506242
+   },
+   "classification": {
+    "accuracy": 0.36974941409771045,
+    "confusion_matrix": [
+     [
+      1236,
+      3263
+     ],
+     [
+      233,
+      815
+     ]
+    ],
+    "f1": 0.3179867342957472,
+    "fn": 233,
+    "fp": 3263,
+    "precision": 0.1998528690534576,
+    "predicted_positive_rate": 0.7351721651343068,
+    "recall": 0.7776717557251909,
+    "rows": 5547,
+    "specificity": 0.27472771727050455,
+    "threshold": 0.15593371030446115,
+    "tn": 1236,
+    "tp": 815
+   },
+   "log_loss": 0.483132277458912,
+   "mcfadden": 0.006360073589990467,
+   "positives": 1048,
+   "pr_auc": 0.21908967860029627,
+   "pr_auc_lift": 1.1596282893090109,
+   "prevalence": 0.18893095366864973,
+   "reliability": {
+    "equal_count": [
+     {
+      "bin": 0,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.13299036763503364,
+      "observed_rate": 0.12792792792792793,
+      "p_max": 0.14122470210027313,
+      "p_min": 0.10332207483520964,
+      "positives": 71,
+      "upper": null
+     },
+     {
+      "bin": 1,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.1465392102010491,
+      "observed_rate": 0.17117117117117117,
+      "p_max": 0.15113157916149259,
+      "p_min": 0.14124352173050325,
+      "positives": 95,
+      "upper": null
+     },
+     {
+      "bin": 2,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.15482568568548624,
+      "observed_rate": 0.1873873873873874,
+      "p_max": 0.15816843203263803,
+      "p_min": 0.15114597971639632,
+      "positives": 104,
+      "upper": null
+     },
+     {
+      "bin": 3,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.16136193314455888,
+      "observed_rate": 0.17477477477477477,
+      "p_max": 0.16436045438650224,
+      "p_min": 0.1581779251662628,
+      "positives": 97,
+      "upper": null
+     },
+     {
+      "bin": 4,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.16740514179242375,
+      "observed_rate": 0.17297297297297298,
+      "p_max": 0.1706810358986644,
+      "p_min": 0.1643610169569111,
+      "positives": 96,
+      "upper": null
+     },
+     {
+      "bin": 5,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.174238219076322,
+      "observed_rate": 0.209009009009009,
+      "p_max": 0.17771389682245808,
+      "p_min": 0.17073758978698292,
+      "positives": 116,
+      "upper": null
+     },
+     {
+      "bin": 6,
+      "count": 555,
+      "lower": null,
+      "mean_predicted": 0.18187592953009857,
+      "observed_rate": 0.2126126126126126,
+      "p_max": 0.18638304428536523,
+      "p_min": 0.17773217209472725,
+      "positives": 118,
+      "upper": null
+     },
+     {
+      "bin": 7,
+      "count": 554,
+      "lower": null,
+      "mean_predicted": 0.19123766926763522,
+      "observed_rate": 0.18592057761732853,
+      "p_max": 0.19651536881426057,
+      "p_min": 0.18639085485067103,
+      "positives": 103,
+      "upper": null
+     },
+     {
+      "bin": 8,
+      "count": 554,
+      "lower": null,
+      "mean_predicted": 0.20329439062259333,
+      "observed_rate": 0.20938628158844766,
+      "p_max": 0.21109748630333836,
+      "p_min": 0.1965251801994938,
+      "positives": 116,
+      "upper": null
+     },
+     {
+      "bin": 9,
+      "count": 554,
+      "lower": null,
+      "mean_predicted": 0.22351290333853596,
+      "observed_rate": 0.23826714801444043,
+      "p_max": 0.25973413003685825,
+      "p_min": 0.21112218309831166,
+      "positives": 132,
+      "upper": null
+     }
+    ],
+    "equal_count_bins": 10
+   },
+   "roc_auc": 0.5463109698677738,
+   "rows": 5547
+  }
+ },
+ "rows": 5940,
+ "script": "research/foul_predictors_2026_12_11/stage5/posthoc_O.py",
+ "season": "2025-26",
+ "self_check": {
+  "reproduced": {
+   "analysis_O/result.json": {
+    "max_abs_diff": 0.0,
+    "mismatches": []
+   },
+   "secondary_metrics/result.json": {
+    "max_abs_diff": 0.0,
+    "mismatches": []
+   }
+  },
+  "rule": "the stored files were recomputed from the same inputs and functions first; every number had to match exactly"
+ }
+}

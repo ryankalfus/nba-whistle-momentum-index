@@ -563,9 +563,15 @@ def test_git_anchor_checks_the_manifest_at_the_tag_and_consumers_recheck_it(layo
     out = tmp_path / "paper.md"
     args = ["render-paper", "--bundle", str(resealed), "--output", str(out), "--repo", str(layout["repo"])]
     assert ingest.main(args) == 2 and not out.exists()
+    assert ingest.main(["verify", str(good), "--repo", str(layout["repo"])]) == 0
     fx.git(layout["repo"], "push", "-q", "origin", ":refs/tags/foul-spec-v1-freeze")
     args = ["render-paper", "--bundle", str(good), "--output", str(out), "--repo", str(layout["repo"])]
     assert ingest.main(args) == 2 and not out.exists()
+    # verify re-checks the anchor too (C5); the only opt-out is an explicit, printed reason.
+    assert ingest.main(["verify", str(good), "--repo", str(layout["repo"])]) == 2
+    assert ingest.main(["verify", str(good), "--repo", str(layout["repo"]), "--skip-anchor", " "]) == 2
+    assert ingest.main(["verify", str(good), "--repo", str(layout["repo"]), "--skip-anchor", "test clone"]) == 0
+    assert ingest.main(args + ["--skip-anchor", "not with --bundle"]) == 2
 
 
 def test_bar_values_next_to_a_threshold_keep_their_side():
