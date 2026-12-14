@@ -296,8 +296,21 @@ def fx(x, d=3, *, sign=False) -> str:
     return s.replace("-", MINUS)
 
 
+def fend(x, d=3) -> str:
+    """An interval end: a nonzero value is never printed as a rounded zero, so its side of 0 always shows (as the
+    paper, ingest_results.fend)."""
+    s = fx(x, d)
+    if x is None or x == 0 or float(s.replace(MINUS, "-")) != 0:
+        return s
+    for digits in range(d + 1, 16):
+        s = fx(x, digits)
+        if float(s.replace(MINUS, "-")) != 0:
+            return s
+    return repr(x).replace("-", MINUS)
+
+
 def fci(c, d=3) -> str:
-    return DASH if c is None else f"[{fx(c[0], d)}, {fx(c[1], d)}]"
+    return DASH if c is None else f"[{fend(c[0], d)}, {fend(c[1], d)}]"
 
 
 def fp(x) -> str:
@@ -320,7 +333,7 @@ def fedge(x, d, edge, *, below) -> str:
 
 
 def fci_bar(c, d=5) -> str:
-    return DASH if c is None else f"[{fx(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
+    return DASH if c is None else f"[{fend(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
 
 
 def fint(n) -> str:
@@ -973,6 +986,25 @@ def withheld_notes(out, what="") -> str:
     return "".join(withheld_html(f"{season}{what}", why) for season, why in out.items())
 
 
+ERA_NOTE = ("The rule-era indicators (era_2021, era_2022, era_2024b) are constant on every test row: their attributions "
+            "are a level the model learned from training rows, not information that separates test possessions.")
+
+
+def limits_html(F) -> str:
+    """The limits a reader needs next to the decision (paper Section 7.4)."""
+    last = F["test"][-1]
+    unseen = "the prospective season" if F["sample"] else "2026-27"  # a sample page carries no real season label
+    return ('<p class="note" role="note"><b>Limits.</b> Both test seasons had earlier, recorded exposure before this '
+            "study scored them (earlier project analyses, and season-level foul rates and aggregate playoff foul "
+            "counts seen during this study; paper Section 7.4, item 1). The bar and the specification were fixed before "
+            f"scoring, but these are not untouched data: {unseen} is the only unseen season, and it is the "
+            "pre-registered prospective test. Every interval is a whole-game bootstrap interval conditional on the "
+            "fitted models (refit noise is not included). Only analysis A has a declared multiplicity correction (Holm); "
+            "the other intervals are per contrast and unadjusted, so a few will exclude zero by chance. Training crews "
+            f"are almost all pre-game assignments, while {esc(last)} crews are measured from play-by-play (recorded "
+            f"calls). {ERA_NOTE}</p>")
+
+
 def hero(R, F, C) -> str:
     rows, dec = F["rows"], F["decision"]
     meta = R["meta"]
@@ -984,7 +1016,8 @@ def hero(R, F, C) -> str:
            f"possession start predicts a called defensive foul. Each test season (regular season plus playoffs) was "
            f"scored once by the frozen model. The model predicts recorded calls, not whether a call was correct.</p>",
            coverage_html(F),
-           f'<p class="badge">Decision: {esc(DECISION_NAMES[dec])}</p>']
+           f'<p class="badge">Decision: {esc(DECISION_NAMES[dec])}</p>',
+           limits_html(F)]
     out += [withheld_html(f"{s['season']} comparison", s["withheld"]) for s in rows if s["withheld"]]
     if dec == WITHHELD:
         out.append('<p class="note">Withheld is not one of the four decision categories. The other season\'s '
@@ -1076,7 +1109,8 @@ def sec_models(R, F, C) -> str:
         ("Configuration", esc(cfg_txt or DASH)),
         ("Iterations (from tuning fold)", esc(fint(m.get("best_iteration")))),
         ("Tuning fold", esc(m.get("tuning_season", DASH))),
-        ("Tuning log loss", esc(fx(num(m.get("tuning_logloss"), "model.tuning_logloss", none=True), 5))),
+        *([("Tuning log loss", esc(fx(num(m.get("tuning_logloss"), "model.tuning_logloss"), 5)))]
+          if m.get("tuning_logloss") is not None else []),
         ("Tuning calibration slope", esc(fx(num(m.get("tuning_calibration_slope"), "model.tuning_calibration_slope", none=True), 3))),
         ("Platt scaling applied", "Yes" if m.get("platt_applied") else "No"),
     ]
@@ -1359,13 +1393,15 @@ def sec_attribution(R, F, C) -> str:
     if feats:
         body += forest(feats, d=4, bars=True, label="Mean absolute SHAP",
                        caption=f"Exact TreeSHAP on the main booster's raw log-odds, on {esc(n_shap)}, additivity checked. "
-                               "Attribution describes the model, not causes.")
+                               "Attribution describes the model, not causes."
+                               + (f" {ERA_NOTE}" if any(str(r.get("label", "")).startswith("era_") for r in feats) else ""))
     body += "<h3>Interaction strength</h3>" + withheld_notes(int_out, " SHAP interaction values")
     if pairs:
         body += forest(pairs, d=4, bars=True, label="SHAP interaction pairs",
                        caption=f"Mean over the interaction sample ({esc(n_int)}) of |Φ<sub>jk</sub> + Φ<sub>kj</sub>| (the "
                                "pair's total interaction), log-odds scale. The five named pairs come first and are reported "
-                               f"whatever their size; then the top {SHAP_TOP_PAIRS} other pairs per season.")
+                               f"whatever their size; then the top {SHAP_TOP_PAIRS} other pairs per season."
+                               + (f" {ERA_NOTE}" if any("era_" in str(r.get("label", "")) for r in pairs) else ""))
     panels, tabs = [], []
     for f in R["pdp"].get("features", []) if len(pdp_out) == len(F["test"]) else items(need(R["pdp"], "features", "pdp"), "pdp.features"):
         name = text(need(f, "feature", "pdp.features[]"), "pdp.features[].feature")
@@ -1415,7 +1451,7 @@ def sec_types(R, F, C) -> str:
                            "probabilities. Skill uses each target's own pooled training base rate.")
             + f'<div class="cols">{"".join(lists)}</div>'
             + '<p class="note">Top features: mean |SHAP| on the D sample under its additivity check; withheld if the '
-              "check fails.</p>"
+              "check fails." + (f" {ERA_NOTE}" if "<li>era_" in "".join(lists) else "") + "</p>"
             + numbers(table(["Target", "Season", "McFadden", "ROC AUC", "Recorded rate"], trows, stack=True)))
     return section("types", "Shooting and non-shooting fouls", "Analysis H. Secondary targets: shooting fouls and non-shooting fouls, beside any defensive foul.", body, F)
 
@@ -1627,16 +1663,22 @@ def sec_referees(R, F, C) -> str:
                        caption="Main model refit with the play-by-play crew columns (current game and history) in place "
                                "of the metadata crew columns (the official pre-game assignment), minus the main model; "
                                "paired, primary draw matrix.")
-    title = "Referees"
+    share_txt = []
     if shares:
         lo_s, hi_s = pct(min(shares), 0), pct(max(shares), 0)
-        title = (f"Officials' share of between-game variance: about {lo_s} (point estimate)" if lo_s == hi_s
-                 else f"Officials' share of between-game variance: {lo_s} to {hi_s} (point estimates)")
-        if bound_rows:
-            title += f"; not identified for {len(bound_rows)} fit set{'s' if len(bound_rows) > 1 else ''}"
-    elif bound_rows:
-        title = "Referees: the officials' share is not identified (a variance component at its lower bound)"
-    return section("referees", title, "Analysis J. How much recorded-call variation follows the assigned officials. This measures association with recorded calls, not referee intent or accuracy.", body, F)
+        share_txt.append(f"Officials' share of between-game variance where identified: about {lo_s} (point estimate)"
+                         if lo_s == hi_s else
+                         f"Officials' share of between-game variance where identified: {lo_s} to {hi_s} (point estimates)")
+    if bound_rows:
+        share_txt.append(f"the officials' share is not identified for {len(bound_rows)} fit "
+                         f"set{'s' if len(bound_rows) > 1 else ''} (a variance component at its lower bound)")
+    if share_txt:
+        body = f'<p class="note">{esc("; ".join(share_txt))}.</p>' + body
+    return section("referees", "Referees: variance components and crew features",
+                   "Analysis J. How much recorded-call variation follows the officials in the game metadata (pre-game "
+                   "assignments; crews measured from play-by-play where no assignment exists, as in all of the last "
+                   "test season). This measures association with recorded calls, not referee intent or accuracy.",
+                   body, F)
 
 
 def sec_crowd(R, F, C) -> str:
@@ -1794,7 +1836,9 @@ def sec_learning(R, F, C) -> str:
     test_x = [(ev, extra[(ev, LC_MULTIPLES[0])]) for ev in F["test"] if (ev, LC_MULTIPLES[0]) in extra]
     title = "Learning curve (descriptive)"
     if test_x:
-        title += f": skill extrapolated to {fx(LC_MULTIPLES[0], 0)}× the training data, " + ", ".join(f"{fx(v, 3)} on {ev}" for ev, v in test_x)
+        title += (f": skill extrapolated to {fx(LC_MULTIPLES[0], 0)}× the training data, "
+                  + ", ".join(f"{fedge(v, 4, BAR_MCFADDEN, below=False)} on {ev}" for ev, v in test_x)
+                  + (f" (below {fx(BAR_MCFADDEN, 2)})" if all(v < BAR_MCFADDEN for _, v in test_x) else ""))
     return section("learning", title, "Analysis M. The main configuration retrained on random subsets of training games; does more data still help?", body, F)
 
 
@@ -2016,7 +2060,9 @@ def render(R, *, input_bytes: bytes, template: str, repo: Path | None = None, te
     sample = F["sample"]
     strip = (f'<p class="strip" role="note">{SAMPLE_LABEL}. <span>Every number on this page is synthetic placeholder data '
              "used to test the template.</span></p>") if sample else ""
-    footer = ("<p>Retrospective held-out evaluation. The models predict recorded calls from information available at "
+    footer = ("<p>Retrospective held-out evaluation on previously exposed test seasons; "
+              f"{'the prospective season' if sample else '2026-27'} is the only unseen, "
+              "pre-registered prospective test. The models predict recorded calls from information available at "
               "possession start; associations here do not establish call correctness, referee intent or causes. "
               "Reconstruction quality rests on automated evidence: parser and cross-feed agreement, the v7/v8 "
               "equivalence, the team-foul cross-check, lineup audits and leakage tests; the independent replay above "
@@ -2124,6 +2170,15 @@ def self_test() -> int:
     checks.append(("no unfilled placeholder", "{{" not in page))
     checks.append(("no banned wording in template", not BANNED.search(template)))
     checks.append(("sample page shows no real season label", not REAL_SEASON.search(re.sub(r"<[^>]+>", " ", page))))
+    checks.append(("no external request (system fonts only)", "https://" not in template and "@import" not in template
+                   and "<link" not in template))
+    checks.append(("forest rows share the figure's columns (subgrid)", "grid-template-columns:subgrid" in template
+                   and ".fp>*{grid-column:1/-1}" in template))
+    top = page.split("<h1>", 1)[1].split('<section class="band"', 1)[0]
+    checks.append(("limits next to the decision", "<b>Limits.</b>" in top and "only unseen season" in top
+                   and "unadjusted" in top))
+    checks.append(("interval ends never print as a rounded zero", fci([-7.857e-07, 0.5], 5) == "[−0.000001, 0.50000]"
+                   and fci([-0.00019, 2.99e-06], 5) == "[−0.00019, 0.000003]" and fci([0.0, 1.0], 3) == "[0.000, 1.000]"))
     checks.append(("all eleven groups, nine added groups, five declared pairs and ten models shown",
                    all(g in page for g in MAIN_GROUPS) and all(" × ".join(p) in page for p in DECLARED_PAIRS)
                    and all(esc(MODELS[m][1]) in page for m in MODELS)))

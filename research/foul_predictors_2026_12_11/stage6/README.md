@@ -26,9 +26,9 @@ PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/inges
     --metadata research/foul_sources_2026_12_11/game_metadata.csv \
     --output research/foul_predictors_2026_12_11/stage6/results_bundle \
     [--repo <checkout>] [--ledger-ref refs/remotes/origin/main]
-ingest_results.py verify <bundle directory>
+ingest_results.py verify <bundle directory> [--repo <checkout>] [--skip-anchor REASON]
 ingest_results.py render-paper --bundle research/foul_predictors_2026_12_11/stage6/results_bundle --in-place
-ingest_results.py render-paper --check     # blocks current: placeholders, or the bundle the paper names
+ingest_results.py render-paper --check [--skip-anchor REASON]   # blocks current: placeholders, or the bundle the paper names
 ```
 
 **Inputs** (all paths on the command line; nothing is guessed): the committed results ledger
@@ -97,7 +97,10 @@ sha256 before it is unpickled) each re-check `SHA256SUMS` and, for a study bundl
 (`freeze_anchor.verify`, in `--repo`), and read nothing else. `render-paper --in-place` needs the bundle inside this
 repository: it is committed with the paper, and every block names its path and `results.json` sha256.
 `render-paper --check` and `tests/v2/test_foul_results_ingest.py` re-render the blocks from the bundle the paper
-names (placeholders while it names none), so the results commit keeps the test unchanged.
+names (placeholders while it names none), so the results commit keeps the test unchanged. `verify` and
+`render-paper --check` also re-check the git anchor of a study bundle (since the 2026-12-14 UTC review fix C5); an
+explicit `--skip-anchor REASON`, printed, is the only opt-out (for a clone without the freeze tag). The offline tests
+call `expected_paper`, which does not check the anchor.
 
 **Synthetic dry runs.** `--synthetic` (a synthetic Stage 5 layout only) replaces every season label by `Test A`,
 `Test B` and `Training season N`, marks the results as a sample and reads no metadata. `render-paper` refuses to write
@@ -124,4 +127,7 @@ PYTHONPATH=src .venv/bin/python research/foul_predictors_2026_12_11/stage6/inges
 It verified 47 inputs and passed all eight check groups (`bundle.checks`), the git anchor included (tag at `2fd449d`
 locally and on origin, the manifest equal to the tag's, the ledger equal to `origin/main`'s at `dda8322`). No step was
 failed, withheld or aborted; the replay agreement is *reproduced*. `ingest_results.py verify` and
-`render-paper --check` pass on the committed bundle. The ingest code was not changed for this run.
+`render-paper --check` pass on the committed bundle. The ingest code was not changed for this run; the bundle records
+the script that made it (`ingest_script_sha256` `f3cb5539…`). Later changes (2026-12-14 UTC review fixes) touch only the
+paper renderer's number format, the `verify`/`--check` anchor re-check and documentation, not the bundle-building code,
+so the committed bundle stands without a new ingest.

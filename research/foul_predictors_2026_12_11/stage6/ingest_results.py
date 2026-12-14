@@ -8,7 +8,7 @@ hashes the bundle records). Every number in them is therefore inserted mechanica
     ingest_results.py ingest --ledger results/scoring_ledger.json --manifest freeze/freeze_manifest.json \\
         --season 2024-25=<runner dir> --season 2025-26=<runner dir> --decision <decision dir> \\
         --replay 2024-25=<replay dir> --replay 2025-26=<replay dir> --metadata game_metadata.csv --output <new dir>
-    ingest_results.py verify <bundle dir>
+    ingest_results.py verify <bundle dir> [--repo R] [--skip-anchor REASON]
     ingest_results.py render-paper [--bundle <bundle dir>] [--paper docs/paper/FOUL_PAPER.md] (--in-place | --output P | --check)
 
 Inputs are the files the Stage 5 runner (``whistle_research.foul_runner``), ``foul_runner --decide`` and the
@@ -38,8 +38,11 @@ command line, never guessed. **Fail closed.** The ingest refuses (exit 2, nothin
 - (study bundles, not ``--synthetic``) the git anchor (``freeze_anchor.py``) in ``--repo`` (default: this checkout):
   the freeze tag is at the ledger's tag commit locally and on origin, the manifest given is byte for byte the manifest
   committed at the tag, and the ledger given is byte for byte the ledger committed at ``--ledger-ref`` (default
-  ``refs/remotes/origin/main``), a commit reachable from ``refs/remotes/origin/main``. ``render-paper``, the results
-  artifact and the explorer re-run these checks from the bundle's ``anchor`` record before using a study bundle.
+  ``refs/remotes/origin/main``), a commit reachable from ``refs/remotes/origin/main``. ``verify``, ``render-paper``
+  (with ``--bundle``, and ``--check`` on the bundle the paper names), the results artifact and the explorer re-run
+  these checks from the bundle's ``anchor`` record before using a study bundle. Only ``verify`` and
+  ``render-paper --check`` accept ``--skip-anchor REASON`` (for a clone without the freeze tag); the reason is printed.
+  ``expected_paper``, which the offline tests call, does not check the anchor.
 
 The declared training and tuning seasons are ``foul_spec``'s constants, never the manifest's own values.
 
@@ -1538,8 +1541,20 @@ def fx(x, d=4, *, sign=False) -> str:
     return s.replace("-", MINUS)
 
 
+def fend(x, d=5) -> str:
+    """An interval end: a nonzero value is never printed as a rounded zero, so its side of 0 always shows."""
+    s = fx(x, d)
+    if x is None or x == 0 or float(s.replace(MINUS, "-")) != 0:
+        return s
+    for digits in range(d + 1, 16):
+        s = fx(x, digits)
+        if float(s.replace(MINUS, "-")) != 0:
+            return s
+    return repr(x).replace("-", MINUS)
+
+
 def fci(c, d=5) -> str:
-    return "—" if not c else f"[{fx(c[0], d)}, {fx(c[1], d)}]"
+    return "—" if not c else f"[{fend(c[0], d)}, {fend(c[1], d)}]"
 
 
 def fint(n) -> str:
@@ -1583,7 +1598,7 @@ def fedge(x, d, edge, *, below) -> str:
 
 def fci_bar(c, d=5) -> str:
     """The bar's 95% interval; its upper end is printed on the right side of 0."""
-    return "—" if not c else f"[{fx(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
+    return "—" if not c else f"[{fend(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
 
 
 # Paper block -> the section key of meta.withheld_* / bundle.withheld (the results artifact's section ids).
@@ -1931,7 +1946,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
                 share_notes.append(r["share_note"])
             hi = r["s_official_ci95"][1] if r.get("s_official_ci95") else None
             ci_txt = "—" if not r.get("s_official_ci95") else \
-                f"[{fx(r['s_official_ci95'][0], 4)}, {fx(hi, 4) if hi is not None else 'unbounded'}]"
+                f"[{fend(r['s_official_ci95'][0], 4)}, {fend(hi, 4) if hi is not None else 'unbounded'}]"
             rows.append([r["sample"], r["source"], fx(so, 4) + (" (bound)" if r.get("official_at_lower_bound") else ""),
                          ci_txt, fx(sg, 4) + (" (bound)" if r.get("game_at_lower_bound") else ""), share_txt,
                          fint(r.get("games")), fint(r.get("officials")), fint(r.get("games_unknown_crew"))])
@@ -2127,13 +2142,12 @@ def paper_source(text: str) -> dict | None:
     return {"path": path, "sha256": sha}
 
 
-def expected_paper(text: str, root: Path = REPO) -> str:
-    """The paper as ``render-paper`` would write it from its own committed state: placeholders when no block names a
-    bundle, otherwise every block rendered from the bundle the paper names (which must exist under ``root``, verify,
-    and have the named ``results.json`` sha256). The git anchor is checked when the bundle is rendered in."""
+def named_bundle(text: str, root: Path = REPO) -> tuple:
+    """(source, results) of the bundle the paper names, or (None, None) while its blocks hold placeholders. The bundle
+    must exist under ``root``, verify, have the named ``results.json`` sha256 and not be a sample."""
     source = paper_source(text)
     if source is None:
-        return render_paper(text, paper_blocks(None))
+        return None, None
     directory = (Path(root) / source["path"]).resolve()
     if Path(source["path"]).is_absolute() or not directory.is_relative_to(Path(root).resolve()):
         raise IngestError(f"the paper names a bundle outside the repository: {source['path']}")
@@ -2142,7 +2156,32 @@ def expected_paper(text: str, root: Path = REPO) -> str:
         raise IngestError(f"the bundle {source['path']} has another results.json sha256 than the paper names")
     if results["meta"]["sample"]:
         raise IngestError("the paper names a sample (synthetic) bundle")
+    return source, results
+
+
+def expected_paper(text: str, root: Path = REPO) -> str:
+    """The paper as ``render-paper`` would write it from its own committed state: placeholders when no block names a
+    bundle, otherwise every block rendered from the bundle the paper names (``named_bundle``). This function does not
+    check the git anchor (the offline tests call it); the ``render-paper --check`` command does, unless
+    ``--skip-anchor`` gives a reason."""
+    source, results = named_bundle(text, root)
     return render_paper(text, paper_blocks(results, source=source))
+
+
+def check_anchor(results, repo, skip_reason) -> str:
+    """The git anchor of a study bundle, re-checked by ``verify`` and ``render-paper --check``; an explicit, printed
+    ``--skip-anchor`` reason (for example a CI clone without the freeze tag) is the only opt-out."""
+    if not results or (results.get("bundle") or {}).get("kind") != "study":
+        return "git anchor: not applicable (no study bundle)"
+    if skip_reason is not None:
+        if not skip_reason.strip():
+            raise IngestError("--skip-anchor needs a reason")
+        return f"git anchor: NOT CHECKED (--skip-anchor: {skip_reason.strip()})"
+    try:
+        ANCHOR.check_study_bundle(results, repo)
+    except ANCHOR.AnchorError as exc:
+        raise IngestError(f"git anchor: {exc}") from exc
+    return "git anchor: ok"
 
 
 def bundle_source(directory: Path, data: bytes, *, in_repo: bool) -> dict:
@@ -2190,8 +2229,10 @@ def main(argv=None) -> int:
     p.add_argument("--repo", type=Path, default=REPO, help="git checkout holding the freeze tag and origin/main")
     p.add_argument("--ledger-ref", default=ANCHOR.MAIN_REF,
                    help="commit whose committed results ledger must equal --ledger (default: origin/main)")
-    v = sub.add_parser("verify", help="check a bundle's SHA256SUMS and schema")
+    v = sub.add_parser("verify", help="check a bundle's SHA256SUMS, schema and (study bundle) git anchor")
     v.add_argument("bundle", type=Path)
+    v.add_argument("--repo", type=Path, default=REPO, help="git checkout for the study bundle's git anchor")
+    v.add_argument("--skip-anchor", metavar="REASON", help="do not check the git anchor (printed with the reason)")
     r = sub.add_parser("render-paper", help="fill the paper's generated blocks")
     r.add_argument("--bundle", type=Path, help="results bundle (omit for placeholders, or with --check for the bundle "
                                                "the paper names)")
@@ -2201,6 +2242,8 @@ def main(argv=None) -> int:
     mode.add_argument("--in-place", action="store_true")
     mode.add_argument("--output", type=Path)
     mode.add_argument("--check", action="store_true", help="exit 1 if the paper's blocks are not current")
+    r.add_argument("--skip-anchor", metavar="REASON", help="with --check and no --bundle: do not check the named "
+                                                           "bundle's git anchor (printed with the reason)")
     args = parser.parse_args(argv)
     try:
         if args.command == "ingest":
@@ -2218,12 +2261,17 @@ def main(argv=None) -> int:
             return 0
         if args.command == "verify":
             _, results = verify_bundle(args.bundle)
+            anchor = check_anchor(results, args.repo, args.skip_anchor)
             print(f"ok: {RESULTS_FILE} matches {SUMS_FILE}; decision {results['bar']['decision']}; "
-                  f"{'sample' if results['meta']['sample'] else 'study'} bundle")
+                  f"{'sample' if results['meta']['sample'] else 'study'} bundle; {anchor}")
             return 0
+        if args.skip_anchor is not None and not (args.check and args.bundle is None):
+            raise IngestError("--skip-anchor applies only to render-paper --check without --bundle")
         text = args.paper.read_text(encoding="utf-8")
         if args.check and args.bundle is None:   # the paper's own state: placeholders, or the bundle it names
-            rendered = expected_paper(text)
+            source, results = named_bundle(text)
+            print(check_anchor(results, args.repo, args.skip_anchor))
+            rendered = render_paper(text, paper_blocks(results, source=source))
         else:
             results, source = None, None
             if args.bundle is not None:

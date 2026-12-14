@@ -15,7 +15,7 @@ LEGACY_LINT = [
     "tests/test_wmi_validation.py",
 ]
 # Committed study scripts outside src/ that the freeze manifest does not bind.
-STUDY_LINT = ["research/foul_predictors_2026_12_11/stage5/posthoc_O.py"]
+STUDY_LINT = ["research/foul_predictors_2026_12_11/stage5/posthoc_O.py", "research/foul_predictors_2026_12_11/stage6"]
 
 
 def run(command: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None) -> None:

@@ -90,7 +90,7 @@ The page also records the sha256 of the results file, the template and the build
 - The page uses the explorer's own type and colours: Barlow Condensed, IBM Plex Sans, and a navy band. Series colours are the dataviz reference slots 1–3. These passed `validate_palette.js` against all pairs on white, `#0c1724` and `#142a43`. Light mode gives a contrast WARN for slots 2–3, so every chart also prints its values as text or in a table view.
 - Marker shape carries season identity too (circle, square, diamond), so colour is never the only cue.
 - The charts are HTML rows positioned by percentage, plus SVG with `preserveAspectRatio="none"` and non-scaling strokes. Text is never scaled. Narrow containers switch layout through container queries.
-- The page has no script library. Its only external request is the Google Fonts stylesheet, which the artifact CSP allows, and system fonts take over if that fails. All input text is HTML-escaped.
+- The page has no script library and makes no external request: it uses system fonts (no web fonts), so opening it sends nothing to a third party. All input text is HTML-escaped.
 - A sample page carries a full-width "SAMPLE — NOT RESULTS" strip, the same label in the hero and on every section and in the footer, and "Sample" in the page title.
 - The sample stamp and strip use a soft red (`#f6c9c4`), not amber, so the navy hero does not pair with amber (the artifact guide's leave-out list).
 - Withheld results (a test season's comparison, a section, a model, SHAP for a season) show "Withheld" with the reason in a muted, left-ruled note; they are never drawn as a mark or printed as zero.

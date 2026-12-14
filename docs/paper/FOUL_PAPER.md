@@ -2,7 +2,7 @@
 
 Ryan Kalfus
 
-**Draft, revised 2026-12-13.** Study `foul-predictor-v1` (plan: `docs/FOUL_PREDICTOR_PLAN.pdf`). The binding text is
+**Draft, revised 2026-12-14 UTC (2026-12-13 US Eastern).** Study `foul-predictor-v1` (plan: `docs/FOUL_PREDICTOR_PLAN.pdf`). The binding text is
 the pre-registration `docs/FOUL_PREDICTOR_SPEC.md` as amended by `foul-predictor-v1.1` (`spec_sha256` `520b5efd…726cd`;
 first pushed as `foul-predictor-v1` on 2026-12-11 with `cf3a680e…7819`) and the feature contract
 `docs/FOUL_FEATURES.md`. The Data and Methods sections follow them and the frozen Stage 4 code (`foul_model`,
@@ -12,8 +12,8 @@ the specification governs.
 **Status: frozen, scored once, decided.**
 - **Freeze.** The freeze commit `2fd449d` (freeze manifest
   `research/foul_predictors_2026_12_11/freeze/freeze_manifest.json`, sha256 `2eb17af6…0e27`) was tagged
-  `foul-spec-v1-freeze` and pushed on 2026-12-13 (US Eastern; 2026-12-14 00:13 UTC). Nothing the freeze binds has
-  changed since.
+  `foul-spec-v1-freeze` and pushed on 2026-12-14 at 00:13 UTC (2026-12-13 US Eastern). Nothing the freeze binds has
+  changed since. Freeze and Stage 5 times in this paper are UTC, as in the results ledger.
 - **Scoring.** The frozen runner scored each test season once, from a clean checkout of the tag: 2024-25 (receipt
   `c46ac659…`) and 2025-26 (receipt `6cd94b4f…`). Every step completed; none failed or was withheld. The results ledger
   on `main` (`dda8322`) holds one started and one completed scoring per season and one decision.
@@ -25,10 +25,15 @@ the specification governs.
   results bundle `research/foul_predictors_2026_12_11/stage6/results_bundle` (`results.json` sha256 `a34d209b…4bb14`)
   by `ingest_results.py render-paper` (Section 4.13). The text quotes those numbers. A number outside the generated
   tables comes from a runner result file whose sha256 the bundle lists (named where it is used), or is arithmetic on
-  bundle values and labelled as such.
+  bundle values and labelled as such. The one exception is the labelled post hoc completion of analysis O in Section
+  6.14, quoted from `research/foul_predictors_2026_12_11/stage5/posthoc_O.json` (sha256 pinned in that directory's
+  `records.json`).
 - **Still open.** Table 9 (the `plan-stage5-v1` results) is filled from that run's existing report with the owner's
   approval (Section 5.4). Figures 1-10 are described, not drawn here; the results artifact
   (`stage6/artifact/build_artifact.py --bundle`) draws the result figures from the same bundle.
+- **Release.** This draft, the results bundle and the Stage 5 records are committed to the public repository but not
+  released on the project site: the root `_config.yml` keeps them out of the GitHub Pages build until the owner
+  decides.
 
 These are retrospective held-out evaluations of **recorded** calls in two seasons with declared earlier exposure
 (Section 3.7). They say nothing about whether any call was correct, about referees' intent, or about causes. The
@@ -39,7 +44,9 @@ Marker used in this draft:
   test-season blocks (`<!-- BEGIN GENERATED: … -->`) are written by `render-paper`, never by hand.
 
 Outcome lock: phase 2 lifted at the freeze tag. The test seasons' targets were read through `foul_lock.load_targets`
-by the frozen runner and the replay, and afterwards by the read-only verification review. This draft holds no
+by the frozen runner and the replay, afterwards by the read-only verification review, and once more by the labelled
+post hoc completion of analysis O (`stage5/posthoc_O.py`: the 2025-26 features and the training and 2025-26 targets;
+Section 6.14). This draft holds no
 possession-level outcome. Development-season results (2020-21, 2021-22) and the Stage 4 tuning-fold results on 2023-24
 (Section 6.2) are labelled as such; 2023-24 is a training season of the final model, so tuning-fold results are not
 held-out evidence.
@@ -67,8 +74,8 @@ below the bar*: a reliable gain over the reference, smaller than the practical t
 reproduced both seasons exactly. Removing the game clock and score, the team-foul and bonus state, how the possession
 started, or the prior foul rates of the players on the floor worsened held-out log loss in both seasons. Skill was
 about 0.10 in the last three minutes of the fourth quarter and overtime and about 0.01 elsewhere. Non-shooting fouls
-were more predictable than shooting fouls. Referee-crew and schedule features added no unique information, and in
-2025-26 they made predictions worse.
+were more predictable than shooting fouls. Referee-crew features and the schedule and rule-era group added no unique
+information, and in 2025-26 they made predictions worse.
 
 **Limits.** Recorded calls only, information at possession start only, two previously exposed test seasons, and
 associations rather than causes.
@@ -121,8 +128,8 @@ was correct, and it says nothing about a referee's intent. Every association rep
 
 ### 1.3 Contributions
 
-1. **A possession-level foul-prediction model from play-by-play alone.** It is evaluated once, on whole held-out
-   seasons, against a bar fixed before this study read any test-season outcome (both test seasons had earlier,
+1. **A possession-level foul-prediction model from play-by-play alone.** It is evaluated once, on whole-season splits
+   of quality-filtered games, against a bar fixed before this study read any test-season outcome (both test seasons had earlier,
    declared exposure; Section 3.7). The closest published benchmark (Guan & Zhou, 2026)
    uses tracking data and a different unit. Its context-only model is weak; adding player positions during the play
    makes it strong. We measure what is achievable before the play starts.
@@ -617,8 +624,8 @@ are regular season and playoffs; play-in games are in no archive. Rows are sorte
 | Model training (final fit; base rate) | 2020-21 to 2023-24, RS + PO | 3,174 | 627,964 | 2020-21 and 2021-22: development seasons; 2022-23 and 2023-24: outcomes seen in earlier project analyses, including `plan-stage5-v1` |
 | Tuning fold: fit | 2020-21 to 2022-23, RS + PO | 2,307 | 457,181 | as above |
 | Tuning fold: evaluate | 2023-24, RS + PO | 867 | 170,783 | as above |
-| Test 1 (k = 1), scored once | 2024-25, RS + PO | 838 | 166,332 | a `plan-stage5-v1` test fold, analysed earlier with context and recent-foul history features only, never with this study's features |
-| Test 2 (k = 2), scored once | 2025-26, RS + 31 early-round PO games (Section 3.1) | 746 | 149,122 | regular season partly exposed: a legacy file holds game-level WMI and scores for 1,034 games; the playoffs have no exposure from earlier analyses |
+| Test 1 (k = 1), scored once | 2024-25, RS + PO | 838 | 166,332 | regular season: expansion study, hypothesis evaluation, matched validation (possession-level log losses), sequence forecasts, the November 2026 exploratory and `meeting-ab-v1` fits and a `plan-stage5-v1` test fold; playoffs: all 84 games in the hypothesis and validation reports and the `plan-stage5-v1` fold. All with context and history features, never this study's. This study: season-level foul rate (guard gap) and an aggregate playoff foul count (lineup audit) |
+| Test 2 (k = 2), scored once | 2025-26, RS + 31 early-round PO games (Section 3.1) | 746 | 149,122 | regular season partly exposed: a stored snapshot of 1,034 games (game-level WMI, scores and distribution artifacts). No earlier project analysis of the playoffs. This study: season-level foul rate (guard gap) and an aggregate playoff foul count (lineup audit) |
 | Descriptive subset (analysis O) | 2025-26 playoffs alone | 31 | 5,940 | as Test 2; not a bar test |
 | Prospective (k = 3) | 2026-27, RS + PO | — | — | the only unseen cohort; scored once when complete and archived upstream (Section 4.11) |
 
@@ -629,8 +636,8 @@ recovered by integer search, which also gives roughly that playoff foul rate. Th
 playoff season and side, with no possession-level outcome. The report now publishes these rates to 3 decimals, and the
 earlier file stays public.
 
-**Other exposures recorded during this study.** Neither carries a possession-level outcome; Section 7.4 lists them
-with the others.
+**Other exposures recorded during this study.** None is known to carry a possession-level outcome; Section 7.4 lists
+them with the earlier ones.
 - *Guard gap before the specification (2026-12-11).* The Stage 2 second review found that `foul_guard` still allowed
   the Stage 1 cohort files, which hold every season's possession outcomes. Its demonstration, a one-line group-by on
   `rows.selected.jsonl`, printed per-season foul rates, the protected seasons included, under the guard
@@ -642,10 +649,18 @@ with the others.
   manifests were loaded with their protected entries skipped in code; and the real 2024-25 `assignments.csv` rows were
   parsed only for their season code. No protected outcome was printed, summarized or modelled, and no rehearsal receipt
   shows a guard violation (`docs/DECISIONS.md`, freeze go-ahead).
+- *Stage 2 console-log reads (finding LL-1, 2026-12-11).* While phase 1 was in force, a Stage 4 build agent ran
+  `head -3` on first-generation Stage 2 console logs (now refused by `foul_guard`). The Stage 4 lock audit reports that
+  the output included lines naming a test season with numbers; it did not print them, and they were not re-read. No
+  model, selection or reported number used them (`output/foul-study/stage4/needs_amendment.md` item 1;
+  `docs/DECISIONS.md`, Stage 4 audit findings).
 
 **Consequence.** Re-running a season through a new parser does not undo earlier exposure. Results on 2024-25 and
-2025-26 are therefore retrospective held-out evaluations: the specification was pushed and frozen (Section 4.11)
-before this study read their outcomes, but they are not untouched data. 2026-27 is the only unseen cohort.
+2025-26 are therefore retrospective held-out evaluations. The bar was committed before this study read any of their
+outcomes, and the specification was frozen (Section 4.11) before the test seasons were scored. Before the freeze,
+however, this study had seen their season-level foul rates (the guard gap), aggregate playoff foul counts (the lineup
+audit) and Stage 2 log lines (LL-1), and earlier project analyses had exposed both seasons (Table 4). They are not
+untouched data. 2026-27 is the only unseen cohort.
 
 ### 3.8 Crowd subset
 
@@ -735,7 +750,7 @@ where x is the prior count, n its prior exposure, m the running league value and
 | Player fouls committed / drawn | on-court defensive / offensive possessions | 300 | 0.17 / 5 = 0.034 |
 | Team fouls committed / drawn | defensive / offensive possessions | 1,000 | 0.17 |
 | Referee foul rate (per official; crew mean, max, min) | possessions of games worked | 2,000 | 0.17 |
-| Referee home bias (home − away counted fouls, signed toward the current defense) | possessions of games worked | 2,000 | 0 |
+| Referee home-minus-away rate (home − away counted fouls, signed toward the current defense) | possessions of games worked | 2,000 | 0 |
 | Rim share (FGA within 4 ft) | FGA with a recorded distance | 100 | none: missing on the first date |
 | Free-throw percentage | FTA | 50 | none: missing on the first date |
 | FTA rate, rebound share, usage | on-court possessions | 300 | none: missing on the first date |
@@ -886,9 +901,10 @@ and its free throws), so they are stored behind the outcome lock.
    seasons before touching a file. Before every fit, Stage 4 and 5 code checks the feature directory against the
    hashes recorded in the committed Stage 2 report and refuses a mismatch.
 5. **Outcome lock** (`foul_lock`, `foul-outcome-lock-v1`). The lock state is derived from git on every check, with a
-   trusted git binary in a fixed environment, never from a flag or variable. Any failure keeps the lock on. Until
-   phase 1 lifts, no code prints, summarizes, plots or models a target, foul count, WMI or foul-based rate of 2022-23 to
-   2025-26.
+   trusted git binary in a fixed environment, never from a flag or variable. Any failure keeps the lock on. The rule until
+   phase 1 lifted was that no code prints, summarizes, plots or models a target, foul count, WMI or foul-based rate of
+   2022-23 to 2025-26. Three exposures under that rule are recorded (Section 3.7): the guard gap, the lineup audit and
+   the LL-1 log reads.
    - 2020-21 and 2021-22 are always readable. A season the study does not know is refused.
    - *Phase 1* (2022-23 to 2025-26 locked) lifts only when `main`'s tip, cloned into a fresh temporary directory, holds
      `docs/FOUL_PREDICTOR_SPEC.md` with exactly one hash line equal to the locally computed specification hash, **and**
@@ -1156,9 +1172,13 @@ byte for byte in its Section 1.
 > - **The AUC equivalence is removed.** "0.02 ≈ AUC 0.61" holds only under an idealized binormal model; Stage 0 reached 0.020 at AUC 0.585. The bar is defined on log-loss skill alone.
 <!-- BAR-VERBATIM-END -->
 
-*Note on the quoted bar.* The bar's "Stage 5 context model reached ≈ 0.006 / AUC 0.55" refers to the 2021-22
-development-season values from Stage 0 (McFadden 0.0056, AUC 0.554; Appendix B), not to `plan-stage5-v1` test-season
-scores.
+*Note on the quoted bar.* The bar's "Stage 5 context model reached ≈ 0.006 / AUC 0.55" was written before any Stage 0
+model had run: it first appears in `048e730` (2026-12-11 08:43:59 US Eastern), while the Stage 0 model log was
+created at 08:46:56 and its first result file (`logistic_context` McFadden 0.00557) was written at 08:55:18. The
+figure's source was not recorded; it may be an earlier context-model run. It is to be identified when the
+`plan-stage5-v1` report is read for Table 9 (Section 5.4, with the owner's approval). Stage 0 later reached McFadden
+0.0056 and AUC 0.554 for the context model on the 2021-22 development season (Appendix B). The bar's 0.02 and its rule
+do not depend on this figure; only the rationale quotes it.
 
 **Structured restatement** (owner, 2026-12-11; `specification()["bar"]["restatement"]`).
 - **Reference.** The Stage 5 context-only logistic regression, refit on exactly the same training rows as the main
@@ -1385,9 +1405,13 @@ file to be identical to its blob at the tag. Any failure returns false. The Stag
   reported, never fixed by new code. An output the frozen code cannot produce is reported as withheld with the reason,
   recorded in `docs/DECISIONS.md`.
 
-**Execution.** Stage 5 ran on 2026-12-13 (US Eastern; times below are UTC on 2026-12-14) from one checkout whose `HEAD`
-was the tag commit and whose tree was clean, in the declared order: runner 2024-25 (00:28:15 to 00:38:21), replay
-2024-25, runner 2025-26 (00:42:46 to 00:53:59), `--decide` (00:54:41), replay 2025-26 (finished 01:00). The runner's
+**Execution.** Stage 5 ran on 2026-12-14 UTC (2026-12-13 US Eastern; times below are UTC) from one checkout whose
+`HEAD` was the tag commit and whose tree was clean, in the declared order. Process times are from the operator log
+(`output/foul-study/stage5_logs/progress.log`), as in `docs/DECISIONS.md`: runner 2024-25 (00:27:15 to 00:38:21; its
+`scoring_started` ledger entry at 00:28:15), replay 2024-25 (00:38:23 to 00:41:02), runner 2025-26 (00:41:39 to
+00:54:01; `scoring_started` at 00:42:46, `scoring_completed` at 00:53:59), `--decide` (00:54:03 to 00:54:43; decision
+recorded at 00:54:41), replay 2025-26 (00:54:45 to 01:00:16). The runner receipts' own start times are 00:27:16 and
+00:41:41. The runner's
 ledger commits and the replay markers went on top of the tag commit and were pushed to `main` after each step.
 While each season's targets were read, its `scoring_started` commit was local; it reached origin about seven to eight
 minutes later, as the procedure declares. Both runner receipts record no failed step, no withheld model and no
@@ -1467,7 +1491,7 @@ marked as a sample, carries no real season label, and is never written into this
 are kept on their own branch (`codex/foul-stage6-writeup`) and are not deployed; the results artifact is a private
 page built into ignored `output/`.
 
-**The real ingest.** On 2026-12-13 the ingest read the Stage 5 layout (both runner directories, the decision
+**The real ingest.** On 2026-12-14 UTC (2026-12-13 US Eastern) the ingest read the Stage 5 layout (both runner directories, the decision
 directory, both replay directories, the ledger, the manifest and the Stage 1 metadata), verified 47 inputs and passed
 every check above, the git anchor included: the tag at `2fd449d` locally and on origin, the manifest byte-equal to the
 tag's, and the ledger byte-equal to the one committed at `origin/main` `dda8322`. It wrote the committed bundle
@@ -1541,7 +1565,7 @@ These facts are from `research/plan_stage5_2026_11_09/README.md` and its executi
 The run's model values exist only in ignored local output (`output/v2/plan-stage5-2026-11-09/analysis/`); the receipt
 records that no model values were committed. The run wrote one report for all three folds and the pooled row
 (`report.json`, `report.md`, `model_result.json`), so its 2022-23 and 2023-24 rows could not be read before the freeze
-without also exposing the 2024-25 fold. Phase 2 lifted at the freeze tag on 2026-12-13, so every row is now readable
+without also exposing the 2024-25 fold. Phase 2 lifted at the freeze tag on 2026-12-14 UTC (2026-12-13 US Eastern), so every row is now readable
 under this study's lock. Table 9 is filled from that run's existing report in one step, with the owner's approval; this
 draft has not read it yet. The run is not repeated.
 
@@ -1824,7 +1848,7 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
 | `player_foul_trouble` | +0.00002 [−0.00008, 0.00014] [−0.00015, 0.00018] p_Holm 1.0000 | +0.00006 [−0.00005, 0.00017] [−0.00008, 0.00022] p_Holm 0.5957 |
 | `game_flow` | +0.00002 [−0.00010, 0.00013] [−0.00015, 0.00018] p_Holm 1.0000 | −0.00010 [−0.00022, 0.00002] [−0.00028, 0.00006] p_Holm 0.3358 |
 | `referee_crew` | −0.00001 [−0.00012, 0.00009] [−0.00016, 0.00015] p_Holm 1.0000 | −0.00017 [−0.00026, −0.00007] [−0.00031, −0.00003] p_Holm 0.0140 |
-| `team_prior_rates` | 0.00000 [−0.00010, 0.00010] [−0.00014, 0.00014] p_Holm 1.0000 | −0.00010 [−0.00019, 0.00000] [−0.00023, 0.00004] p_Holm 0.2239 |
+| `team_prior_rates` | 0.00000 [−0.00010, 0.00010] [−0.00014, 0.00014] p_Holm 1.0000 | −0.00010 [−0.00019, 0.000003] [−0.00023, 0.00004] p_Holm 0.2239 |
 | `schedule_setting` | +0.00007 [−0.00009, 0.00023] [−0.00015, 0.00030] p_Holm 1.0000 | −0.00053 [−0.00069, −0.00036] [−0.00075, −0.00030] p_Holm 0.0110 |
 
 **Table 16. Context plus one group (B).** mean[log loss(context + group) − log loss(context)] (negative: the group adds information on its own), 95% intervals.
@@ -1837,7 +1861,7 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
 | `lineup_profiles` | −0.00036 [−0.00055, −0.00018] | −0.00056 [−0.00080, −0.00033] |
 | `player_foul_trouble` | −0.00004 [−0.00013, 0.00005] | −0.00005 [−0.00016, 0.00005] |
 | `game_flow` | −0.00003 [−0.00013, 0.00006] | +0.00010 [0.00001, 0.00021] |
-| `referee_crew` | −0.00007 [−0.00013, 0.00000] | +0.00010 [0.00003, 0.00016] |
+| `referee_crew` | −0.00007 [−0.00013, −0.000003] | +0.00010 [0.00003, 0.00016] |
 | `team_prior_rates` | −0.00008 [−0.00019, 0.00002] | −0.00012 [−0.00023, −0.00001] |
 | `schedule_setting` | +0.00002 [−0.00014, 0.00018] | +0.00078 [0.00062, 0.00095] |
 
@@ -1928,7 +1952,8 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
   `defense_in_penalty` × `clock` (0.0094 and 0.0096). The `off_lineup_ft_pct_min` × `endgame_window` interaction is
   exactly zero because the booster never splits on `endgame_window`.
 - **Partial dependence (E, descriptive; `analysis_E/result.json`).** Across each top feature's 5th-95th percentile
-  range, the model's average prediction moves by 0.016 to 0.051. In 2024-25 it rises from about 0.13 early in the game
+  range, the model's average prediction moves by 0.016 to 0.051 for the seven features that vary on the test rows;
+  the constant `era_2024b` has range 0. In 2024-25 it rises from about 0.13 early in the game
   to 0.178 with 135 s left; it is highest after a live-ball turnover (0.168) or a missed field goal (0.165) and lowest
   after an offensive foul (0.140); and it is higher when the offense trails (0.172 at −20 points, 0.146 at +19). 2025-26
   is similar. These curves describe the model, not the game.
@@ -1944,7 +1969,7 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
 |---|---|---|
 | Reference (context logistic) | 0.0063 (AUC 0.557) | 0.0043 (AUC 0.548) |
 | Main model (raw) | 0.0190 (AUC 0.581); Δ −0.00566 [−0.00617, −0.00513] | 0.0153 (AUC 0.574); Δ −0.00505 [−0.00558, −0.00448] |
-| Logistic, all features | 0.0097 (AUC 0.569); Δ −0.00152 [−0.00190, −0.00114] | 0.0053 (AUC 0.561); Δ −0.00044 [−0.00086, 0.00000] |
+| Logistic, all features | 0.0097 (AUC 0.569); Δ −0.00152 [−0.00190, −0.00114] | 0.0053 (AUC 0.561); Δ −0.00044 [−0.00086, −0.000001] |
 | Best HGB | 0.0187 (AUC 0.580); Δ −0.00554 [−0.00604, −0.00501] | 0.0152 (AUC 0.574); Δ −0.00497 [−0.00549, −0.00442] |
 | Best LightGBM | 0.0190 (AUC 0.581); Δ −0.00566 [−0.00617, −0.00513] | 0.0153 (AUC 0.574); Δ −0.00505 [−0.00558, −0.00448] |
 | GRU, sequence only | 0.0094 (AUC 0.567); Δ −0.00140 [−0.00184, −0.00096] | 0.0087 (AUC 0.557); Δ −0.00200 [−0.00243, −0.00156] |
@@ -1967,8 +1992,9 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
 
 The main model, which is the best LightGBM configuration chosen on the tuning fold, has the lowest log loss of every
 family in both seasons. Every family beats the reference on log loss, and none reaches 0.02. The best HGB is close
-behind (0.0187 and 0.0152). The all-feature logistic regression reaches about half the trees' skill (0.0097 and
-0.0053); its 2025-26 interval ends at −0.0000008, which Table 18 prints as 0.00000. Raw event history adds information
+behind (0.0187 and 0.0152). The all-feature logistic regression reaches about half the trees' skill in 2024-25 and
+about a third in 2025-26 (0.0097 and 0.0053); its 2025-26 interval ends at −0.0000008, which Table 18 prints as
+−0.000001. Raw event history adds information
 to the networks: both fused networks beat the features-only network in both seasons (Table 18b). Both fused networks
 still predict worse than the main model (+0.00081 to +0.00196). On rank metrics the main model does not lead
 everywhere: the fused GRU has a slightly higher ROC AUC in 2024-25 (0.5825 against 0.5812) and a higher PR AUC in both
@@ -2287,10 +2313,22 @@ Rows with fewer than 10 earlier possessions in the game are excluded (10 per gam
   [−0.0072, +0.0016]).
 - **Context-adjusted.** Adding the ten lags (`history_lags`) to the main model improves held-out log loss slightly in
   both seasons (Table 24b); the 2024-25 interval ends just below zero and is unadjusted.
-- **Reading.** These negative coefficients are compatible with calls "evening out" between teams. They are
-  associations in recorded calls, conditional on the offset model; they do not show that officials balance calls on
-  purpose, and they say nothing about whether any call was correct. The offset models' intercepts are positive in the
-  test seasons (+0.058 and +0.128; `analysis_L/result.json`), in line with the 2025-26 under-prediction of Section 6.4.
+- **Reading.** Only part of this pattern points the "evening out" way. Possessions mostly alternate, so an even lag
+  (`lag_2`, `lag_4`, `lag_8`) is usually a call on the current defense, and an odd lag (`lag_1`, `lag_3`) a call on
+  the current offense. Evening out (the next call going to the team with fewer recent calls) predicts lower odds after
+  a call on the current defense and higher odds after a call on the current offense.
+  - Compatible with evening out: the negative foul differential and the negative even lags whose intervals exclude
+    zero (`lag_2` in every fit set, `lag_4` in training and 2024-25, `lag_8` in 2025-26).
+  - Not compatible with evening out alone: `lag_1` is negative in training and 2025-26, and `lag_3` in 2025-26, with
+    intervals excluding zero, where evening out predicts positive values.
+  - `recent_foul` (`lag_1` or `lag_2`) mixes both directions: a recent call on either team goes with lower odds, which
+    evening out alone does not predict.
+  - Other readings fit the same pattern, for example structure the offset model misses: its intercepts are positive in
+    the test seasons (+0.058 and +0.128; `analysis_L/result.json`), in line with the 2025-26 under-prediction of
+    Section 6.4.
+
+  All of these are associations in recorded calls, conditional on the offset model. They do not show that officials
+  balance calls on purpose, and they say nothing about whether any call was correct.
 
 ### 6.13 Learning curve (analysis M)
 
@@ -2329,7 +2367,9 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
 Skill rises with training size and flattens: from 0.0150 at 10% of the training games to 0.0190 at all of them in
 2024-25, and from 0.0126 to 0.0154 in 2025-26, with almost no gain past half the data there. The power-law
 extrapolation (descriptive) gives 0.0198 at twice and 0.0206 at five times the training size in 2024-25, and 0.0157
-and 0.0158 in 2025-26. Read descriptively, more seasons of the same features would not close the 2025-26 gap to 0.02.
+and 0.0158 in 2025-26. In 2025-26 the fitted curve stays below 0.02 even at five times the training size. As Section
+6.2 notes, such fits identify no ceiling, and their intervals reflect seed variation only (the 2024-25 five-times
+interval, [0.0197, 0.0218], spans 0.02).
 Two of the 10% subset models read the unknown-crew game's missing crew values as 0 (one game, 193 and 185 possessions;
 recorded in `analysis_M/result.json`).
 
@@ -2354,7 +2394,15 @@ On the 31 archived 2025-26 playoff games alone (5,940 possessions, early rounds 
 against the reference's 0.0080, with Δ −0.00828 [−0.01094, −0.00567]. The runner's bar flags for this subset are
 descriptive only: O is not a bar test, and the subset is a date-cut 31-of-85-game sample. The model under-predicts
 these games (calibration intercept +0.151, slope 1.204; `analysis_O/result.json`). O does not report the paired DeLong
-check or the reference's and paired end-game breakdown that Section 4.8 lists; anything added now would be post hoc.
+check or the reference's and paired end-game breakdown that Section 4.8 lists.
+
+*Post hoc completion, **not pre-registered*** (`research/foul_predictors_2026_12_11/stage5/posthoc_O.py`, output
+`posthoc_O.json`; Stage 5 record `RESULTS.md` §3 O). After every Stage 5 outcome had been seen, a script called the
+frozen `foul_eval` functions on the stored 2025-26 predictions and targets, after first reproducing the stored O and
+secondary-metric results exactly. The DeLong ΔAUC is +0.04224 (p 1.8e-08), a sensitivity check that treats
+possessions as independent. In the end game (393 possessions, 90 recorded fouls) Δ is −0.06452 [−0.08786, −0.04178];
+on the other possessions it is −0.00430 [−0.00633, −0.00237]. Its bootstrap streams are a post hoc choice. These
+numbers are descriptive, decide nothing and are not part of the results bundle.
 
 ### 6.15 Independent replay (analysis P)
 
@@ -2377,9 +2425,13 @@ The replay re-derived the targets from the raw archives with its own code (794,2
 777,086 for 2025-26, training plus season, with no mismatch and no unmatched row), rebuilt the features and both
 models, and reproduced both seasons' skill and interval endpoints exactly (difference 0.0, against tolerances 0.002 and
 0.0005) and the decision. Its import graph is clean and it recorded no guard violation. Its own Platt estimate
-(b = 1.057, inside [0.9, 1.1]) also implies no recalibration. The frozen replay script did not record the diagnostic
-feature cross-check of spec §10P (`crosscheck: null`; team-foul state check "not run"); the pre-freeze dry runs had
-shown none of those features differing. The replay checks the analysis code, not the reconstruction.
+(b = 1.057, inside [0.9, 1.1]) also implies no recalibration. The final-split receipts carry no
+diagnostic feature cross-check (`crosscheck: null`), and none is declared there: spec §10P declares it on the
+development seasons. The same frozen script bytes (`8d90a4b1…`, the receipts' `module_sha256` of `replay.py`) ran it in
+the pre-freeze development dry run at candidate `55ac5da`: all 65 feature columns equal the Stage 2 table on 302,831
+rows (maximum difference 6.7e-16; receipt sha256 pinned in `research/foul_predictors_2026_12_11/stage5/records.json`).
+The receipts record the separate team-foul state check as "not run", because `foul_guard` refuses the Stage 1 file
+outside the lock; the team-foul features are covered by that cross-check. The replay checks the analysis code, not the reconstruction.
 
 ### 6.16 Provenance
 
@@ -2411,22 +2463,24 @@ output and the metadata, 47 inputs in all, each with its sha256.
 
 **Decision.** The pre-registered decision is *real but below the bar*: a reliable but small gain. The main model
 predicts recorded defensive fouls better than the context-only reference in both held-out seasons, with intervals well
-clear of zero, but its McFadden skill (0.0190 and 0.0153) is below the practical threshold of 0.02 in both. In 2024-25
-the shortfall is within the descriptive skill interval; in 2025-26 it is not.
+clear of zero, but its McFadden skill (0.0190 and 0.0153) is below the practical threshold of 0.02 in both (Section 6.3
+gives the descriptive skill intervals).
 
 **How much skill.** On whole seasons, possession-start play-by-play reaches McFadden skill of about 0.015 to 0.019 and
 ROC AUC of about 0.57 to 0.58. That is about three times the context reference's skill, but poor discrimination by any
 absolute standard. From this information, most recorded calls are not predictable.
 
-**What carries the information.** Ranked by unique held-out contribution, in both seasons:
+**What carries the information.** Ranked by unique held-out contribution, the same four groups lead in both seasons
+(this is the 2024-25 order; in 2025-26 the last two swap, with overlapping intervals):
 1. the game clock and score;
 2. the team-foul and bonus state;
 3. how the possession started;
 4. the prior foul rates of the ten players on the floor.
 
 The lineups' profiles (bigs, free-throw shooting) carry information on their own that overlaps the others. End-game
-pressure is mostly captured by the clock and score. Foul trouble, game flow, team prior rates, schedule and referee
-crews add no unique information. In 2025-26, schedule and crew features made held-out predictions worse.
+pressure is mostly captured by the clock and score. Foul trouble, game flow, team prior rates, the schedule and
+rule-era group and referee crews add no unique information. In 2025-26, the schedule and rule-era group and the crew
+features made held-out predictions worse.
 
 ### 7.2 Sub-questions
 
@@ -2436,10 +2490,12 @@ crews add no unique information. In 2025-26, schedule and crew features made hel
   features: the sequence-only networks reach about half the trees' skill. Adding the event sequence to the
   features-only network helps, but the fused networks stay below the trees on log loss.
 - **(b) Unique vs redundant groups.** Clock and score, bonus state, possession start and lineup foul rates are unique.
-  Lineup profiles and end-game pressure show no clear unique contribution given them. Schedule and crew features are
-  not just redundant: in 2025-26 they hurt.
-- **(c) End-game share.** About half of the log-loss gain over the reference (51% and 54%) comes from the 6.5% of
-  possessions in the end game, where skill is about 0.10 against about 0.01 elsewhere. On the rest of the game the
+  Lineup profiles and end-game pressure show no clear unique contribution given them. The schedule and rule-era group
+  and the crew features are not just redundant: in 2025-26 they hurt. The schedule group holds the rule-era
+  indicators, which are constant on the test rows; its harm in 2025-26 is consistent with the era level shift
+  (Section 7.4, item 8), and no cause is claimed.
+- **(c) End-game share.** About half of the log-loss gain over the reference (51% and 54%) comes from the 6.6% and
+  6.5% of possessions in the end game, where skill is about 0.10 against about 0.01 elsewhere. On the rest of the game the
   model's skill (0.012 and 0.008) is far below 0.02 in both seasons. The end-game window contains, but is not limited
   to, deliberate fouling, so this locates the gain without measuring the share due to deliberate fouling.
 
@@ -2449,14 +2505,15 @@ Each comparison below crosses a difference in unit, label or data, named in the 
 - **Guan & Zhou (2026).** Their context-only logistic model reached AUC 0.543 on 2015-16 tracking segments: pair-level
   offense-defense proximity segments, about 2% of them called, scored out of fold. Our context reference reaches 0.557
   and 0.548 on whole possessions of other seasons, and the full possession-start model 0.581 and 0.574. Only the order
-  of magnitude is comparable. Both studies find that information from before the play gives little discrimination.
+  of magnitude is comparable. Both studies find that context information gives little discrimination.
   There, player geometry during the play raised AUC to 0.84 to 0.87; that information is outside this study.
 - **Evening out** (Anderson & Pierce, 2009; Noecker & Roback, 2012). Those studies model which team receives the next
   foul in NCAA games. Here the outcome is whether any defensive foul is called in a possession, conditional on a model
   of the rest of the context. The sign of the foul differential agrees: the more recorded fouls the defense has
   relative to the offense, the lower the odds of another call on it (training and 2024-25; the 2025-26 interval
-  includes zero). A recent call on either team also goes with lower odds of a call (Table 24). The units differ, so
-  the magnitudes are not comparable, and neither design shows intent.
+  includes zero). A recent call on either team also goes with lower odds of a call (Table 24), which evening out
+  alone does not predict; only the foul differential and the same-defense lags point its way (Section 6.12). The
+  units differ, so the magnitudes are not comparable, and neither design shows intent.
 - **Players** (Chu & Swartz, 2020). They found large between-player differences in time between fouls and did not test
   stability across seasons. Here on-court player associations, estimated on training seasons, replicate in held-out
   seasons with correlations of 0.19 to 0.51 (Table 21b). The replication is stronger for offensive players than for
@@ -2472,21 +2529,31 @@ Each comparison below crosses a difference in unit, label or data, named in the 
 
 ### 7.4 Limitations
 
-**Stated in advance** (specification Section 15; item 1 adds the two exposures recorded outside it, Section 3.7):
-1. **Retrospective, previously exposed test seasons.** The prior exposure, in full:
-   - 2024-25 (regular season and playoffs) was a `plan-stage5-v1` test fold, analysed with context and recent-foul
-     history features only, never with this study's features.
-   - The 2025-26 regular season is partly exposed: a legacy game-level file holds WMI and scores for 1,034 games.
+**Stated in advance** (specification Section 15, whose prospective-season limits are in Section 7.5; item 1 adds the
+exposures recorded outside it, Section 3.7):
+1. **Retrospective, previously exposed test seasons.** The recorded exposures (`docs/EXPOSURE_INVENTORY.md` and
+   Section 3.7):
+   - 2024-25 regular season: the expansion study, the hypothesis evaluation, the matched validation (which published
+     possession-level context-model log losses for it, `research/validation_2026_09_12/report.md`) and the sequence
+     forecasts. The provisional exploratory run (2026-11-08) and `meeting-ab-v1` (2026-11-09) were fitted on it, and it
+     was a `plan-stage5-v1` test fold.
+   - 2024-25 playoffs: all 84 games analysed in the hypothesis and matched-validation reports, and part of the
+     `plan-stage5-v1` fold.
+   - These earlier analyses used context and recent-foul history features, never this study's features, but they
+     scored 2024-25 possession outcomes.
+   - The 2025-26 regular season is partly exposed: a stored snapshot holds game-level WMI, scores and distribution
+     artifacts for 1,034 games.
    - This study's first Stage 2 lineup audit (`7724afb`) let the 2022-23 to 2025-26 playoff counts of fouls with a
      known prefix lineup be recovered, and so roughly each playoff foul rate (Section 3.7).
    - The guard gap of 2026-12-11 let the Stage 2 review print per-season foul rates, the protected seasons included,
      after the bar was committed and before the specification was written (Section 3.7).
+   - During Stage 4, Stage 2 console-log lines naming a test season with numbers were displayed to a build agent
+     (finding LL-1; Section 3.7).
    - The freeze rehearsals of 2026-12-13 hard-linked, hashed or loaded all-season files for identity fields, hashes and
      season codes only; no protected outcome was printed, summarized or modelled (Section 3.7).
 
-   Apart from the `plan-stage5-v1` evaluation of 2024-25, which scored its possession outcomes with context and
-   history features only, none of these exposed a possession-level outcome. The bar and the specification were fixed
-   before the test seasons were scored. The seasons are still not untouched data. Only 2026-27 is unseen.
+   The bar was fixed before this study read any test-season outcome, and the specification before the test seasons
+   were scored. The seasons are still not untouched data. Only 2026-27 is unseen.
 2. **Reconstruction.** Its quality rests on automated evidence: parser and cross-feed agreement, the v7/v8
    equivalence, the team-foul cross-check, lineup audits and the Stage 2 leakage tests. The replay checks the analysis
    code, not the reconstruction. Crews and team-foul states are reconstructed from corrected play-by-play and the
@@ -2508,9 +2575,10 @@ Each comparison below crosses a difference in unit, label or data, named in the 
 
 **Seen in the results** (interpretation, not execution errors):
 8. **Base-rate shift in 2025-26.** The 2025-26 foul rate (0.172) is above the pooled training rate (0.168). The model
-   under-predicts that season (calibration intercept +0.103), schedule features hurt there, and skill is lower. These
-   coincide; no cause is claimed. The rule-era indicators are constant on the test rows, so the level the model learned
-   for February to June 2024 applies unchanged to both test seasons.
+   under-predicts that season (calibration intercept +0.103), the schedule and rule-era group hurts there, and skill
+   is lower. These coincide; no cause is claimed. That group holds the rule-era indicators (`era_2021`, `era_2022`,
+   `era_2024b`; Table 5), which are constant on the test rows, so the level the model learned for February to June
+   2024 applies unchanged to both test seasons.
 9. **Heave attribution from 2025-26.** Parser v8 keeps a normalised heave's `personId "0"`, following the league's
    2025-26 scorekeeping rule. From 2025-26, a missed end-of-period heave therefore counts toward neither the shooter's
    usage nor the shooter's rim-share history, while earlier seasons count it as the shooter's three-point attempt. This
@@ -2539,13 +2607,15 @@ Each comparison below crosses a difference in unit, label or data, named in the 
 16. **Gaps in the records.** Each runner receipt keeps one of its five locked-read records (the target read); the other
     four rest on the runner's in-process integrity check (`integrity_problems` empty). The decision record and the
     ledger's `decision_recorded` entry carry no `spec_sha256`; the specification is bound to them only through the
-    freeze manifest (`2eb17af6…`, which holds `520b5efd…`). The replay's diagnostic feature cross-check was not recorded
-    (Section 6.15). O omits the paired DeLong check and the reference's end-game breakdown (Section 6.14). H's SHAP
+    freeze manifest (`2eb17af6…`, which holds `520b5efd…`). O omits the paired DeLong check and the reference's
+    end-game breakdown, which exist only as a labelled post hoc completion (Section 6.14). H's SHAP
     additivity rests on the review's recomputation (Section 6.8). J's variational cross-check did not converge in
     training or 2025-26. Two learning-curve subset models read one game's missing crew values as 0 (Section 6.13).
     None of these is fixed after the freeze; they are stated.
-17. **Rounding in a generated table.** Table 18 prints the all-feature logistic's 2025-26 interval end as 0.00000; the
-    value is −0.0000008 (Section 6.6).
+17. **Interval ends near zero.** Generated tables print an interval end that would round to zero with more decimals,
+    so its side of zero shows: −0.000001 for the all-feature logistic in 2025-26 (Table 18; the value is −0.0000008),
+    −0.000003 for B's `referee_crew` in 2024-25 (Table 16) and 0.000003 for A's `team_prior_rates` in 2025-26 (Table
+    15; that interval includes zero).
 
 ### 7.5 Future work
 
@@ -2555,6 +2625,12 @@ Each comparison below crosses a difference in unit, label or data, named in the 
   same 0.02 and the same interval rule. The outcome is one of *prospectively confirmed*, *statistical only*, *not
   confirmed* or *withheld*. It is reported next to the retrospective decision, which stays *real but below the bar*.
   It is the only test on unseen data.
+- **Limits of the prospective test** (specification Section 15). Completeness of 2026-27 is checked from the archive's
+  own schedule structure, not against an independent schedule feed. Whether a decided series or the Finals ended at its
+  last archived game is not checked. A cancelled regular-season game fails the check closed, and 2026-27 is then
+  withheld. 2026-27 crews come from play-by-play, as in 2025-26. Phase 3 detects added, changed and shadowing files,
+  not a forged bytecode file beside a tracked module; once it lifts, any process can call `load_targets`, so the
+  clean-checkout condition is a procedural safeguard.
 - **Table 9.** Fill it from the existing `plan-stage5-v1` report, with the owner's approval (Section 5.4).
 - **A later, separately pre-registered version.** Any change to features, crew sources, calibration or the
   heave attribution is a new study version with its own specification and unseen evaluation data, never a change to
