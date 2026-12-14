@@ -21,13 +21,16 @@ as generated data. A synthetic payload can never carry a bar decision: both the 
 | `predictor/data/games/<game_id>.json` | one possession timeline per game, schema `foul-predictor-game-v1` |
 | `research/foul_predictors_2026_12_11/stage6/bar_contract.json` | shared with the results artifact: the decision enum (`foul_spec.DECISION_CATEGORIES`), the withheld state (`foul_spec.WITHHELD`), the prospective states (`foul_spec.PROSPECTIVE_STATES`, withheld included), bar-row fields and the comparison fields a withheld row may not carry, declared test and prospective seasons, the eleven main feature groups, subsets, and the 2025-26 coverage note; `tests/v2/test_foul_artifact.py` checks it against `foul_spec` |
 | `scripts/export_predictor_site.py` | the only writer of the payload and timelines (synthetic, results-bundle or study inputs) |
-| `tests/test_predictor_site.cjs` | `node --test`: schema, text-only rendering, missing values, chart geometry, exporter |
+| `tests/test_predictor_site.cjs` | `node --test`: schema, text-only rendering, missing values, chart geometry, `#game=` links, exporter |
 
 ## Serving
 
 Browsers cannot fetch JSON from `file://`. From the repository root run `.venv/bin/python -m http.server 8000` and
-open `http://localhost:8000/predictor/`. `#game=<game_id>` in the URL opens that game. The root page's navigation
-links to it. The v2 notebook does not link to it yet: a `../predictor/` link would leave the self-contained
+open `http://localhost:8000/predictor/`. `#game=<game_id>` in the URL opens that game, both when the page loads and
+when the hash changes on an open page (it clears the season filter if the game is outside it); section links such as
+`#bar` leave the game alone. An id that is not in the export shows the first listed game with a notice naming the
+missing id. Choosing a game from the menu does not rewrite the URL. The root page's navigation links to this page.
+The v2 notebook does not link to it yet: a `../predictor/` link would leave the self-contained
 `export_v2_site.py --bundle` output (`tests/v2/test_site_export.py` checks that every bundled link resolves inside the
 bundle), so that exporter's owner must first strip or rewrite the link.
 

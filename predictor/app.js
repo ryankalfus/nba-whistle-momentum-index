@@ -304,7 +304,7 @@
   }
   function bySeason(rows, season) { return rows.filter(r => r.season === season); }
 
-  const state = {data: null, games: [], chart: null, request: 0, cache: new Map()};
+  const state = {data: null, games: [], chart: null, request: 0, cache: new Map(), notice: ''};
 
   function renderStatus(data) {
     const status = target('load-status'), study = data.study;
@@ -423,19 +423,32 @@
   }
 
   function gameLabel(game) { return `${game.date || (game.season === SAMPLE_SEASON ? 'Synthetic, no date' : 'Date not available')} · ${game.away} at ${game.home} · ${game.game_id}`; }
-  function fillGames() {
+  function fillGames(preferred) {
     const season = target('season-select').value, select = target('game-select');
     state.games = state.data.games.filter(g => !season || g.season === season);
     select.replaceChildren(...state.games.map(g => { const o = element('option', gameLabel(g)); o.value = g.game_id; return o; }));
-    if (state.games.length) { select.value = state.games[0].game_id; loadGame(state.games[0]); }
+    const game = state.games.includes(preferred) ? preferred : state.games[0];
+    if (game) { select.value = game.game_id; loadGame(game); }
+  }
+  // `#game=<game_id>` selects a game on load and whenever the hash changes; other hashes (section links) are ignored.
+  function linkedGame() {
+    const hash = typeof location !== 'undefined' ? location.hash || '' : '';
+    if (!hash.startsWith('#game=')) return null;
+    const id = hash.slice('#game='.length);
+    return {id, game: state.data.games.find(g => g.game_id === id) || null};
+  }
+  function followLink(link) {
+    state.notice = link && !link.game ? `The link asks for game ${link.id}, which is not in this export. Showing the first listed game instead.` : '';
+    if (link && !state.games.includes(link.game)) target('season-select').value = '';
+    fillGames(link && link.game);
   }
   function renderGames(data) {
     const seasonSelect = target('season-select'), gameSelect = target('game-select');
     if (!data.games.length) { target('game-status').textContent = 'No game timelines are included in this export.'; target('game-controls').hidden = true; return; }
     const all = element('option', 'All seasons'); all.value = '';
     seasonSelect.replaceChildren(all, ...data.seasons.map(s => { const o = element('option', s); o.value = s; return o; }));
-    seasonSelect.addEventListener('change', fillGames);
-    gameSelect.addEventListener('change', () => { const g = state.games.find(game => game.game_id === gameSelect.value); if (g) loadGame(g); });
+    seasonSelect.addEventListener('change', () => { state.notice = ''; fillGames(); });
+    gameSelect.addEventListener('change', () => { const g = state.games.find(game => game.game_id === gameSelect.value); if (g) { state.notice = ''; loadGame(g); } });
     const chart = target('game-chart');
     chart.addEventListener('pointermove', event => {
       if (!state.chart || typeof chart.getBoundingClientRect !== 'function') return;
@@ -449,11 +462,9 @@
       if (next === undefined) return;
       event.preventDefault(); showPossession(Math.max(0, Math.min(last, next)));
     });
-    const hash = typeof location !== 'undefined' ? /^#game=(\d{10})$/.exec(location.hash || '') : null;
-    const linked = hash && data.games.find(g => g.game_id === hash[1]);
     seasonSelect.value = '';
-    fillGames();
-    if (linked) { gameSelect.value = linked.game_id; loadGame(linked); }
+    followLink(linkedGame());
+    if (typeof addEventListener === 'function') addEventListener('hashchange', () => { const link = linkedGame(); if (link) followLink(link); });
   }
   function loadGame(game) {
     const request = ++state.request, status = target('game-status');
@@ -509,7 +520,7 @@
       for (const text of [periodLabel(p.period), clockText(p.clock), percent(p.p_model), percent(p.p_reference), outcomeText(p.foul)]) tr.append(element('td', text));
       body.append(tr);
     }
-    const status = target('game-status'); status.className = 'game-status'; status.textContent = '';
+    const status = target('game-status'); status.className = 'game-status'; status.textContent = state.notice;
     target('game-panel').hidden = false;
   }
   function render(data) {

@@ -266,7 +266,7 @@ test('forest and reliability geometry stay on scale and omit missing marks', () 
 });
 
 /* ---- rendering in a fake DOM whose innerHTML setter throws ---- */
-async function rendered(data, games = {}) {
+async function rendered(data, games = {}, hash) {
   const nodes = new Map();
   function node(tagName, namespace) {
     return {
@@ -295,11 +295,23 @@ async function rendered(data, games = {}) {
     if (match && games[match[1]]) return {ok: true, json: async () => clone(games[match[1]])};
     return {ok: false, status: 404, json: async () => ({})};
   };
-  vm.runInNewContext(fs.readFileSync(path.join(PAGE, 'app.js'), 'utf8'), {document, fetch});
-  for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve));
+  // A hash argument gives the page a location and window listeners, as a browser tab has.
+  const context = {document, fetch}, windowListeners = {};
+  if (hash !== undefined) {
+    context.location = {hash};
+    context.addEventListener = (type, handler) => { (windowListeners[type] ||= []).push(handler); };
+  }
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+  vm.runInNewContext(fs.readFileSync(path.join(PAGE, 'app.js'), 'utf8'), context);
+  await settle();
   const text = n => [n.textContent, ...n.children.map(text)].join(' ');
   const find = (n, predicate, found = []) => { if (predicate(n)) found.push(n); n.children.forEach(c => find(c, predicate, found)); return found; };
-  return {nodes, text: id => text(nodes.get(id)), find: (id, predicate) => find(nodes.get(id), predicate), requests};
+  return {
+    nodes, text: id => text(nodes.get(id)), find: (id, predicate) => find(nodes.get(id), predicate), requests,
+    // Same-document navigation: the hash changes and only `hashchange` fires; the page is not reloaded.
+    async navigate(next) { context.location.hash = next; for (const handler of windowListeners.hashchange || []) handler(); await settle(); },
+    async choose(id, value) { const n = nodes.get(id); n.value = value; for (const handler of n.listeners.change || []) handler(); await settle(); }
+  };
 }
 
 test('study payload renders as text only, keeps missing values missing and draws the game chart', async () => {
@@ -398,6 +410,42 @@ test('no games and no bar have honest empty states', async () => {
   const r = await rendered(data);
   assert.match(r.text('game-status'), /No game timelines are included/);
   assert.match(r.text('bar-content'), /No bar result is included in this export/);
+});
+
+test('#game= deep links select the linked game on load and on a later hash change', async () => {
+  const d = fixture();
+  d.games.push({game_id: '9920000002', date: '2021-12-23', season: '2021-22', home: 'Second home', away: 'Second away', possessions: 4});
+  const second = {...timeline(), game_id: '9920000002', season: '2021-22'};
+  const games = {'9920000001': timeline(), '9920000002': second};
+  const shown = r => [r.nodes.get('game-select').value, r.text('game-meta').match(/game (\d{10})/)[1]];
+
+  const linked = await rendered(d, games, '#game=9920000002');
+  assert.deepEqual(shown(linked), ['9920000002', '9920000002']);
+  assert.deepEqual(linked.requests, ['data.json', 'data/games/9920000002.json'], 'only the linked game is fetched');
+  assert.equal(linked.text('game-status').trim(), '');
+
+  // Regression: changing the hash on an open page used to leave the previous game on screen.
+  const open = await rendered(d, games, '');
+  assert.deepEqual(shown(open), ['9920000001', '9920000001']);
+  await open.navigate('#game=9920000002');
+  assert.deepEqual(shown(open), ['9920000002', '9920000002']);
+  await open.navigate('#games');
+  assert.deepEqual(shown(open), ['9920000002', '9920000002'], 'section links leave the game alone');
+  await open.choose('season-select', '2021-22');
+  await open.navigate('#game=9920000001');
+  assert.equal(open.nodes.get('season-select').value, '', 'a linked game outside the season filter clears the filter');
+  assert.deepEqual(shown(open), ['9920000001', '9920000001']);
+
+  // An id that is not in the export falls back to the first game and says so; choosing a game clears the notice.
+  const unknown = await rendered(d, games, '#game=0022400002');
+  assert.deepEqual(shown(unknown), ['9920000001', '9920000001']);
+  assert.match(unknown.text('game-status'), /The link asks for game 0022400002, which is not in this export\. Showing the first listed game instead\./);
+  await unknown.choose('game-select', '9920000002');
+  assert.deepEqual(shown(unknown), ['9920000002', '9920000002']);
+  assert.equal(unknown.text('game-status').trim(), '');
+  await unknown.navigate('#game=<b>x</b>');
+  assert.deepEqual(shown(unknown), ['9920000001', '9920000001']);
+  assert.match(unknown.text('game-status'), /game <b>x<\/b>, which is not in this export/);
 });
 
 /* ---- committed development sample ---- */
