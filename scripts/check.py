@@ -16,7 +16,7 @@ LEGACY_LINT = [
 ]
 
 
-def run(command: list[str], *, cwd: Path = ROOT, env: dict | None = None) -> None:
+def run(command: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None) -> None:
     print("+ " + " ".join(map(str, command)), flush=True)
     subprocess.run(command, cwd=cwd, check=True, env=env)
 
@@ -43,8 +43,8 @@ def main() -> None:
         clean_env = work / "venv"
         venv.EnvBuilder(with_pip=True).create(clean_env)
         clean_python = str(clean_env / "bin" / "python")
-        # No PYTHONPATH reaches the clean environment: pip would take a source tree on it for an installed copy.
-        isolated = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        # An inherited PYTHONPATH (e.g. src/ in a worktree) would let pip see the build's src/*.egg-info as installed.
+        isolated = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
         run([clean_python, "-m", "pip", "install", "--no-deps", str(wheels[0])], cwd=work, env=isolated)
         run([clean_python, "-I", "-m", "whistle_research", "--version"], cwd=work, env=isolated)
         run([clean_python, "-I", "-m", "whistle_research", "environment"], cwd=work, env=isolated)
