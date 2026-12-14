@@ -2600,8 +2600,9 @@ exposures recorded outside it, Section 3.7):
 
 **Audit trail and reporting:**
 15. **Single scoring rests partly on an operator rule.** `foul_lock` does not tie test-season target reads to the
-    runner's records (Section 4.11). The operator procedure kept every such read inside the runner and the replay, and
-    the integrity audit found exactly one attempt per season. A read outside them would have left no committed trace,
+    runner's records (Section 4.11). The operator procedure kept every such read up to the decision inside the runner and
+    the replay, and the integrity audit found exactly one attempt per season; afterwards the read-only verification
+    review and the post hoc O completion read targets, as the status note records. A read outside them would have left no committed trace,
     so this rests on the procedure and its logs. While each season's targets were read, its `scoring_started` commit
     was local; it reached origin about seven to eight minutes later, as declared.
 16. **Gaps in the records.** Each runner receipt keeps one of its five locked-read records (the target read); the other
