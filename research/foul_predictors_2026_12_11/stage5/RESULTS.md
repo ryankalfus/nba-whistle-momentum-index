@@ -2,7 +2,7 @@
 
 Recorded 2026-12-14 UTC (2026-12-13 US Eastern) from the Stage 5 outputs and the verification files listed in §5. Nothing was rerun, refit or changed to write it; the one new computation is the post hoc completion of analysis O in §3, which is labelled **post hoc, not pre-registered**.
 
-**State.** Stage 5 is *implemented* (the frozen runner scored both test seasons once) and *automated-verified* (independent replay, independent rederivation, analyses review and integrity audit, §5). The results are **committed to the public repository** (pushed branch `codex/foul-stage5-record`, PR #32) but **not released on the project site**: the root `_config.yml` keeps this file, `records.json`, `posthoc_O.*` and `operator/` out of the GitHub Pages build until the owner decides whether to release them. The Stage 6 draft paper, the private results artifact and the explorer branch also carry them; none is released. Dates and times in this file are UTC, as in the ledger.
+**State.** Stage 5 is *implemented* (the frozen runner scored both test seasons once) and *automated-verified* (independent replay, independent rederivation, analyses review and integrity audit, §5). The results are **committed to the public repository** (pushed branch `codex/foul-stage5-record`, PR #32) and **released on the project site** by the owner's decision of 2026-12-14 UTC (2026-12-14 US Eastern) (`docs/DECISIONS.md`, "Release on the project site"). The Stage 6 paper carries them and is released with them; the explorer carries them and is released with PR #34; the private results artifact is built into ignored `output/` and is not on the site. Dates and times in this file are UTC, as in the ledger.
 
 **What these numbers are.** They are retrospective held-out evaluations of **recorded** defensive-foul calls. Both test seasons were at least partly exposed before this study (spec §15; §6 below). The numbers say nothing about whether a call was correct, about referee intent, or about causes.
 
@@ -616,3 +616,6 @@ Changes after the Stage 5/6 review (2026-12-14 UTC):
 - §6: added the heave-attribution limit.
 - L: "compatible with evening out" covered every negative coefficient. It now covers only `foul_differential` and the same-defense (even) lags; the negative odd lags and the either-team `recent_foul` point the other way.
 - E: the 0.016-0.051 range now excludes `era_2024b`, whose range is 0.
+
+Changes on release (2026-12-14 UTC):
+- State: the results are released on the project site by the owner's decision (`docs/DECISIONS.md`, "Release on the project site"); the `_config.yml` exclusion is removed. No number changed.

@@ -1,6 +1,6 @@
 # Plan-faithful Stage 5 specification (`plan-stage5-v1`)
 
-Date: 2026-11-09. Status: **implemented, declared before fitting, and fitted once locally on 2026-11-09 ([run record](../research/plan_stage5_2026_11_09/README.md)).** Not independently validated, not a confirmatory evaluation, not published.
+Date: 2026-11-09. Status: **implemented, declared before fitting, and fitted once locally on 2026-11-09 ([run record](../research/plan_stage5_2026_11_09/README.md)).** Not independently validated and not a confirmatory evaluation. Its aggregate results are published in Table 9 of the foul-predictor paper (`paper/FOUL_PAPER.md` §5.4), released on the project site by the owner's decision of 2026-12-14 UTC (2026-12-14 US Eastern) (`DECISIONS.md`, "Release on the project site").
 
 ## Why this exists
 
