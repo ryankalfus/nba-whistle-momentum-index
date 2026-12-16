@@ -91,8 +91,8 @@ directory), sha256, size and the record its expected hash came from. The output 
 its own).
 
 **Consumers.** `render-paper` (the paper's Section 6 blocks), `artifact/build_artifact.py --bundle` and
-`scripts/export_predictor_site.py --results-bundle` (the explorer's exporter, kept with the explorer on the branch
-`codex/foul-stage6-writeup`, not deployed; plus each season's runner `predictions.pkl`, checked against the bundle's
+`scripts/export_predictor_site.py --results-bundle` (the explorer's exporter, which comes with the explorer in PR #34,
+branch `codex/foul-stage6-writeup`; plus each season's runner `predictions.pkl`, checked against the bundle's
 sha256 before it is unpickled) each re-check `SHA256SUMS` and, for a study bundle, the git anchor
 (`freeze_anchor.verify`, in `--repo`), and read nothing else. `render-paper --in-place` needs the bundle inside this
 repository: it is committed with the paper, and every block names its path and `results.json` sha256.

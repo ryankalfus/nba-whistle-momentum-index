@@ -32,9 +32,9 @@ the specification governs.
   receipt; the run was not repeated.
 - **Figures.** Figures 1-10 are described, not drawn here; the results artifact
   (`stage6/artifact/build_artifact.py --bundle`) draws the result figures from the same bundle.
-- **Release.** This draft, the results bundle and the Stage 5 records are committed to the public repository but not
-  released on the project site: the root `_config.yml` keeps them out of the GitHub Pages build until the owner
-  decides.
+- **Release.** This draft, the results bundle and the Stage 5 records are committed to the public repository and
+  released on the project site (GitHub Pages) by the owner's decision of 2026-12-14 UTC (2026-12-14 US Eastern); the
+  foul-probability explorer is released with PR #34 (`docs/DECISIONS.md`, "Release on the project site").
 
 These are retrospective held-out evaluations of **recorded** calls in two seasons with declared earlier exposure
 (Section 3.7). They say nothing about whether any call was correct, about referees' intent, or about causes. The
@@ -1494,8 +1494,8 @@ artifact (`build_artifact.py --bundle`) and the explorer export (`export_predict
 season's runner `predictions.pkl`, checked against the sha256 the bundle records) read the same bundle; `render-paper`,
 the artifact and the explorer each re-check the git anchor before they use a study bundle. A synthetic dry-run bundle is
 marked as a sample, carries no real season label, and is never written into this paper. The explorer and its exporter
-are kept on their own branch (`codex/foul-stage6-writeup`) and are not deployed; the results artifact is a private
-page built into ignored `output/`.
+come with PR #34 (branch `codex/foul-stage6-writeup`), which releases the explorer on the project site; the results
+artifact is a private page built into ignored `output/`.
 
 **The real ingest.** On 2026-12-14 UTC (2026-12-13 US Eastern) the ingest read the Stage 5 layout (both runner directories, the decision
 directory, both replay directories, the ledger, the manifest and the Stage 1 metadata), verified 47 inputs and passed

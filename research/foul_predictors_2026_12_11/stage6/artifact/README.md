@@ -6,7 +6,7 @@ Builds the private results page for the foul-predictor study (`foul-predictor-v1
 |---|---|
 | `build_artifact.py` | Validates a results JSON and renders the page (standard library plus `whistle_research.foul_guard`, installed first in `main`). |
 | `../bar_contract.json` | Shared with the explorer (`predictor/`): decision enum (`useful`, `real_but_below_bar`, `unsupported`, `inconclusive` = `foul_spec.DECISION_CATEGORIES`), the withheld state (`withheld` = `foul_spec.WITHHELD`, not a category), prospective states (`foul_spec.PROSPECTIVE_STATES`, withheld included), bar parameters, declared test and prospective seasons, bar-row fields and the comparison fields a withheld row may not carry, `foul_spec.SUBSETS`, `MAIN_GROUPS`, `CONTEXT_GROUPS`, and the 2025-26 coverage note. |
-| `template.html` | Page shell: CSS for light and dark themes, a tooltip script, and `{{placeholders}}`. |
+| `template.html` | Page shell: CSS for light and dark themes, a tooltip script, and named placeholders in double braces that `build_artifact.py` fills. It has no front matter, so the Pages build copies it unchanged. |
 | `sample_results.json` | **SAMPLE — NOT RESULTS.** Synthetic placeholder numbers in the results shape. They exist only to exercise the template and mean nothing. Its season labels are `Test A`, `Test B`, `Training season 1` and the like, never a real season. |
 
 `tests/v2/test_foul_artifact.py` checks that the contract and the builder's declared names (analyses A–P) equal the `foul_spec` constants, that the builder's decision rule equals `foul_spec.decision_category` on every combination (withheld included), and runs the self-test. It imports module constants only and never calls `specification()`.
