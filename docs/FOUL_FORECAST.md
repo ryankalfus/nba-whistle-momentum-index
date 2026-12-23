@@ -158,9 +158,76 @@ the last archived game. The replays on the page use the `page` model for 2025-26
 - Live lineups, fouls and possessions come from ESPN's feed. The reader matched the study's reconstruction on past games,
   but a live feed can lag or correct itself.
 - **The published study.** Its sequence networks also saw the turnover event behind the recoded ending. `feed_artifact.py` re-reads v1's
-  stored forecasts with and without the affected possessions. Its result is recorded here after the scoring.
+  stored forecasts with and without the affected possessions. Most of the fused GRU's published gain rests on them; the study's
+  decision does not (Section 8).
 
 ## 8. Records
 
-To be added after the scoring: its commit and results, the sha256 of the page's model and rating files, and the check of the
-published study.
+**The scoring.** Run once on 2026-12-23 from the pushed commit `a48368f`. The run was marked as started at 20:34:21 UTC, and its
+result was committed as `c8cb241` (`research/foul_simulator_2026_12_23/scoring/results.json`, sha256
+`ba387a6dfad54bfd8c4f04c3ce6ea7d94c75e4dd0c1cfea9dfa07ed6a3c1df03`). 838 games and 166,332 possessions of 2024-25; 746 games and
+149,122 possessions of 2025-26, whose playoffs are archived only up to 2026-05-09.
+
+| `study`, any foul | Skill [95%] | AUC | Forecast / called | Log loss minus v1 [95%] |
+| --- | --- | --- | --- | --- |
+| 2024-25 | 0.0196 [0.0182, 0.0211] | 0.585 | 15.5% / 16.3% | −0.00028 [−0.00050, −0.00006] |
+| 2025-26 | 0.0163 [0.0147, 0.0177] | 0.577 | 15.8% / 17.2% | −0.00043 [−0.00065, −0.00018] | 
+
+| `page`, any foul | Skill [95%] | AUC | Forecast / called | Log loss minus v1 [95%] |
+| --- | --- | --- | --- | --- |
+| 2024-25 | 0.0193 [0.0179, 0.0207] | 0.582 | 15.8% / 16.3% | −0.00013 [−0.00034, 0.00010] |
+| 2025-26 | 0.0170 [0.0154, 0.0185] | 0.577 | 16.1% / 17.2% | −0.00073 [−0.00097, −0.00047] | 
+
+| `study`, shooting foul | Skill [95%] | AUC | Forecast / called | Log loss minus v1 [95%] |
+| --- | --- | --- | --- | --- |
+| 2024-25 | 0.0094 [0.0084, 0.0105] | 0.572 | 9.3% / 9.9% | −0.00015 [−0.00032, 0.00002] |
+| 2025-26 | 0.0084 [0.0072, 0.0095] | 0.566 | 9.5% / 10.3% | −0.00015 [−0.00034, 0.00004] | 
+
+| `page`, shooting foul | Skill [95%] | AUC | Forecast / called | Log loss minus v1 [95%] |
+| --- | --- | --- | --- | --- |
+| 2024-25 | 0.0095 [0.0085, 0.0105] | 0.570 | 9.5% / 9.9% | −0.00018 [−0.00035, −0.00001] |
+| 2025-26 | 0.0088 [0.0077, 0.0098] | 0.565 | 9.8% / 10.3% | −0.00029 [−0.00049, −0.00010] |
+
+- On equal data (`study`), v2's log loss is lower than v1's in both seasons. v1's skill on the same possessions is 0.0190 and
+  0.0153. The gain is small, and smaller than on the seasons used for choosing.
+- As the page runs, the gain over v1 is clear in 2025-26, where v2 also has one more training season, and not in 2024-25.
+- For shooting fouls on equal data, neither season's gain is clear.
+- v2 forecasts too few fouls: 0.5 points too low in 2024-25 and 1.0 in 2025-26 as the page runs. Its
+  rule-era inputs carry the low foul rate of February to June 2024 into both seasons, as v1's do (paper, Section 7.4, item 8).
+- v2's skill is still below 0.02 in both seasons.
+
+**The page's files.** `forecast/data/model.json`, sha256
+`9b50d1a44d6c8d2d8723d4c835d477b746f8fe8daa173dc0061b3c555f1b83ed`: 943,418 possessions, 2020-21 to 2025-26.
+`forecast/data/priors.json`, sha256
+`755e478e33be85019a44b2be2327de563caadcac6f6ade8be17c756b1f835f99`: games through 2026-05-09, solved as of 2026-10-20;
+rosters read on 2026-12-23.
+
+**The published study** (`research/foul_simulator_2026_12_23/feed_artifact.json`; after the fact, nothing refitted). The recoded
+ending differs from v1's on 172 possessions of 2024-25 (85% had a foul) and 173 of 2025-26 (83%), about 0.1% of each season.
+
+| Log-loss difference | Season | All possessions | Without them |
+| --- | --- | --- | --- |
+| Fused GRU − features-only network | 2024-25 | −0.00184 [−0.00217, −0.00148] | −0.00058 [−0.00084, −0.00030] |
+| Fused GRU − features-only network | 2025-26 | −0.00175 [−0.00210, −0.00140] | −0.00040 [−0.00067, −0.00012] |
+| Fused transformer − features-only network | 2024-25 | −0.00069 [−0.00102, −0.00034] | −0.00060 [−0.00093, −0.00026] |
+| Fused transformer − features-only network | 2025-26 | −0.00207 [−0.00244, −0.00170] | −0.00199 [−0.00236, −0.00162] |
+| Fused GRU − main model | 2024-25 | 0.00081 [0.00036, 0.00128] | 0.00206 [0.00167, 0.00244] |
+| Fused GRU − main model | 2025-26 | 0.00179 [0.00129, 0.00229] | 0.00314 [0.00269, 0.00358] |
+| Fused transformer − main model | 2024-25 | 0.00196 [0.00166, 0.00228] | 0.00203 [0.00172, 0.00235] |
+| Fused transformer − main model | 2025-26 | 0.00147 [0.00113, 0.00179] | 0.00155 [0.00120, 0.00187] |
+| GRU on events only − reference | 2024-25 | −0.00140 [−0.00183, −0.00095] | −0.00123 [−0.00166, −0.00078] |
+| GRU on events only − reference | 2025-26 | −0.00200 [−0.00247, −0.00153] | −0.00182 [−0.00228, −0.00134] |
+| Transformer on events only − reference | 2024-25 | −0.00150 [−0.00199, −0.00103] | −0.00137 [−0.00187, −0.00090] |
+| Transformer on events only − reference | 2025-26 | −0.00124 [−0.00170, −0.00074] | −0.00111 [−0.00157, −0.00061] |
+| Main model − reference | 2024-25 | −0.00566 [−0.00618, −0.00514] | −0.00575 [−0.00627, −0.00523] |
+| Main model − reference | 2025-26 | −0.00505 [−0.00561, −0.00447] | −0.00515 [−0.00570, −0.00458] |
+| Main model without the start of the possession − main model | 2024-25 | 0.00048 [0.00033, 0.00062] | 0.00050 [0.00034, 0.00064] |
+| Main model without the start of the possession − main model | 2025-26 | 0.00027 [0.00010, 0.00044] | 0.00028 [0.00011, 0.00044] |
+
+- **The fused GRU.** 69% and 77% of its gain over the features-only network comes from these possessions. Without them the gain
+  is still above zero but small, and the GRU no longer has the higher ROC AUC in 2024-25 (0.5804 against the main model's 0.5814) or
+  the higher PR AUC in either season (0.2170 against 0.2218; 0.2222 against 0.2278).
+- **The fused transformer** barely changes.
+- **The main model and the decision** do not rest on them: its gain over the reference is slightly larger without them, and so is
+  the contribution of how the possession started.
+- The paper (`docs/paper/FOUL_PAPER.md`, Section 6.6) and the results file now say this.

@@ -1,0 +1,122 @@
+{
+ "statements": [
+  "Checked on 315,454 possessions from 2024–25 and 2025–26, in games whose records passed the study’s quality checks (the 2025–26 playoffs only up to May 9). Each season was forecast by a model, and with player ratings, that stopped before it began. The model on this page was then trained again with both seasons added, so its own test is still to come.",
+  "Here is how the percentages held up. The tenth of possessions with the lowest forecasts averaged 9%, and 10% had a foul. The highest tenth averaged 24%, and 25% had one. Over all of 2024–25, the average forecast was 15.8% and fouls came on 16.3%. Over all of 2025–26, the average forecast was 16.1% and fouls came on 17.2%.",
+  "A single foul is mostly unpredictable: most forecasts sit between 12% and 19%. On the standard score for forecasts like these (log loss), it was 1.9% better than always saying the average chance in 2024–25 and 1.7% better in 2025–26; 100% would be perfect.",
+  "It forecasts what gets called. It says nothing about whether a call was right or what a referee was thinking.",
+  "The 2026–27 season is being kept for one final test, so this page never counts its own hits and misses on this season’s games."
+ ],
+ "calibration": [
+  {
+   "name": "2024–25",
+   "bins": [
+    {
+     "p": 0.0888,
+     "y": 0.0897,
+     "n": 16634
+    },
+    {
+     "p": 0.1202,
+     "y": 0.125,
+     "n": 16633
+    },
+    {
+     "p": 0.1337,
+     "y": 0.1383,
+     "n": 16633
+    },
+    {
+     "p": 0.1439,
+     "y": 0.1489,
+     "n": 16633
+    },
+    {
+     "p": 0.1525,
+     "y": 0.1626,
+     "n": 16633
+    },
+    {
+     "p": 0.1607,
+     "y": 0.1606,
+     "n": 16633
+    },
+    {
+     "p": 0.169,
+     "y": 0.1778,
+     "n": 16633
+    },
+    {
+     "p": 0.1784,
+     "y": 0.1842,
+     "n": 16633
+    },
+    {
+     "p": 0.1905,
+     "y": 0.1983,
+     "n": 16633
+    },
+    {
+     "p": 0.2375,
+     "y": 0.2412,
+     "n": 16634
+    }
+   ]
+  },
+  {
+   "name": "2025–26",
+   "bins": [
+    {
+     "p": 0.0914,
+     "y": 0.1017,
+     "n": 14913
+    },
+    {
+     "p": 0.1245,
+     "y": 0.1346,
+     "n": 14912
+    },
+    {
+     "p": 0.1385,
+     "y": 0.1464,
+     "n": 14912
+    },
+    {
+     "p": 0.1486,
+     "y": 0.1579,
+     "n": 14912
+    },
+    {
+     "p": 0.1572,
+     "y": 0.1706,
+     "n": 14912
+    },
+    {
+     "p": 0.1651,
+     "y": 0.1775,
+     "n": 14912
+    },
+    {
+     "p": 0.1732,
+     "y": 0.1811,
+     "n": 14912
+    },
+    {
+     "p": 0.1822,
+     "y": 0.1888,
+     "n": 14912
+    },
+    {
+     "p": 0.1939,
+     "y": 0.2053,
+     "n": 14912
+    },
+    {
+     "p": 0.2397,
+     "y": 0.2523,
+     "n": 14913
+    }
+   ]
+  }
+ ],
+ "axis_max": 0.3
+}

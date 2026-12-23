@@ -30,7 +30,9 @@ def record(result: dict) -> dict:
         "stopped before it began. The model on this page was then trained again with both seasons added, so its own test is "
         "still to come.",
         f"Here is how the percentages held up. The tenth of possessions with the lowest forecasts averaged {percent(pooled(low, 'p'))}, and "
-        f"{percent(pooled(low, 'y'))} had a foul. The highest tenth averaged {percent(pooled(high, 'p'))}, and {percent(pooled(high, 'y'))} had one.",
+        f"{percent(pooled(low, 'y'))} had a foul. The highest tenth averaged {percent(pooled(high, 'p'))}, and {percent(pooled(high, 'y'))} had one. "
+        + " ".join(f"Over all of {name}, the average forecast was {percent(r['mean_forecast'], 1)} and fouls came on {percent(r['foul_rate'], 1)}."
+                   for name, r in zip(names, rows)),
         f"A single foul is mostly unpredictable: most forecasts sit between {percent(min(middle))} and {percent(max(middle))}. On the "
         f"standard score for forecasts like these (log loss), it was {versus_average(rows[0]['skill'])} than always saying the "
         f"average chance in {names[0]} and {versus_average(rows[1]['skill'])} in {names[1]}; 100% would be perfect.",

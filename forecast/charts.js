@@ -120,10 +120,10 @@
 
   /* Forecast against what happened. groups: [{name, bins: [{p, y, n}]}] */
   function calibration(element, groups, max) {
-    const size = 340, m = 44, x = v => m + (size - m - 12) * v / max, y = v => size - m - (size - m - 12) * v / max;
+    const size = 340, left = 62, m = 44, x = v => left + (size - left - 18) * v / max, y = v => size - m - (size - m - 12) * v / max;
     const ticks = Array.from({ length: Math.round(max / 0.1) + 1 }, (_, i) => i / 10);
     element.innerHTML = `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Forecast chance against how often a foul was called; the table below has the same numbers">
-      ${ticks.map(v => `<path class="grid" d="M${x(0)} ${y(v).toFixed(1)}H${x(max)}"/><text class="axis" x="${m - 7}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${percent(v)}</text><text class="axis" x="${x(v).toFixed(1)}" y="${size - m + 18}" text-anchor="middle">${percent(v)}</text>`).join('')}
+      ${ticks.map(v => `<path class="grid" d="M${x(0)} ${y(v).toFixed(1)}H${x(max)}"/><text class="axis" x="${left - 7}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${percent(v)}</text><text class="axis" x="${x(v).toFixed(1)}" y="${size - m + 18}" text-anchor="middle">${percent(v)}</text>`).join('')}
       <text class="axis" x="${(x(0) + x(max)) / 2}" y="${size - 6}" text-anchor="middle">Forecast chance</text>
       <text class="axis" transform="translate(12 ${(y(0) + y(max)) / 2}) rotate(-90)" text-anchor="middle">How often a foul was called</text>
       <path class="ideal" d="M${x(0)} ${y(0)}L${x(max)} ${y(max)}"/>

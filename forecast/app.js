@@ -567,7 +567,12 @@
     }
     directory = { players: priors.players, officials: Object.fromEntries(Object.entries(priors.officials).map(([id, r]) => [id, r.name])) };
     Court.mount($('court'), openPlayer);
-    new IntersectionObserver(([entry]) => { $('mini').hidden = entry.isIntersecting || entry.boundingClientRect.top > 0; }).observe($('court'));
+    // The small readout follows the visitor through the controls and the charts, and leaves before the track record.
+    const inView = {}, watch = new IntersectionObserver(entries => {
+      for (const entry of entries) inView[entry.target.id] = entry.isIntersecting;
+      $('mini').hidden = inView.court || inView.record || $('court').getBoundingClientRect().top > 0;
+    });
+    for (const id of ['court', 'record']) watch.observe($(id));
     wireModes();
     wireControls();
     drawRecord();

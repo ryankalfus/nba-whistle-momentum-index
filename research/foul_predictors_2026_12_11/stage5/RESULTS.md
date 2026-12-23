@@ -235,6 +235,8 @@ The B file also lists unadjusted p-values. They are undeclared and are not used 
 
 **Found:** the main model (equal to `lightgbm_best`) has the lowest log loss (highest skill) in both seasons. It does not lead on every rank metric: `nn_fused_gru` has a slightly higher ROC AUC in 2024-25 (0.5825 vs 0.5812) and a higher PR AUC in both seasons (0.2253 vs 0.2224; 0.2308 vs 0.2285). Every family beats the reference on log loss, and none reaches 0.02. Event history helps the networks, but the fused networks' log loss stays above the main model's.
 
+**Correction, 2026-12-23 (after the fact):** 69% (2024-25) and 77% (2025-26) of `nn_fused_gru`'s gain over `nn_features` comes from about 170 possessions per season in which the feed names no stealer, which hints at a foul about to be called. Without them the gain is -0.00058 [-0.00084, -0.00030] and -0.00040 [-0.00067, -0.00012], and `nn_fused_gru` no longer leads the main model on any metric. The transformer, the main model and the decision are not affected. Nothing was refitted; see `docs/paper/FOUL_PAPER.md` Section 6.6 and `research/foul_simulator_2026_12_23/feed_artifact.json`.
+
 | Model | 2024-25 skill / AUC / Δ vs ref [95%] | 2025-26 † skill / AUC / Δ vs ref [95%] |
 |---|---|---|
 | main = lightgbm_best | 0.01901 / 0.5812 / -0.00566 [-0.00617, -0.00513] | 0.01534 / 0.5743 / -0.00505 [-0.00558, -0.00448] |
