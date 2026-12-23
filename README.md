@@ -6,6 +6,12 @@ Start with [current status](STATUS.md), [one-command pipeline](docs/PIPELINE.md)
 
 The separately authorized [exploratory analysis](docs/EXPLORATORY_ANALYSIS.md) runs a source-bound retrospective comparison on an explicitly selected provisional cohort and generates a local report/notebook. Actual results stay in ignored output; the strict scientific-release checks and zero eligible games remain unchanged. The large film-review campaign is inactive.
 
+## Foul forecast
+
+[`forecast/`](forecast/) gives the chance that a defensive foul is called on the next possession, in the browser: for a live game, for any moment you build, or replayed over past games, with the reasons behind each number. The model, how it was chosen, its scoring and its limits are in [docs/FOUL_FORECAST.md](docs/FOUL_FORECAST.md); the code is in `research/foul_simulator_2026_12_23/`. To run it locally, serve the repository (`.venv/bin/python -m http.server 8000`) and open `http://localhost:8000/forecast/`.
+
+It forecasts recorded calls. It does not judge calls or referees.
+
 ## Development environment
 
 Use CPython 3.14.7 (see `.python-version`) and Node.js 22. The pinned development environment in `requirements.lock` includes transitive scientific, test, lint, and build dependencies. It was resolved on macOS ARM64; CI is configured to check the same pins on Linux x86-64. Other Python minors and platforms are not currently supported. Dependency upgrades require regenerating the lock and rerunning the checks.
