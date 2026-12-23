@@ -2,7 +2,7 @@
 
 Ryan Kalfus
 
-**Draft, revised 2026-12-14 UTC (2026-12-13 US Eastern).** Study `foul-predictor-v1` (plan: `docs/FOUL_PREDICTOR_PLAN.pdf`). The binding text is
+**Draft, revised 2026-12-14 UTC (2026-12-13 US Eastern); correction in Section 6.6 added 2026-12-23.** Study `foul-predictor-v1` (plan: `docs/FOUL_PREDICTOR_PLAN.pdf`). The binding text is
 the pre-registration `docs/FOUL_PREDICTOR_SPEC.md` as amended by `foul-predictor-v1.1` (`spec_sha256` `520b5efd…726cd`;
 first pushed as `foul-predictor-v1` on 2026-12-11 with `cf3a680e…7819`) and the feature contract
 `docs/FOUL_FEATURES.md`. The Data and Methods sections follow them and the frozen Stage 4 code (`foul_model`,
@@ -2093,6 +2093,25 @@ still predict worse than the main model (+0.00081 to +0.00196). On rank metrics 
 everywhere: the fused GRU has a slightly higher ROC AUC in 2024-25 (0.5825 against 0.5812) and a higher PR AUC in both
 seasons (0.2253 against 0.2224; 0.2308 against 0.2285; `analysis_F/result.json`).
 
+**Correction, 2026-12-23 (after the fact).** Most of the fused GRU's gain comes from a quirk of the feed. When a foul
+follows an in-bounds bad pass or lost ball at once, the feed often names no player who stole the ball. The networks see
+that turnover event without a steal, which hints at a foul that had not happened yet. This concerns 172 possessions of
+2024-25 (85% had a foul) and 173 of 2025-26 (83%), about 0.1% of each season. Re-reading the stored forecasts without
+them, with nothing refitted (`research/foul_simulator_2026_12_23/feed_artifact.json`):
+
+- the fused GRU's difference from the features-only network shrinks from −0.00184 to −0.00058 [−0.00084, −0.00030] in
+  2024-25, and from −0.00175 to −0.00040 [−0.00067, −0.00012] in 2025-26;
+- the fused transformer's difference barely changes (−0.00060 and −0.00199);
+- the fused GRU no longer leads the main model on any metric (ROC AUC 0.5804 against 0.5814 in 2024-25; PR AUC 0.2170
+  against 0.2218 and 0.2222 against 0.2278);
+- the main model's difference from the reference is slightly larger (−0.00575 and −0.00515), and the contribution of
+  how the possession started is about the same (+0.00050 and +0.00028).
+
+So raw event history adds a little information, less than Table 18b suggests for the GRU. The main model's own
+previous-ending input, `prev_end`, reads the same missing name: it labels these turnovers dead. There they are mixed
+with all other dead-ball turnovers (2% of them in the training seasons), which dilutes the hint. Neither the main
+model's gain over the reference nor the decision rests on these possessions.
+
 ### 6.7 Where predictability lives (analysis G)
 
 <!-- BEGIN GENERATED: where (ingest_results.py render-paper) -->
@@ -2599,7 +2618,8 @@ features made held-out predictions worse.
   features (the logistic also has team identity), the trees reach two to three times the all-feature logistic
   regression's skill (0.0190 against 0.0097; 0.0153 against 0.0053). Sequence models over raw events do not beat hand-built
   features: the sequence-only networks reach about half the trees' skill. Adding the event sequence to the
-  features-only network helps, but the fused networks stay below the trees on log loss.
+  features-only network helps a little (for the GRU, mostly through a quirk of the feed; correction in Section 6.6), and
+  the fused networks stay below the trees on log loss.
 - **(b) Unique vs redundant groups.** Clock and score, bonus state, possession start and lineup foul rates are unique.
   Lineup profiles and end-game pressure show no clear unique contribution given them. The schedule and rule-era group
   and the crew features are not just redundant: in 2025-26 they hurt. The schedule group holds the rule-era

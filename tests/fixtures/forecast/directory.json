@@ -1,0 +1,310 @@
+{
+ "players": {
+  "1629060": {
+   "name": "Rui Hachimura",
+   "team": "DEN",
+   "last_team": "LAL",
+   "espn_id": "4066648"
+  },
+  "202684": {
+   "name": "Tristan Thompson",
+   "team": null,
+   "last_team": "CLE"
+  },
+  "1630241": {
+   "name": "Sam Merrill",
+   "team": "CLE",
+   "last_team": "CLE",
+   "espn_id": "4066757"
+  },
+  "1629622": {
+   "name": "Max Strus",
+   "team": "LAC",
+   "last_team": "CLE",
+   "espn_id": "4065778"
+  },
+  "204060": {
+   "name": "Joe Ingles",
+   "team": null,
+   "last_team": "MIN"
+  },
+  "1627777": {
+   "name": "Georges Niang",
+   "team": "GSW",
+   "last_team": "CLE",
+   "espn_id": "2990969"
+  },
+  "1628378": {
+   "name": "Donovan Mitchell",
+   "team": "CLE",
+   "last_team": "CLE",
+   "espn_id": "3908809"
+  },
+  "203076": {
+   "name": "Anthony Davis",
+   "team": "WAS",
+   "last_team": "DAL",
+   "espn_id": "6583"
+  },
+  "2544": {
+   "name": "LeBron James",
+   "team": "PHI",
+   "last_team": "LAL",
+   "espn_id": "1966"
+  },
+  "203967": {
+   "name": "Dario \u0160ari\u0107",
+   "team": null,
+   "last_team": "SAC"
+  },
+  "202694": {
+   "name": "Marcus Morris Sr.",
+   "team": null,
+   "last_team": "PHI"
+  },
+  "201939": {
+   "name": "Stephen Curry",
+   "team": "GSW",
+   "last_team": "GSW",
+   "espn_id": "3975"
+  },
+  "203952": {
+   "name": "Andrew Wiggins",
+   "team": "MIA",
+   "last_team": "MIA",
+   "espn_id": "3059319"
+  },
+  "1626172": {
+   "name": "Kevon Looney",
+   "team": "LAL",
+   "last_team": "NOP",
+   "espn_id": "3155535"
+  },
+  "1628386": {
+   "name": "Jarrett Allen",
+   "team": "CLE",
+   "last_team": "CLE",
+   "espn_id": "4066328"
+  },
+  "1627747": {
+   "name": "Caris LeVert",
+   "team": "MIL",
+   "last_team": "DET",
+   "espn_id": "2991043"
+  },
+  "1627752": {
+   "name": "Taurean Prince",
+   "team": "DET",
+   "last_team": "MIL",
+   "espn_id": "2990962"
+  },
+  "1627745": {
+   "name": "Damian Jones",
+   "team": null,
+   "last_team": "CLE"
+  },
+  "1629637": {
+   "name": "Jaxson Hayes",
+   "team": "UTA",
+   "last_team": "LAL",
+   "espn_id": "4397077"
+  },
+  "203914": {
+   "name": "Gary Harris",
+   "team": null,
+   "last_team": "MIL"
+  },
+  "1629636": {
+   "name": "Darius Garland",
+   "team": "LAC",
+   "last_team": "CLE",
+   "espn_id": "4396907"
+  },
+  "1630171": {
+   "name": "Isaac Okoro",
+   "team": "CHI",
+   "last_team": "CHI",
+   "espn_id": "4432822"
+  },
+  "1628365": {
+   "name": "Markelle Fultz",
+   "team": null,
+   "last_team": "TOR"
+  },
+  "1629643": {
+   "name": "Chuma Okeke",
+   "team": null,
+   "last_team": "CLE"
+  },
+  "1630175": {
+   "name": "Cole Anthony",
+   "team": null,
+   "last_team": "MIL"
+  },
+  "1629021": {
+   "name": "Moritz Wagner",
+   "team": "BKN",
+   "last_team": "ORL",
+   "espn_id": "3150844"
+  },
+  "1628976": {
+   "name": "Wendell Carter Jr.",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4277847"
+  },
+  "1626174": {
+   "name": "Christian Wood",
+   "team": null,
+   "last_team": "LAL"
+  },
+  "1626156": {
+   "name": "D'Angelo Russell",
+   "team": null,
+   "last_team": "DAL"
+  },
+  "202709": {
+   "name": "Cory Joseph",
+   "team": null,
+   "last_team": "ORL"
+  },
+  "1629020": {
+   "name": "Jarred Vanderbilt",
+   "team": "LAL",
+   "last_team": "LAL",
+   "espn_id": "4278077"
+  },
+  "203110": {
+   "name": "Draymond Green",
+   "team": "GSW",
+   "last_team": "GSW",
+   "espn_id": "6589"
+  },
+  "1629048": {
+   "name": "Goga Bitadze",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4348700"
+  },
+  "202691": {
+   "name": "Klay Thompson",
+   "team": "MIA",
+   "last_team": "DAL",
+   "espn_id": "6475"
+  },
+  "1630228": {
+   "name": "Jonathan Kuminga",
+   "team": "MIN",
+   "last_team": "ATL",
+   "espn_id": "4433247"
+  },
+  "1630596": {
+   "name": "Evan Mobley",
+   "team": "CLE",
+   "last_team": "CLE",
+   "espn_id": "4432158"
+  },
+  "1630532": {
+   "name": "Franz Wagner",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4566434"
+  },
+  "1630591": {
+   "name": "Jalen Suggs",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4432165"
+  },
+  "1630559": {
+   "name": "Austin Reaves",
+   "team": "LAL",
+   "last_team": "LAL",
+   "espn_id": "4066457"
+  },
+  "1631108": {
+   "name": "Max Christie",
+   "team": "DAL",
+   "last_team": "DAL",
+   "espn_id": "4432582"
+  },
+  "1631094": {
+   "name": "Paolo Banchero",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4432573"
+  },
+  "1631216": {
+   "name": "Caleb Houstan",
+   "team": null,
+   "last_team": "ATL"
+  },
+  "1628371": {
+   "name": "Jonathan Isaac",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4065654"
+  },
+  "1631311": {
+   "name": "Lester Quinones",
+   "team": null,
+   "last_team": "NOP"
+  },
+  "1641710": {
+   "name": "Anthony Black",
+   "team": "ORL",
+   "last_team": "ORL",
+   "espn_id": "4712849"
+  },
+  "1641724": {
+   "name": "Jett Howard",
+   "team": "DAL",
+   "last_team": "ORL",
+   "espn_id": "5105806"
+  },
+  "1641764": {
+   "name": "Brandin Podziemski",
+   "team": "GSW",
+   "last_team": "GSW",
+   "espn_id": "4709138"
+  },
+  "1631218": {
+   "name": "Trayce Jackson-Davis",
+   "team": "TOR",
+   "last_team": "GSW",
+   "espn_id": "4431684"
+  },
+  "1641721": {
+   "name": "Maxwell Lewis",
+   "team": null,
+   "last_team": "BKN"
+  },
+  "1641734": {
+   "name": "Emoni Bates",
+   "team": null,
+   "last_team": "CLE"
+  },
+  "1630611": {
+   "name": "Gui Santos",
+   "team": "GSW",
+   "last_team": "GSW",
+   "espn_id": "4997536"
+  },
+  "1641720": {
+   "name": "Jalen Hood-Schifino",
+   "team": null,
+   "last_team": "PHI"
+  }
+ },
+ "officials": {
+  "1204": "Derek Richardson",
+  "101284": "John Goble",
+  "201639": "Josh Tiven",
+  "1830": "Marc Davis",
+  "204058": "Gediminas Petraitis",
+  "203591": "Mitchell Ervin",
+  "203799": "JB DeRosa",
+  "1626300": "Ray Acosta",
+  "1155": "JB DeRosa"
+ }
+}

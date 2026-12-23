@@ -15,7 +15,8 @@ LEGACY_LINT = [
     "tests/test_wmi_validation.py",
 ]
 # Committed study scripts outside src/ that the freeze manifest does not bind.
-STUDY_LINT = ["research/foul_predictors_2026_12_11/stage5/posthoc_O.py", "research/foul_predictors_2026_12_11/stage6"]
+STUDY_LINT = ["research/foul_predictors_2026_12_11/stage5/posthoc_O.py", "research/foul_predictors_2026_12_11/stage6",
+              "research/foul_simulator_2026_12_23"]
 
 
 def run(command: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None) -> None:
@@ -33,6 +34,7 @@ def main() -> None:
     run(["node", "tests/test_site.cjs"])
     run(["node", "--test", "tests/test_v2_site.cjs"])
     run(["node", "--test", "tests/test_predictor_site.cjs"])
+    run(["node", "--test", "tests/test_forecast_site.cjs", "tests/test_forecast_live.cjs"])
     run([python, "-m", "whistle_research", "environment"])
     # Install the wheel without editable paths or dependencies, outside the source tree.
     # The package's basic diagnostics intentionally need only the standard library.

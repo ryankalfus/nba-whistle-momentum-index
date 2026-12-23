@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="The chance that a defensive foul is called on the next NBA possession: follow live games, build any moment, or replay past games, with the reasons behind every number." />
+  <title>Foul forecast | Whistle Atlas</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#stage">Skip to the forecast</a>
+  <header class="site-header">
+    <a class="brand" href="../" aria-label="Whistle Atlas home"><span class="brand-mark" aria-hidden="true">◉</span><span>WHISTLE<br>ATLAS</span></a>
+    <nav aria-label="Primary navigation">
+      <a href="./" aria-current="page">Foul forecast</a><a href="../predictor/">Study results</a><a href="../#search">Game explorer</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <div class="intro">
+      <h1>Foul forecast</h1>
+      <p>The chance that a defensive foul is called on the next possession, from what is known the moment it starts.</p>
+    </div>
+
+    <div class="modes" role="tablist" aria-label="Where the moment comes from">
+      <button role="tab" id="tab-build" aria-controls="panel-build" aria-selected="true">Build a moment</button>
+      <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="false" tabindex="-1">Live games <span id="live-count" class="count" hidden></span></button>
+      <button role="tab" id="tab-replay" aria-controls="panel-replay" aria-selected="false" tabindex="-1">Replay a game</button>
+    </div>
+
+    <section class="picker" id="panel-build" role="tabpanel" aria-labelledby="tab-build">
+      <div class="matchup">
+        <label>Away <select id="team-away"></select></label>
+        <span aria-hidden="true">at</span>
+        <label>Home <select id="team-home"></select></label>
+      </div>
+      <div class="presets" id="presets" role="group" aria-label="Example moments"></div>
+    </section>
+
+    <section class="picker" id="panel-live" role="tabpanel" aria-labelledby="tab-live" hidden>
+      <div class="day">
+        <label>Games on <input type="date" id="live-date" /></label>
+        <button type="button" class="plain" id="live-today">Today</button>
+        <p id="live-status" role="status"></p>
+      </div>
+      <div class="games" id="live-games"></div>
+      <p id="game-status" role="status"></p>
+    </section>
+
+    <section class="picker" id="panel-replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
+      <p class="hint" id="replay-status" role="status">Nine games from 2025–26, one possession at a time.</p>
+      <div class="games" id="replay-games"></div>
+    </section>
+
+    <section id="stage" class="stage" aria-label="Forecast" tabindex="-1">
+      <div class="scoreboard" id="scoreboard" role="group"></div>
+      <div class="floor">
+        <div>
+          <div class="court" id="court"></div>
+          <p class="how key">If a foul is called, the orange slice is the chance it is on that defender. Dots are personal fouls. Select a player to change the count or put someone else in.</p>
+        </div>
+        <div class="why">
+          <p class="answer" id="answer" aria-live="polite"></p>
+          <div>
+            <p class="how">In percentage points, from the average possession to this one. This is how the model reached its number, not what causes fouls. The team and official rows are too small to say anything about a team or a referee.</p>
+            <div id="waterfall"></div>
+          </div>
+          <div class="who" id="who"></div>
+        </div>
+      </div>
+      <div class="game-line" id="game-line" hidden>
+        <div class="transport">
+          <button type="button" id="step-back" aria-label="Previous possession">‹</button>
+          <button type="button" id="play">Play</button>
+          <button type="button" id="step-on" aria-label="Next possession">›</button>
+          <button type="button" id="follow" hidden>Back to live</button>
+          <span id="game-note"></span>
+        </div>
+        <div id="timeline"></div>
+        <p class="how" id="timeline-key"></p>
+        <p class="called" id="called" hidden></p>
+      </div>
+    </section>
+
+    <section class="controls" aria-labelledby="controls-title">
+      <div class="controls-head">
+        <h2 id="controls-title">Change the moment</h2>
+        <div><button type="button" class="plain" id="share">Copy link to this moment</button><span id="share-status" role="status"></span></div>
+      </div>
+      <form id="controls" onsubmit="return false"></form>
+    </section>
+
+    <section class="whatif" id="whatif" aria-labelledby="whatif-title">
+      <h2 id="whatif-title">What would change it</h2>
+      <p class="hint">Each chart moves one thing and holds the rest of this moment still, except that the page’s own estimates, such as personal fouls and possessions so far, move with the clock.</p>
+      <div class="whatif-grid">
+        <figure><figcaption>Time left in the period</figcaption><div id="chart-clock"></div></figure>
+        <figure><figcaption>Score, from the offense’s side</figcaption><div id="chart-margin"></div></figure>
+        <figure><figcaption>How the last possession ended</figcaption><div id="chart-ending"></div></figure>
+      </div>
+    </section>
+
+    <section class="record" id="record" aria-labelledby="record-title">
+      <h2 id="record-title">How good is it?</h2>
+      <div id="record-body"></div>
+    </section>
+  </main>
+
+  <a class="mini" id="mini" href="#stage" hidden></a>
+  <dialog id="player-dialog" aria-labelledby="player-title"></dialog>
+
+  <footer class="site-footer"><div><strong>WHISTLE ATLAS</strong><p>NBA foul research by Ryan Kalfus.</p></div><div><a href="../predictor/">Study results</a><a href="https://github.com/ryankalfus/nba-whistle-momentum-index">Source code</a></div></footer>
+  <noscript><p class="noscript">The forecast runs in your browser and needs JavaScript.</p></noscript>
+  <script src="trees.js"></script>
+  <script src="engine.js"></script>
+  <script src="live.js"></script>
+  <script src="moment.js"></script>
+  <script src="court.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
