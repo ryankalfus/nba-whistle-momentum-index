@@ -189,6 +189,11 @@ test('edits keep a moment possible', () => {
   assert.deepEqual([Moment.tidy(Moment.copy(start)).prev_end, start.clock], ['period_start', 720]);
   const back = Moment.tidy(moment({ clock: 720, prev_end: 'missed_fg', prev_possession_seconds: 15 }));
   assert.deepEqual([back.prev_end, back.prev_possession_seconds], ['period_start', null]);
+  const swept = moment({ clock: 372, prev_end: 'missed_fg', prev_possession_seconds: 11 });
+  const ending = clock => { const s = Moment.tidy(Moment.setClock(swept, clock)); return [s.clock, s.prev_end, s.prev_possession_seconds]; };
+  assert.deepEqual([720, 720, 372].map(ending), [[720, 'period_start', null], [720, 'period_start', null], [372, 'missed_fg', 11]]);
+  Moment.setEnding(Moment.setClock(swept, 720), 'made_fg');                 // an ending chosen meanwhile stays
+  assert.equal(ending(300)[1], 'made_fg');
   const made = Moment.setEnding(Moment.copy(start), 'missed_fg');
   assert.deepEqual([made.clock, made.prev_end, made.prev_possession_seconds], [705, 'missed_fg', 15]);
   const reset = Moment.setEnding(moment(), 'period_start');

@@ -136,9 +136,9 @@
     const { off } = sidesOf(s), length = M.periodLength(s.period), step = length / 60;
     const clocks = Array.from({ length: 61 }, (_, i) => length - i * step), nearest = clocks.reduce((a, b) => Math.abs(b - s.clock) < Math.abs(a - s.clock) ? b : a);
     Charts.line($('chart-clock'), clocks.map(clock => ({ clock, now: clock === nearest,
-      p: vary(m => { m.clock = clock === nearest ? s.clock : clock; if (clock !== nearest) M.autofill(M.tidy(m), state.auto, rates); }) })), {
+      p: vary(m => { if (clock !== nearest) M.autofill(M.tidy(M.setClock(m, clock)), state.auto, rates); }) })), {
       ticks: [0, 15, 30, 45, 60].map(i => [i, M.clockText(clocks[i])]), label: 'Forecast by time left in the period',
-      text: d => `with ${M.clockText(d.clock)} left`, pick: d => edit(m => { m.clock = Math.round(d.clock); }) });
+      text: d => `with ${M.clockText(d.clock)} left`, pick: d => edit(m => M.setClock(m, Math.round(d.clock))) });
     const margin = off.score - s[M.other(s.offense)].score, margins = Array.from({ length: 41 }, (_, i) => i - 20);
     const set = (m, value) => { const o = m[m.offense], d = m[M.other(m.offense)]; const base = Math.max(o.score, d.score, 20); o.score = value > 0 ? base : base + value; d.score = value > 0 ? base - value : base; };
     Charts.line($('chart-margin'), margins.map(value => ({ value, p: vary(m => set(m, value)), now: value === margin })), {
@@ -231,7 +231,7 @@
     });
     form.addEventListener('input', event => {
       const el = event.target;
-      if (el.dataset.range) { sliding = true; edit(m => { m.clock = M.periodLength(m.period) - Number(el.value); }); }
+      if (el.dataset.range) { sliding = true; edit(m => M.setClock(m, M.periodLength(m.period) - Number(el.value))); }
       if (el.dataset.number || el.dataset.clock) el.dataset.dirty = '1';
     });
     const commit = el => {
@@ -239,7 +239,7 @@
       delete el.dataset.dirty;
       if (el.dataset.clock) {
         const clock = M.parseClock(el.value, state.s.period);
-        if (clock !== null) edit(m => { m.clock = clock; }); else renderSoon();
+        if (clock !== null) edit(m => M.setClock(m, clock)); else renderSoon();
       } else if (/^\d+$/.test(el.value.trim())) {
         setPath(el.dataset.number, Math.max(el.dataset.number.endsWith('rest_days') ? 1 : 0, Math.min(Number(el.dataset.max), Number(el.value))));
       } else renderSoon();
@@ -269,7 +269,7 @@
     dialog.innerHTML = `<form method="dialog"><h2 id="player-title">${esc(player.name)}</h2>
       <div class="pf"><span>Personal fouls</span><div class="choice" role="group" aria-label="Personal fouls">${[0, 1, 2, 3, 4, 5].map(n => `<button type="button" data-pf="${n}" aria-pressed="${n === (player.pf || 0)}">${n}</button>`).join('')}</div></div>
       <label class="stack">Put someone else in <input type="search" placeholder="Search every player" autocomplete="off"></label>
-      <p class="sub">The number is the model’s rating of each player ${role === 'off' ? 'on offense' : 'on defense'}: percentage points added to the chance of a foul on a typical possession, against an average player. The forecast itself moves more late in a close game and less early on. Small differences mean little.</p><ul class="roster"></ul>
+      <p class="sub">The number is the model’s rating of each player ${role === 'off' ? 'on offense' : 'on defense'}: percentage points added to the chance of a foul on a typical possession, against an average player. The forecast itself usually moves a little less than this, and more when the team behind has to foul at the end. Small differences mean little.</p><ul class="roster"></ul>
       <button class="done">Done</button></form>`;
     const list = dialog.querySelector('.roster'), search = dialog.querySelector('input');
     const fill = () => {

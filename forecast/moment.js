@@ -47,7 +47,7 @@
     if (s.prev_end === 'period_start' && s.clock < length) {
       s.prev_end = 'made_fg';
       s.prev_possession_seconds = Math.min(PREVIOUS_SECONDS.made_fg, length - s.clock);
-    } else if (s.clock === length) setEnding(s, 'period_start');
+    } else if (s.clock === length && s.prev_end !== 'period_start') setEnding(s, 'period_start');
     for (const team of [s.home, s.away]) team.late_team_fouls = s.clock > 120 ? 0 : Math.min(team.late_team_fouls, team.team_fouls);
     return s;
   }
@@ -58,6 +58,20 @@
     if (ending === 'period_start') Object.assign(s, { clock: length, prev_possession_seconds: null });
     else if (s.clock === length) Object.assign(s, { clock: length - PREVIOUS_SECONDS[ending], prev_possession_seconds: PREVIOUS_SECONDS[ending] });
     s.prev_end = ending;
+    delete s.replaced;
+    return s;
+  }
+
+  /* Move the clock. A full clock makes it a period start; the ending that replaces comes back when the clock moves on. */
+  function setClock(s, clock) {
+    const before = [s.prev_end, s.prev_possession_seconds], replaced = s.replaced;
+    s.clock = clock;
+    if (clock === periodLength(s.period)) {
+      if (s.prev_end !== 'period_start') { setEnding(s, 'period_start'); s.replaced = before; }
+    } else if (replaced) {
+      [s.prev_end, s.prev_possession_seconds] = replaced;
+      delete s.replaced;
+    }
     return s;
   }
 
@@ -184,7 +198,7 @@
     return { situation: s, auto: new Set(auto.filter(a => AUTO.includes(a))) };
   }
 
-  const api = { autofill, blank, fromPreset, person, lineup, tidy, setEnding, shortNames, PRESETS, AUTO, ENDINGS, periodLength, elapsed, other, copy, clockText,
+  const api = { autofill, blank, fromPreset, person, lineup, tidy, setEnding, setClock, shortNames, PRESETS, AUTO, ENDINGS, periodLength, elapsed, other, copy, clockText,
     parseClock, periodText, percent, points, dateText, oneIn, lastName, encode, decode };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ForecastMoment = api;
