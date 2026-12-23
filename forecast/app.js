@@ -27,9 +27,10 @@
     return .2126 * r + .7152 * g + .0722 * b;
   };
   const look = {
-    player: p => ({ jersey: (priors.players[p.id] || {}).jersey }),
+    // The game's own number if its feed gave one, else today's roster number if the player is still on that team.
+    player: (p, code) => { const r = priors.players[p.id] || {}; return { jersey: p.jersey || (r.team === code ? r.jersey : null) }; },
     color: code => team(code).color,
-    ink: code => luminance(team(code).color) > .36 ? '#0b1a2c' : '#ffffff',
+    ink: code => luminance(team(code).color) > .183 ? '#000000' : '#ffffff',
   };
   const rates = id => ForecastEngine.playerRates(priors, id), effect = id => ForecastEngine.playerEffect(priors, id);
   const sidesOf = s => ({ off: s[s.offense], def: s[M.other(s.offense)] });
@@ -65,7 +66,7 @@
       attackers: lead(off, 'off'),
       defenders: lead(def, 'def'),
       teams: `${off.team} with the ball, ${def.team} defending`,
-      foul_trouble: trouble.length ? `${trouble.map(short).join(', ')} in foul trouble` : 'No defender in foul trouble',
+      foul_trouble: !def.players ? 'Lineup not known' : trouble.length ? `${trouble.map(short).join(', ')} in foul trouble` : 'No defender in foul trouble',
       game_flow: s.possessions_so_far ? `${def.counted_fouls + off.counted_fouls} in ${s.possessions_so_far} possessions` : 'Game just started',
       officials: crew.length ? crew.join(', ') : 'Crew not named, an average one assumed',
       setting: (s.playoff ? `Playoffs${s.playoff_game_number ? `, game ${s.playoff_game_number}` : ''}` : 'Regular season') +
@@ -91,15 +92,20 @@
     state.polled = false;
   }
 
-  // One draw per frame, and none while a button is held down: replacing it would lose the click.
-  let queued = false, held = false, waiting = false;
+  // One draw per frame, and none while a button is held down: replacing it would lose the click. A clock slider being
+  // dragged is kept too; touch and Safari never give it the focus, so the press and its own events say when.
+  let queued = false, held = false, waiting = false, sliding = false;
   const renderSoon = () => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; if (held) waiting = true; else render(); });
   };
-  const release = () => { held = false; if (waiting) { waiting = false; setTimeout(renderSoon, 0); } };
-  document.addEventListener('pointerdown', event => { held = Boolean(event.target.closest && event.target.closest('button, summary, label, svg')); }, true);
+  const release = () => { const late = waiting || sliding; held = waiting = sliding = false; if (late) setTimeout(renderSoon, 0); };
+  document.addEventListener('pointerdown', event => {
+    if (event.button || event.ctrlKey) return;           // a press that opens a menu may never be released
+    held = Boolean(event.target.closest('button, summary, label, svg'));
+    sliding = event.target.matches('[data-range]');
+  }, true);
   for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, release, true);
   window.addEventListener('blur', release);
 
@@ -129,7 +135,8 @@
   function drawWhatIf(s) {
     const { off } = sidesOf(s), length = M.periodLength(s.period), step = length / 60;
     const clocks = Array.from({ length: 61 }, (_, i) => length - i * step), nearest = clocks.reduce((a, b) => Math.abs(b - s.clock) < Math.abs(a - s.clock) ? b : a);
-    Charts.line($('chart-clock'), clocks.map(clock => ({ clock, p: vary(m => { m.clock = clock === nearest ? s.clock : clock; }), now: clock === nearest })), {
+    Charts.line($('chart-clock'), clocks.map(clock => ({ clock, now: clock === nearest,
+      p: vary(m => { m.clock = clock === nearest ? s.clock : clock; if (clock !== nearest) M.autofill(M.tidy(m), state.auto, rates); }) })), {
       ticks: [0, 15, 30, 45, 60].map(i => [i, M.clockText(clocks[i])]), label: 'Forecast by time left in the period',
       text: d => `with ${M.clockText(d.clock)} left`, pick: d => edit(m => { m.clock = Math.round(d.clock); }) });
     const margin = off.score - s[M.other(s.offense)].score, margins = Array.from({ length: 41 }, (_, i) => i - 20);
@@ -156,24 +163,26 @@
     <button type="button" data-step="${key}" data-by="-1" aria-label="${esc(label)}: one less"${value <= 0 ? ' disabled' : ''}>−</button>
     <input data-number="${key}" inputmode="numeric" value="${value}" data-max="${max}" aria-label="${esc(label)}">
     <button type="button" data-step="${key}" data-by="1" aria-label="${esc(label)}: one more"${value >= max ? ' disabled' : ''}>+</button></div>`;
-  const choice = (name, options, value) => `<div class="choice" role="group" aria-label="${esc(name)}">${options.map(([v, label]) =>
+  const CHOICES = { period: 'Quarter', offense: 'Team with the ball', playoff_game_number: 'Game of the series' };
+  const choice = (name, options, value) => `<div class="choice" role="group" aria-label="${CHOICES[name]}">${options.map(([v, label]) =>
     `<button type="button" data-choice="${name}" data-value="${v}" aria-pressed="${String(v) === String(value)}">${esc(label)}</button>`).join('')}</div>`;
   const guessed = key => state.auto.has(key) ? '<small class="guess">estimated</small>' : '';
 
-  let moreOpen = false;
+  let moreOpen = false, behind = false;
   function drawControls(s) {
     const form = $('controls'), active = document.activeElement;
     if (active && form.contains(active) && active.matches('input[data-number], input[data-clock]') && active.dataset.dirty) return;
-    if (state.polled && active && form.contains(active) && active.matches('select')) return;       // its menu may be open
+    if (state.polled && active && form.contains(active) && active.matches('select')) { behind = true; return; }       // its menu may be open
     const keep = active && form.contains(active) ? ['data-slot', 'data-step', 'data-by', 'data-choice', 'data-value', 'data-number', 'data-clock', 'data-range', 'data-select', 'data-check']
       .filter(a => active.hasAttribute(a)).map(a => `[${a}="${active.getAttribute(a)}"]`).join('') : '';
-    if (active && form.contains(active) && active.matches('[data-range]') && !active.dataset.settled) {       // do not replace a slider mid-drag
+    if (sliding) {
       form.querySelector('[data-clock]').value = M.clockText(s.clock);
       return;
     }
     const pair = (path, label, max) => `<div class="pair">${SIDES.map(name => `<div><span>${esc(s[name].team)} ${guessed(`${name}.${path}`)}</span>${stepper(`${name}.${path}`, `${s[name].team} ${label}`, s[name][path], max)}</div>`).join('')}</div>`;
     const refs = Object.entries(priors.officials).sort((a, b) => a[1].name.localeCompare(b[1].name));
     const crew = [0, 1, 2].map(i => (s.officials || [])[i] ?? '');
+    behind = false;
     form.innerHTML = `
       <fieldset class="wide"><legend>Clock</legend>${choice('period', [[1, 'Q1'], [2, 'Q2'], [3, 'Q3'], [4, 'Q4'], [5, 'OT']], Math.min(s.period, 5))}
         <div class="clock-row"><input type="range" data-range="clock" min="0" max="${M.periodLength(s.period)}" step="1" value="${M.periodLength(s.period) - s.clock}" aria-label="Time left in the period" aria-valuetext="${M.clockText(s.clock)} left">
@@ -204,6 +213,7 @@
   function wireControls() {
     const form = $('controls');
     form.addEventListener('focusin', () => { if (state.timer) { stopPlaying(); renderSoon(); } });
+    form.addEventListener('focusout', event => { if (behind && !form.contains(event.relatedTarget)) renderSoon(); });
     form.addEventListener('click', event => {
       const step = event.target.closest('[data-step]'), pick = event.target.closest('[data-choice]');
       if (step) {
@@ -221,7 +231,7 @@
     });
     form.addEventListener('input', event => {
       const el = event.target;
-      if (el.dataset.range) edit(m => { m.clock = M.periodLength(m.period) - Number(el.value); });
+      if (el.dataset.range) { sliding = true; edit(m => { m.clock = M.periodLength(m.period) - Number(el.value); }); }
       if (el.dataset.number || el.dataset.clock) el.dataset.dirty = '1';
     });
     const commit = el => {
@@ -237,7 +247,7 @@
     form.addEventListener('change', event => {
       const el = event.target;
       if (el.dataset.number || el.dataset.clock) commit(el);
-      if (el.dataset.range) { el.dataset.settled = '1'; renderSoon(); }
+      if (el.dataset.range) { sliding = false; renderSoon(); }
       if (el.dataset.select === 'prev_end') edit(m => M.setEnding(m, el.value));
       if (el.dataset.select === 'official') edit(m => {
         m.officials = [...form.querySelectorAll('[data-select="official"]')].map(x => x.value).filter((v, i, all) => v && all.indexOf(v) === i).map(Number);
@@ -259,7 +269,7 @@
     dialog.innerHTML = `<form method="dialog"><h2 id="player-title">${esc(player.name)}</h2>
       <div class="pf"><span>Personal fouls</span><div class="choice" role="group" aria-label="Personal fouls">${[0, 1, 2, 3, 4, 5].map(n => `<button type="button" data-pf="${n}" aria-pressed="${n === (player.pf || 0)}">${n}</button>`).join('')}</div></div>
       <label class="stack">Put someone else in <input type="search" placeholder="Search every player" autocomplete="off"></label>
-      <p class="sub">The number is the model’s estimate: how many percentage points the forecast moves with this player ${role === 'off' ? 'on offense' : 'on defense'} instead of an average one. Small differences mean little.</p><ul class="roster"></ul>
+      <p class="sub">The number is the model’s rating of each player ${role === 'off' ? 'on offense' : 'on defense'}: percentage points added to the chance of a foul on a typical possession, against an average player. The forecast itself moves more late in a close game and less early on. Small differences mean little.</p><ul class="roster"></ul>
       <button class="done">Done</button></form>`;
     const list = dialog.querySelector('.roster'), search = dialog.querySelector('input');
     const fill = () => {
@@ -278,7 +288,8 @@
         dialog.querySelectorAll('[data-pf]').forEach(b => b.setAttribute('aria-pressed', b === pf));
       }
     };
-    dialog.onclose = () => { const chip = $('court').querySelector(`[data-side="${side}"][data-slot="${slot}"]`); if (chip) chip.focus(); renderSoon(); };
+    dialog.onclose = () => { const chip = $('court').querySelector(`[data-side="${side}"][data-slot="${slot}"]`); if (chip) chip.focus();
+      if (state.game && state.game.follow && !state.edited) goTo(state.game.rows.length - 1, true); else renderSoon(); };   // plays may have come in meanwhile
     dialog.showModal();
   }
 
@@ -289,6 +300,7 @@
     if (!g) return;
     const row = g.rows[g.index];
     Charts.timeline($('timeline'), g.rows, g.index, now.average, i => goTo(i));
+    $('timeline-key').textContent = `Each bar is one possession and its height is the forecast.${g.rows.some(r => r.foul !== null) ? ' Orange means a defensive foul was called.' : ''} The dashed line is the average possession.`;
     $('step-back').disabled = g.index === 0;
     $('step-on').disabled = g.index === g.rows.length - 1;
     $('play').textContent = state.timer ? 'Pause' : 'Play';
@@ -369,7 +381,7 @@
     const day = new Date(`${date}T12:00:00Z`);
     const boards = await Promise.all([1, 2, 3, 4, 5, 6].map(n => gamesOn(new Date(day - n * 864e5).toISOString().slice(0, 10)).catch(() => null)));
     if (boards.includes(null)) return {};
-    return Object.fromEntries(codes.map(code => { const n = boards.findIndex(b => b.some(g => g.home.tricode === code || g.away.tricode === code)); return [code, n < 0 ? 7 : n + 1]; }));
+    return Object.fromEntries(codes.map(code => { const n = boards.findIndex(b => b.some(g => !/postponed|cancel/i.test(g.detail) && (g.home.tricode === code || g.away.tricode === code))); return [code, n < 0 ? 7 : n + 1]; }));
   }
 
   /* What is missing or assumed in ESPN's feed of this game, in the visitor's terms. */
@@ -419,7 +431,8 @@
         note: [...(game.date <= priors.last_game_date ? [`The model and the player ratings already include games through ${M.dateText(priors.last_game_date)}, so a past game shows how the forecast behaves, not how accurate it is.`] : []), ...feedNotes(game)].join(' ') };
       status.textContent = '';
       state.polled = !first;
-      if (!state.edited && !$('player-dialog').open) goTo(state.game.follow ? rows.length - 1 : state.game.index, state.game.follow); else renderSoon();
+      if (first) $('player-dialog').close();                 // it was opened on the moment before this game
+      if (first || (!state.edited && !$('player-dialog').open)) goTo(state.game.follow ? rows.length - 1 : state.game.index, state.game.follow); else renderSoon();
       if (live) state.poll = setTimeout(() => load(false), POLL_SECONDS * 1000);
     };
     await load(true);
@@ -449,17 +462,18 @@
     $('replay-status').textContent = '';
     const rows = data.possessions.map(r => {
       const s = r.situation;
-      for (const name of SIDES) if (s[name].players) s[name].players = s[name].players.map(([pid, pf]) => ({ ...M.person(priors, pid), pf }));
+      for (const name of SIDES) if (s[name].players) s[name].players = s[name].players.map(([pid, pf]) => ({ ...M.person(priors, pid), pf, jersey: data.jerseys[pid] }));
       return { situation: { ...s, history: [] }, p: r.p, period: s.period, text: rowText(s), foul: r.foul, call: r.call,
         stored: { p: r.p, average: data.average, groups: Object.fromEntries(data.groups.map((g, i) => [g, r.groups[i]])), shooting: r.shooting, shares: r.shares, lead: r.lead } };
     });
     state.game = { rows, index: 0, live: false, follow: false, rest: {}, note: data.note || '' };
+    $('player-dialog').close();
     goTo(data.start || 0);
   }
 
   // ---- modes ----
   function setMode(mode) {
-    if (state.game && mode !== state.mode) { leaveGame(); renderSoon(); }
+    if (mode !== state.mode) { leaveGame(); renderSoon(); }          // also drops a game still loading
     state.mode = mode;
     for (const name of ['build', 'live', 'replay']) {
       const tab = $(`tab-${name}`), on = name === mode;
@@ -544,7 +558,7 @@
       return true;
     } catch (error) { return badLink(); }
   }
-  const badLink = () => { $('share-status').textContent = 'That link could not be read, so this is an example moment.'; return false; };
+  const badLink = () => { $('share-status').textContent = `That link could not be read${state.s ? '' : ', so this is an example moment'}.`; return false; };
 
   // ---- track record ----
   function drawRecord() {

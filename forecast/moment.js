@@ -47,7 +47,7 @@
     if (s.prev_end === 'period_start' && s.clock < length) {
       s.prev_end = 'made_fg';
       s.prev_possession_seconds = Math.min(PREVIOUS_SECONDS.made_fg, length - s.clock);
-    }
+    } else if (s.clock === length) setEnding(s, 'period_start');
     for (const team of [s.home, s.away]) team.late_team_fouls = s.clock > 120 ? 0 : Math.min(team.late_team_fouls, team.team_fouls);
     return s;
   }
@@ -122,7 +122,7 @@
   const dateText = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   function oneIn(p) {
     if (p >= 0.95) return 'More than 9 in 10';
-    if (p >= 0.275) return `${Math.min(9, Math.round(p * 10))} in 10`;
+    if (p >= 0.275) return `${Math.round(100 * p)} in 100`;
     return `1 in ${Math.round(1 / p)}`;
   }
   const lastName = name => {

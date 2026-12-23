@@ -61,9 +61,10 @@ the page would have seen them (`forecast_model.page_view`), which teaches them h
   study's own table, input by input.
 
 **Reasons shown on the page.** Contributions are exact tree Shapley values, scaled from log-odds to percentage points so that they add up
-to the forecast minus the average. The matchup's contribution is split between attackers, defenders, teams and officials
-by how far each part is from its average. These are descriptions of the model, not causes of fouls. The effect of any single
-official is small and uncertain, so the page names the crew but shows only one number for all three.
+to the forecast minus the average (averaged in log-odds: 16.3%, while 16.7% of training possessions had a foul). The matchup's
+contribution is split between attackers, defenders, teams and officials by how far each part is from its average. These are
+descriptions of the model, not causes of fouls. The effect of any single official is small and uncertain, so the page names
+the crew but shows only one number for all three.
 
 ## 4. How it was chosen
 
@@ -155,8 +156,10 @@ the last archived game. The replays on the page use the `page` model for 2025-26
 - The archive of the 2025-26 playoffs is incomplete, and about 40% of games are left out of training by the
   study's quality filter.
 - The reasons describe how the model reached its number. They do not show what causes fouls, and the page says so.
-- Live lineups, fouls and possessions come from ESPN's feed. The reader matched the study's reconstruction on past games,
-  but a live feed can lag or correct itself.
+- Live lineups, fouls and possessions come from ESPN's feed. On 130 games of 2023-24 the reader found the study's scores and
+  foul counts, its lineups in more than 99.9% of possessions where the study knows them, and its number of possessions in 128
+  games. The officials differed in 10: in 9 playoff games ESPN listed four without marking the alternate, and in one it
+  listed none. The page says so when that happens. A live feed can also lag or correct itself.
 - **The published study.** Its sequence networks also saw the turnover event behind the recoded ending. `feed_artifact.py` re-reads v1's
   stored forecasts with and without the affected possessions. Most of the fused GRU's published gain rests on them; the study's
   decision does not (Section 8).
@@ -192,8 +195,10 @@ result was committed as `c8cb241` (`research/foul_simulator_2026_12_23/scoring/r
   0.0153. The gain is small, and smaller than on the seasons used for choosing.
 - As the page runs, the gain over v1 is clear in 2025-26, where v2 also has one more training season, and not in 2024-25.
 - For shooting fouls on equal data, neither season's gain is clear.
-- v2 forecasts too few fouls: 0.5 points too low in 2024-25 and 1.0 in 2025-26 as the page runs. Its
-  rule-era inputs carry the low foul rate of February to June 2024 into both seasons, as v1's do (paper, Section 7.4, item 8).
+- v2 forecasts too few fouls: 0.5 points too low in 2024-25 and 1.0 in 2025-26 as the page runs. For 2024-25 the model's only
+  rows under the current rules are from February to June 2024, when 15.7% of possessions had a foul; v1 has only those for
+  both seasons (paper, Section 7.4, item 8). For 2025-26 the `page` model had also learned from 2024-25 (16.3%), but 2025-26
+  had more fouls than either (17.2%). No cause is claimed.
 - v2's skill is still below 0.02 in both seasons.
 
 **The page's files.** `forecast/data/model.json`, sha256
@@ -203,7 +208,8 @@ result was committed as `c8cb241` (`research/foul_simulator_2026_12_23/scoring/r
 rosters read on 2026-12-23.
 
 **The published study** (`research/foul_simulator_2026_12_23/feed_artifact.json`; after the fact, nothing refitted). The recoded
-ending differs from v1's on 172 possessions of 2024-25 (85% had a foul) and 173 of 2025-26 (83%), about 0.1% of each season.
+ending differs from v1's on 172 possessions of 2024-25 (85% had a foul) and 173 of 2025-26 (83%), about 0.1% of each season. The intervals use this
+script's own 2,000 whole-game draws, so they can differ from the paper's in the fifth decimal; the means are the same.
 
 | Log-loss difference | Season | All possessions | Without them |
 | --- | --- | --- | --- |

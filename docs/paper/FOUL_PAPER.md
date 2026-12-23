@@ -2105,10 +2105,12 @@ them, with nothing refitted (`research/foul_simulator_2026_12_23/feed_artifact.j
 - the fused GRU no longer leads the main model on any metric (ROC AUC 0.5804 against 0.5814 in 2024-25; PR AUC 0.2170
   against 0.2218 and 0.2222 against 0.2278);
 - the main model's difference from the reference is slightly larger (−0.00575 and −0.00515), and the contribution of
-  how the possession started is unchanged (+0.00050 and +0.00028).
+  how the possession started is about the same (+0.00050 and +0.00028).
 
-So raw event history adds a little information, less than Table 18b suggests for the GRU. The main model, its features
-and the decision do not depend on these possessions.
+So raw event history adds a little information, less than Table 18b suggests for the GRU. The main model's own
+previous-ending input, `prev_end`, reads the same missing name: it labels these turnovers dead. There they are mixed
+with all other dead-ball turnovers (2% of them in the training seasons), which dilutes the hint. Neither the main
+model's gain over the reference nor the decision rests on these possessions.
 
 ### 6.7 Where predictability lives (analysis G)
 

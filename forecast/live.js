@@ -452,7 +452,7 @@
     const warnings = [], warn = (text) => { if (!warnings.includes(text)) warnings.push(text); };
     const header = json?.header || {}, game = header.competitions?.[0] || {};
     const state = game.status?.type?.state || "pre", index = indexDirectory(directory || {});
-    const teams = {}, sideOf = {}, opener = {}, names = new Map(), boxFouls = new Map();
+    const teams = {}, sideOf = {}, opener = {}, names = new Map(), jerseys = new Map(), boxFouls = new Map();
     const starters = { home: [], away: [] }, onFloor = { home: [], away: [] };
     for (const name of SIDES) {
       const competitor = list(game.competitors).find((c) => c.homeAway === name), team = competitor?.team || {};
@@ -467,6 +467,7 @@
       for (const row of athletes) {
         const id = String(row.athlete?.id ?? "");
         names.set(id, clean(row.athlete?.displayName));
+        if (row.athlete?.jersey) jerseys.set(id, String(row.athlete.jersey));
         if (wholeNumber(row.stats?.[fouls]) !== null) boxFouls.set(id, wholeNumber(row.stats[fouls]));
         if (name && row.starter) starters[name].push(id);
         if (name && row.active) onFloor[name].push(id);
@@ -518,7 +519,7 @@
       if (!people.has(espnId)) {
         const id = playerId(index, espnId, names.get(espnId), team);
         const name = names.get(espnId) || directory?.players?.[id]?.name || `ESPN ${espnId}`;
-        people.set(espnId, { id, name });
+        people.set(espnId, { id, name, ...(jerseys.has(espnId) && { jersey: jerseys.get(espnId) }) });
         if (people.get(espnId).id === null) unresolved.players.add(name);
       }
       return people.get(espnId);

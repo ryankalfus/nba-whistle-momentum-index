@@ -63,11 +63,11 @@
     for (const [side, spots, role] of [[s.offense, OFFENSE, 'offense'], [def, DEFENSE, 'defense']]) {
       const team = s[side], share = shares[role];
       (team.players || Array(5).fill(null)).forEach((player, i) => {
-        const info = player ? look.player(player) : { jersey: '?' };
+        const info = player ? look.player(player, team.team) : { jersey: '?' };
         const name = player ? shortName(player) : 'Unknown';
         const part = share ? share[i] : null;
         const label = !player ? `${team.team} ${role}: player not known` :
-          `${player.name}, ${team.team} ${role}, ${player.pf || 0} personal fouls` +
+          `${player.name}, ${team.team} ${role}, ${player.pf || 0} personal foul${player.pf === 1 ? '' : 's'}` +
           (part === null ? '' : `, ${Math.round(100 * part)}% likely to be the one ${role === 'defense' ? 'called for' : 'who draws'} a foul if there is one`);
         const pips = Array.from({ length: 6 }, (_, k) => `<i${player && k < (player.pf || 0) ? ' class="on"' : ''}></i>`).join('');
         chips.push(`<button type="button" class="chip ${role}" style="${at(spots[i])};--team:${look.color(team.team)};--on-team:${look.ink(team.team)};--share:${part === null ? 0 : (part * 360).toFixed(0)}deg"

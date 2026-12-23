@@ -95,7 +95,8 @@ def main() -> None:
         summary = args.work / f"summary_{event}.json"
         summary.write_text(json.dumps(espn(f"summary?event={event}", f"summary_{event}")))
         jobs.append({"id": event, "summary": str(summary), "priors": str(rates), "model": str(args.work / "model.json"),
-                     "rest": {"home": game["home_rest"], "away": game["away_rest"]}, "title": game["title"],
+                     "rest": {"home": game["home_rest"], "away": game["away_rest"]},
+                     "officials": [int(x) for x in game["crew"].split("|")], "title": game["title"],
                      "note": "Forecast by a model, and with player ratings, that stopped before the 2025–26 season."})
     (args.work / "jobs.json").write_text(json.dumps({"directory": str(args.work / "directory.json"), "games": jobs}))
     subprocess.run(["node", str(Path(__file__).with_name("replay.cjs")), str(args.work / "jobs.json"), str(args.output)],

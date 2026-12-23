@@ -239,6 +239,13 @@ test('without a box score the lineup is found from the plays and names come from
   assert.deepEqual(unresolved.players, ['ESPN 12', 'ESPN 13', 'ESPN 14', 'ESPN 15']);
 });
 
+test('players carry the jersey number of that game when the feed gives one', () => {
+  const json = game([TIP, ['11:30', '1', 'Jump Shot', 'A makes layup']]);
+  json.boxscore.players[0].statistics[0].athletes[0].athlete.jersey = '00';
+  const [first, second] = live.parseSummary(json, {}).current.home.players;
+  assert.deepEqual([first.jersey, 'jersey' in second], ['00', false]);
+});
+
 test('hand-checked possessions of the double-overtime game', () => {
   const { possessions, date, home, away, officials, unresolved, current, current_status } = live.parseSummary(OVERTIME, DIRECTORY);
   assert.deepEqual([date, home.tricode, away.tricode, possessions.length], ['2024-01-27', 'GSW', 'LAL', 251]);

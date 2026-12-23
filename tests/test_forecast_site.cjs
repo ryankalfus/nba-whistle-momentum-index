@@ -174,7 +174,7 @@ test('clock text, clock entry and odds wording', () => {
   assert.equal(Moment.parseClock('9.4', 4), 9.4);
   for (const bad of ['', '13:00', '1:75', 'abc', '-5']) assert.equal(Moment.parseClock(bad, 4), null, bad);
   assert.equal(Moment.parseClock('6:00', 5), null);
-  for (const [p, words] of [[0.05, '1 in 20'], [0.17, '1 in 6'], [0.25, '1 in 4'], [0.4, '4 in 10'], [0.45, '5 in 10'], [0.82, '8 in 10'], [0.94, '9 in 10'], [0.96, 'More than 9 in 10']]) assert.equal(Moment.oneIn(p), words);
+  for (const [p, words] of [[0.05, '1 in 20'], [0.17, '1 in 6'], [0.25, '1 in 4'], [0.274, '1 in 4'], [0.4, '40 in 100'], [0.747, '75 in 100'], [0.94, '94 in 100'], [0.96, 'More than 9 in 10']]) assert.equal(Moment.oneIn(p), words);
   assert.deepEqual([0.0123, -0.0123, 0.0004, -0.0004].map(Moment.points), ['+1.2', '−1.2', '0.0', '0.0']);
   assert.equal(Moment.lastName('Jaren Jackson Jr.'), 'Jackson');
   assert.equal(Moment.lastName('Shai Gilgeous-Alexander'), 'Gilgeous-Alexander');
@@ -187,6 +187,8 @@ test('edits keep a moment possible', () => {
   const later = Moment.tidy({ ...Moment.copy(start), clock: 360 });
   assert.deepEqual([later.prev_end, later.prev_possession_seconds], ['made_fg', 15]);
   assert.deepEqual([Moment.tidy(Moment.copy(start)).prev_end, start.clock], ['period_start', 720]);
+  const back = Moment.tidy(moment({ clock: 720, prev_end: 'missed_fg', prev_possession_seconds: 15 }));
+  assert.deepEqual([back.prev_end, back.prev_possession_seconds], ['period_start', null]);
   const made = Moment.setEnding(Moment.copy(start), 'missed_fg');
   assert.deepEqual([made.clock, made.prev_end, made.prev_possession_seconds], [705, 'missed_fg', 15]);
   const reset = Moment.setEnding(moment(), 'period_start');
@@ -250,8 +252,15 @@ test('replays are complete, from past games, and their stored reasons add up', (
         assert.equal(Boolean(shares[side]), Boolean(s[name].players), id);
         const top = lead[side === 'offense' ? 0 : 1];
         assert.ok(s[name].players ? top[0] >= 0 && top[0] < 5 && Math.abs(top[1]) < 0.1 : top === null, id);
-        if (s[name].players) for (const [key] of s[name].players) assert.ok(key === null || priors.players[key], `${id}: ${key}`);
+        if (s[name].players) {
+          for (const [key] of s[name].players) assert.ok(key === null || priors.players[key], `${id}: ${key}`);
+          assert.equal(new Set(s[name].players.map(([key]) => game.jerseys[key])).size, 5, `${id}: teammates share a number`);
+        }
       }
     }
   }
+  // The league's archive names these crews; ESPN listed the alternate before the third official.
+  const crew = id => [...read(`replays/${id}.json`).possessions[0].situation.officials].sort((a, b) => a - b).map(key => priors.officials[key].name);
+  assert.deepEqual(crew('401871154'), ['Tony Brothers', 'Tyler Ford', 'Jacyn Goble']);
+  assert.deepEqual(crew('401871161'), ['Marc Davis', 'Josh Tiven', 'Ray Acosta']);
 });

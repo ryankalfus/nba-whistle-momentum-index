@@ -2,8 +2,9 @@
  *
  *   node replay.cjs JOBS.json OUTPUT_DIR
  *
- * JOBS.json: { directory, games: [{ id, summary, priors, model, rest: { home, away }, title, note }] }, with file paths. `priors` and
- * `model` stop before the season of the game, so nothing in a forecast comes from it.
+ * JOBS.json: { directory, games: [{ id, summary, priors, model, rest: { home, away }, officials, title, note }] }, with file paths.
+ * `priors` and `model` stop before the season of the game, so nothing in a forecast comes from it. `officials` are the three
+ * ids of the league's archive: ESPN lists four in some playoff games without marking the alternate.
  */
 'use strict';
 const fs = require('fs');
@@ -25,14 +26,17 @@ function replay(job, directory, models) {
   for (const text of game.warnings) console.log(`${job.id} ${text}`);
   const groups = [...Object.keys(Engine.GROUPS), ...Engine.PARTS];
   let average = null;
+  const jerseys = {};
   const possessions = game.possessions.map((row, i) => {
     const s = row.situation;
     for (const side of ['home', 'away']) if (!s[side].rest_days) s[side].rest_days = job.rest[side];
     s.date = game.date;
+    s.officials = job.officials;
     const why = engine.explain(s), kinds = engine.predict(s), shares = engine.shares(s);
     average = why.average;
     const compact = { ...s };
     delete compact.history;
+    for (const side of ['home', 'away']) for (const p of s[side].players || []) if (p.jersey) jerseys[p.id] = p.jersey;
     for (const side of ['home', 'away']) compact[side] = { ...s[side], players: s[side].players && s[side].players.map(p => [p.id, p.pf]) };
     const [off, def] = s.offense === 'home' ? [s.home, s.away] : [s.away, s.home];
     const lead = [Engine.leading(engine.priors, off.players, 'off'), Engine.leading(engine.priors, def.players, 'def')];
@@ -42,7 +46,7 @@ function replay(job, directory, models) {
       foul: row.calls.length ? 1 : 0, call: Live.callText(row.calls) };
   });
   const score = side => Number(summary.header.competitions[0].competitors.find(c => c.homeAway === side).score);
-  return { id: job.id, date: game.date, title: job.title, note: job.note, start: 0, average: round(average, 5), groups,
+  return { id: job.id, date: game.date, title: job.title, note: job.note, start: 0, average: round(average, 5), groups, jerseys,
     home: game.home.tricode, away: game.away.tricode, home_score: score('home'), away_score: score('away'), possessions };
 }
 
