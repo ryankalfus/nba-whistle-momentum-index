@@ -58,6 +58,10 @@ test('people are found by ESPN id, then by name and team; unknown ones are repor
   directory.players.e9 = { name: 'New Player', team: 'BOS', espn_id: '15' };
   assert.equal(live.parseSummary(json, { ...directory }).possessions[0].situation.home.players[4].id, 'e9');
   assert.deepEqual(parsed.unresolved.players.slice(0, 2), ['Player 14', 'Player 15']);
+  // Players the archive names only as "C. Jones" are found by initial and last name, on their own team only.
+  directory.players[75] = { name: 'P. 14', last_team: 'BOS' };
+  directory.players[76] = { name: 'P. 15', last_team: 'NYK' };
+  assert.deepEqual(live.parseSummary(json, { ...directory }).possessions[0].situation.home.players.map((p) => p.id), [71, 73, 74, 75, 'e9']);
   json.gameInfo.officials = [{ fullName: 'New Official' }];
   assert.deepEqual(live.parseSummary(json, directory).unresolved.officials, ['New Official']);
 });

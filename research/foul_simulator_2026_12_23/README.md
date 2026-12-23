@@ -2,7 +2,8 @@
 
 The specification is `docs/FOUL_FORECAST.md`; the page is `forecast/`. LightGBM comes from `requirements-foul.lock`. Every
 script reads outcomes through `foul_lock` under `foul_guard`, and `harness.py` refuses 2024-25 and 2025-26 unless a
-script is meant to read them. No script can read a 2026-27 game.
+script is meant to read them. No script here can read a 2026-27 game; Section 6 of the
+specification says how the one test on that season will be run.
 
 | File | What it does |
 | --- | --- |

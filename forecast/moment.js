@@ -40,6 +40,27 @@
     return s;
   }
 
+  /* Keep a moment possible after one thing in it changed. */
+  function tidy(s) {
+    const length = periodLength(s.period);
+    s.clock = Math.min(s.clock, length);
+    if (s.prev_end === 'period_start' && s.clock < length) {
+      s.prev_end = 'made_fg';
+      s.prev_possession_seconds = Math.min(PREVIOUS_SECONDS.made_fg, length - s.clock);
+    }
+    for (const team of [s.home, s.away]) team.late_team_fouls = s.clock > 120 ? 0 : Math.min(team.late_team_fouls, team.team_fouls);
+    return s;
+  }
+
+  /* Another ending of the last possession: a period starts with a full clock, and nothing else does. */
+  function setEnding(s, ending) {
+    const length = periodLength(s.period);
+    if (ending === 'period_start') Object.assign(s, { clock: length, prev_possession_seconds: null });
+    else if (s.clock === length) Object.assign(s, { clock: length - PREVIOUS_SECONDS[ending], prev_possession_seconds: PREVIOUS_SECONDS[ending] });
+    s.prev_end = ending;
+    return s;
+  }
+
   function lineup(priors, team) {
     const ids = (priors.teams[team] || {}).lineup || [];
     return ids.length === 5 ? ids.map(id => person(priors, id)) : null;
@@ -94,10 +115,14 @@
   }
   const periodText = period => period <= 4 ? `Q${period}` : period === 5 ? 'OT' : `${period - 4}OT`;
   const percent = (p, digits = 0) => `${(100 * p).toFixed(digits)}%`;
-  const points = v => `${v < 0 ? '−' : '+'}${Math.abs(100 * v).toFixed(1)}`;
+  const points = v => {
+    const size = Math.abs(100 * v).toFixed(1);
+    return size === '0.0' ? size : `${v < 0 ? '−' : '+'}${size}`;
+  };
   const dateText = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   function oneIn(p) {
-    if (p >= 0.5) return `${Math.round(p * 10)} in 10`;
+    if (p >= 0.95) return 'More than 9 in 10';
+    if (p >= 0.275) return `${Math.min(9, Math.round(p * 10))} in 10`;
     return `1 in ${Math.round(1 / p)}`;
   }
   const lastName = name => {
@@ -105,6 +130,12 @@
     if (parts.length > 2 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts[parts.length - 1])) parts.pop();
     return parts.length > 1 ? parts.slice(1).join(' ') : parts[0];
   };
+
+  /* Last names, with the first initial where two of these players share one. */
+  function shortNames(players) {
+    const last = players.map(p => lastName(p.name));
+    return p => { const own = lastName(p.name); return last.filter(n => n === own).length > 1 && own !== p.name ? `${p.name[0]}. ${own}` : own; };
+  }
 
   // ---- share links ----
   const toBase64 = text => (typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(text)))
@@ -119,7 +150,7 @@
       t.players ? t.players.map(p => [p.id === null ? p.name : p.id, p.pf]) : 0];
     return toBase64(JSON.stringify([1, s.period, s.clock, s.offense === 'home' ? 1 : 0, side(s.away), side(s.home), s.prev_end,
       s.after_timeout, s.prev_possession_seconds, s.possessions_so_far, s.playoff, s.playoff_game_number, s.officials,
-      [...auto]]));
+      [...auto], s.date || null]));
   }
 
   const whole = (value, low, high) => {
@@ -127,13 +158,13 @@
     return value;
   };
   function decode(text, priors, endings) {
-    const [version, period, clock, home, awaySide, homeSide, prevEnd, timeout, seconds, sofar, playoff, number, crew, auto] =
+    const [version, period, clock, home, awaySide, homeSide, prevEnd, timeout, seconds, sofar, playoff, number, crew, auto, date] =
       JSON.parse(fromBase64(text));
     if (version !== 1) throw new Error('unknown link version');
     if (typeof clock !== 'number' || !(clock >= 0 && clock <= periodLength(whole(period, 1, 12)))) throw new Error('bad clock');
     if (!endings.includes(prevEnd)) throw new Error('bad ending');
     const side = ([team, score, fouls, late, counted, rest, opener, players]) => {
-      if (!priors.teams[team]) throw new Error('unknown team');
+      if (!Object.hasOwn(priors.teams, team)) throw new Error('unknown team');
       return { team, score: whole(score, 0, 250), team_fouls: whole(fouls, 0, 30), late_team_fouls: whole(late, 0, 30),
         counted_fouls: whole(counted, 0, 80), rest_days: rest === null ? null : whole(rest, 1, 7), season_opener: opener ? 1 : 0,
         players: players === 0 ? null : players.slice(0, 5).map(([id, pf]) => ({
@@ -146,10 +177,14 @@
       officials: crew.filter(id => priors.officials[id]).slice(0, 3), history: [] };
     if (s.home.team === s.away.team) throw new Error('same team twice');
     for (const t of [s.home, s.away]) if (t.players && t.players.length !== 5) throw new Error('bad lineup');
+    if (date) {                                              // a dated game keeps the rules of its season
+      if (!/^20\d\d-\d\d-\d\d$/.test(date)) throw new Error('bad date');
+      s.date = date;
+    }
     return { situation: s, auto: new Set(auto.filter(a => AUTO.includes(a))) };
   }
 
-  const api = { autofill, blank, fromPreset, person, lineup, PRESETS, AUTO, ENDINGS, periodLength, elapsed, other, copy, clockText,
+  const api = { autofill, blank, fromPreset, person, lineup, tidy, setEnding, shortNames, PRESETS, AUTO, ENDINGS, periodLength, elapsed, other, copy, clockText,
     parseClock, periodText, percent, points, dateText, oneIn, lastName, encode, decode };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ForecastMoment = api;

@@ -2,8 +2,8 @@
  *
  *   node replay.cjs JOBS.json OUTPUT_DIR
  *
- * JOBS.json: { directory, games: [{ id, summary, priors, model, rest: { home, away }, title, note }] }, with file paths. `priors` holds rates as of
- * the morning of the game and `model` was fitted on earlier seasons, so nothing in a forecast comes from the game.
+ * JOBS.json: { directory, games: [{ id, summary, priors, model, rest: { home, away }, title, note }] }, with file paths. `priors` and
+ * `model` stop before the season of the game, so nothing in a forecast comes from it.
  */
 'use strict';
 const fs = require('fs');
@@ -34,9 +34,11 @@ function replay(job, directory, models) {
     const compact = { ...s };
     delete compact.history;
     for (const side of ['home', 'away']) compact[side] = { ...s[side], players: s[side].players && s[side].players.map(p => [p.id, p.pf]) };
+    const [off, def] = s.offense === 'home' ? [s.home, s.away] : [s.away, s.home];
+    const lead = [Engine.leading(engine.priors, off.players, 'off'), Engine.leading(engine.priors, def.players, 'def')];
     const share = list => list && list.map(v => round(v, 3));
     return { situation: compact, p: round(why.p, 5), groups: groups.map(g => round(why.groups[g] || 0, 5)),
-      shooting: round(kinds.p * kinds.shooting_given_foul, 5), shares: { defense: share(shares.defense), offense: share(shares.offense) },
+      shooting: round(kinds.p * kinds.shooting_given_foul, 5), shares: { defense: share(shares.defense), offense: share(shares.offense) }, lead,
       foul: row.calls.length ? 1 : 0, call: Live.callText(row.calls) };
   });
   const score = side => Number(summary.header.competitions[0].competitors.find(c => c.homeAway === side).score);

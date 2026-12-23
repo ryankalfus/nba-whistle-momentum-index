@@ -152,8 +152,15 @@ test('share links survive a round trip and refuse damaged input', () => {
   const back = Moment.decode(Moment.encode(s, auto), priors, Engine.PREV_END);
   assert.deepEqual(back.situation, { ...s, history: [] });
   assert.deepEqual([...back.auto], [...auto]);
+  // A dated game keeps the rules of its season; links from before dates were added still open.
+  const dated = { ...s, date: '2021-01-15' };
+  const open = Moment.decode(Moment.encode(dated, auto), priors, Engine.PREV_END).situation;
+  assert.deepEqual(open, { ...dated, history: [] });
+  near(engine.predict(open).p, engine.predict(dated).p, 1e-12);
+  assert.equal(engine.features(open).era_2022, 0);
   const damage = change => { const raw = JSON.parse(Buffer.from(Moment.encode(s, auto).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString()); change(raw); return Buffer.from(JSON.stringify(raw)).toString('base64url'); };
-  for (const change of [r => { r[0] = 9; }, r => { r[1] = 99; }, r => { r[2] = 721; }, r => { r[4][0] = '<img>'; }, r => { r[6] = 'x'; }, r => { r[5][0] = r[4][0]; }, r => { r[4][1] = '7<b>'; }, r => { r[4][7].pop(); }]) {
+  assert.deepEqual(Moment.decode(damage(r => { r.length = 14; }), priors, Engine.PREV_END).situation, { ...s, history: [] });
+  for (const change of [r => { r[0] = 9; }, r => { r[4][0] = 'constructor'; }, r => { r[14] = '<b>'; }, r => { r[1] = 99; }, r => { r[2] = 721; }, r => { r[4][0] = '<img>'; }, r => { r[6] = 'x'; }, r => { r[5][0] = r[4][0]; }, r => { r[4][1] = '7<b>'; }, r => { r[4][7].pop(); }]) {
     assert.throws(() => Moment.decode(damage(change), priors, Engine.PREV_END));
   }
   assert.throws(() => Moment.decode('%%%', priors, Engine.PREV_END));
@@ -167,10 +174,36 @@ test('clock text, clock entry and odds wording', () => {
   assert.equal(Moment.parseClock('9.4', 4), 9.4);
   for (const bad of ['', '13:00', '1:75', 'abc', '-5']) assert.equal(Moment.parseClock(bad, 4), null, bad);
   assert.equal(Moment.parseClock('6:00', 5), null);
-  assert.equal(Moment.oneIn(0.17), '1 in 6');
-  assert.equal(Moment.oneIn(0.82), '8 in 10');
+  for (const [p, words] of [[0.05, '1 in 20'], [0.17, '1 in 6'], [0.25, '1 in 4'], [0.4, '4 in 10'], [0.45, '5 in 10'], [0.82, '8 in 10'], [0.94, '9 in 10'], [0.96, 'More than 9 in 10']]) assert.equal(Moment.oneIn(p), words);
+  assert.deepEqual([0.0123, -0.0123, 0.0004, -0.0004].map(Moment.points), ['+1.2', '−1.2', '0.0', '0.0']);
   assert.equal(Moment.lastName('Jaren Jackson Jr.'), 'Jackson');
   assert.equal(Moment.lastName('Shai Gilgeous-Alexander'), 'Gilgeous-Alexander');
+  const five = ['Jaren Jackson Jr.', 'GG Jackson', 'Ja Morant', 'Nene'].map(name => ({ name })), short = Moment.shortNames(five);
+  assert.deepEqual(five.map(short), ['J. Jackson', 'G. Jackson', 'Morant', 'Nene']);
+});
+
+test('edits keep a moment possible', () => {
+  const start = Moment.fromPreset(priors, Moment.PRESETS[4], 'NYK', 'BOS');
+  const later = Moment.tidy({ ...Moment.copy(start), clock: 360 });
+  assert.deepEqual([later.prev_end, later.prev_possession_seconds], ['made_fg', 15]);
+  assert.deepEqual([Moment.tidy(Moment.copy(start)).prev_end, start.clock], ['period_start', 720]);
+  const made = Moment.setEnding(Moment.copy(start), 'missed_fg');
+  assert.deepEqual([made.clock, made.prev_end, made.prev_possession_seconds], [705, 'missed_fg', 15]);
+  const reset = Moment.setEnding(moment(), 'period_start');
+  assert.deepEqual([reset.clock, reset.prev_possession_seconds], [720, null]);
+  const s = moment({ clock: 90 });
+  Object.assign(s.home, { team_fouls: 2, late_team_fouls: 3 });
+  assert.equal(Moment.tidy(s).home.late_team_fouls, 2);
+  assert.equal(Moment.tidy({ ...s, clock: 500 }).home.late_team_fouls, 0);
+  assert.equal(Moment.tidy({ ...moment(), period: 5, clock: 700 }).clock, 300);
+});
+
+test('the player who moves the forecast most is the one named', () => {
+  const { players } = moment().home, [i, value] = Engine.leading(priors, players, 'off');
+  const effects = players.map(p => priors.players[p.id].effect[1]);
+  assert.equal(Math.abs(effects[i]), Math.max(...effects.map(Math.abs)));
+  near(value, effects[i], 1e-5);
+  assert.equal(Engine.leading(priors, null, 'def'), null);
 });
 
 test('the page loads only its own files, never asks ESPN on load, and keeps the unseen season untallied', () => {
@@ -210,11 +243,13 @@ test('replays are complete, from past games, and their stored reasons add up', (
   for (const { id, home_score: homeScore } of index) {
     const game = read(`replays/${id}.json`);
     assert.ok(game.date < '2026-10-01' && game.possessions.length > 150 && homeScore > 0, id);
-    for (const { situation: s, p, groups, shares, foul } of game.possessions) {
+    for (const { situation: s, p, groups, shares, foul, lead } of game.possessions) {
       near(game.average + groups.reduce((a, b) => a + b, 0), p, 2e-4, id);
       assert.ok(foul === 0 || foul === 1);
       for (const [side, name] of [['offense', s.offense], ['defense', s.offense === 'home' ? 'away' : 'home']]) {
         assert.equal(Boolean(shares[side]), Boolean(s[name].players), id);
+        const top = lead[side === 'offense' ? 0 : 1];
+        assert.ok(s[name].players ? top[0] >= 0 && top[0] < 5 && Math.abs(top[1]) < 0.1 : top === null, id);
         if (s[name].players) for (const [key] of s[name].players) assert.ok(key === null || priors.players[key], `${id}: ${key}`);
       }
     }

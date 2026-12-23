@@ -6,13 +6,13 @@
   const SIDES = ['away', 'home'];
   // The 2026-27 season is the study's unseen test: the page forecasts those games but never tallies calls against them.
   const UNSEEN_FROM = '2026-10-01';
-  const POLL_SECONDS = 15;
+  const POLL_SECONDS = 15, BOARD_SECONDS = 60;
   const REASONS = [['clock_score', 'Clock and score'], ['team_fouls', 'Team fouls'], ['start', 'Start of the possession'],
     ['attackers', 'Players on offense'], ['defenders', 'Players on defense'], ['teams', 'Team habits'], ['officials', 'Officials'],
     ['foul_trouble', 'Personal fouls'], ['game_flow', 'Fouls so far'], ['setting', 'Schedule and season']];
 
   let engine, priors, directory, record;
-  const state = { mode: 'build', s: null, auto: new Set(), game: null, edited: false, timer: null, poll: null, open: 0 };
+  const state = { mode: 'build', s: null, auto: new Set(), game: null, edited: false, timer: null, poll: null, event: null, open: 0, polled: false };
 
   const fetchJson = async path => {
     const response = await fetch(path);
@@ -35,9 +35,9 @@
   const sidesOf = s => ({ off: s[s.offense], def: s[M.other(s.offense)] });
 
   // ---- the forecast of the moment on screen ----
+  const stored = () => state.game && !state.edited ? state.game.rows[state.game.index].stored || null : null;
   function current() {
-    const row = state.game && !state.edited ? state.game.rows[state.game.index] : null;
-    if (row && row.stored) return row.stored;
+    if (stored()) return stored();
     const why = engine.explain(state.s), kinds = engine.predict(state.s);
     return { p: why.p, average: why.average, groups: why.groups, shooting: kinds.p * kinds.shooting_given_foul,
       shares: engine.shares(state.s) };
@@ -45,11 +45,12 @@
 
   function details(s) {
     const { off, def } = sidesOf(s), margin = off.score - def.score;
-    // The player who moves the forecast most, for either lineup.
+    const short = M.shortNames([...(off.players || []), ...(def.players || [])]);
+    // The player who moves the forecast most, for either lineup. A replay brings its own, from the ratings of its time.
     const lead = (t, side) => {
       if (!t.players) return `${t.team} lineup not known, its usual one assumed`;
-      const top = [...t.players].sort((a, b) => Math.abs(effect(b.id)[side]) - Math.abs(effect(a.id)[side]))[0];
-      return `${M.lastName(top.name)} ${M.points(effect(top.id)[side])}, the most of the five`;
+      const [top, value] = stored() ? stored().lead[side === 'off' ? 0 : 1] : ForecastEngine.leading(priors, t.players, side);
+      return `${short(t.players[top])} ${M.points(value)}, the most of the five`;
     };
     const limit = ForecastEngine.FOUL_TROUBLE[s.period] || 5;
     const trouble = def.players ? def.players.filter(p => p.pf >= limit) : [];
@@ -64,7 +65,7 @@
       attackers: lead(off, 'off'),
       defenders: lead(def, 'def'),
       teams: `${off.team} with the ball, ${def.team} defending`,
-      foul_trouble: trouble.length ? `${trouble.map(p => M.lastName(p.name)).join(', ')} in foul trouble` : 'No defender in foul trouble',
+      foul_trouble: trouble.length ? `${trouble.map(short).join(', ')} in foul trouble` : 'No defender in foul trouble',
       game_flow: s.possessions_so_far ? `${def.counted_fouls + off.counted_fouls} in ${s.possessions_so_far} possessions` : 'Game just started',
       officials: crew.length ? crew.join(', ') : 'Crew not named, an average one assumed',
       setting: (s.playoff ? `Playoffs${s.playoff_game_number ? `, game ${s.playoff_game_number}` : ''}` : 'Regular season') +
@@ -76,19 +77,31 @@
     const s = state.s, now = current(), { off, def } = sidesOf(s), text = details(s);
     drawScoreboard(s);
     Court.update($('court'), s, now.p, now.average, now.shares, look);
-    $('answer').innerHTML = `<strong>${M.oneIn(now.p)}</strong> possessions like this one bring a defensive foul on ${esc(team(def.team).city)}. ` +
+    const answer = `<strong>${M.oneIn(now.p)}</strong> possessions like this one bring a defensive foul on ${esc(team(def.team).city)}. ` +
       `<span>Shooting foul ${M.percent(now.shooting)}, any other kind ${M.percent(now.p - now.shooting)}.</span>`;
+    $('answer').setAttribute('aria-live', state.timer ? 'off' : 'polite');
+    if ($('answer').dataset.text !== answer) { $('answer').innerHTML = answer; $('answer').dataset.text = answer; }
     Charts.waterfall($('waterfall'), now.average, now.p, REASONS.map(([key, label]) => ({ label, detail: text[key], value: now.groups[key] || 0 })));
     drawWho(now.shares, off, def);
     $('mini').innerHTML = `<b>${M.percent(now.p)}</b><span>${esc(s.away.team)} ${s.away.score}, ${esc(s.home.team)} ${s.home.score}<small>${esc(rowText(s))}</small></span>`;
     drawGameLine(now);
-    if (state.mode === 'replay' && state.game && !state.edited) $('whatif').hidden = true;
-    else { $('whatif').hidden = false; drawWhatIf(s); }
+    $('whatif').hidden = Boolean(stored());            // those charts run on the current model, not the replay's
+    if (!stored()) drawWhatIf(s);
     drawControls(s);
+    state.polled = false;
   }
 
-  let queued = false;
-  const renderSoon = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } };
+  // One draw per frame, and none while a button is held down: replacing it would lose the click.
+  let queued = false, held = false, waiting = false;
+  const renderSoon = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; if (held) waiting = true; else render(); });
+  };
+  const release = () => { held = false; if (waiting) { waiting = false; setTimeout(renderSoon, 0); } };
+  document.addEventListener('pointerdown', event => { held = Boolean(event.target.closest && event.target.closest('button, summary, label, svg')); }, true);
+  for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, release, true);
+  window.addEventListener('blur', release);
 
   function drawScoreboard(s) {
     const { def } = sidesOf(s);
@@ -112,7 +125,7 @@
   }
 
   // ---- what-if ----
-  const vary = change => { const s = M.copy(state.s); change(s); return engine.predict(s).p; };
+  const vary = change => { const s = M.copy(state.s); change(s); return engine.predict(M.tidy(s)).p; };
   function drawWhatIf(s) {
     const { off } = sidesOf(s), length = M.periodLength(s.period), step = length / 60;
     const clocks = Array.from({ length: 61 }, (_, i) => length - i * step), nearest = clocks.reduce((a, b) => Math.abs(b - s.clock) < Math.abs(a - s.clock) ? b : a);
@@ -124,17 +137,17 @@
     Charts.line($('chart-margin'), margins.map(value => ({ value, p: vary(m => set(m, value)), now: value === margin })), {
       ticks: [[0, 'Down 20'], [10, '−10'], [20, 'Tied'], [30, '+10'], [40, 'Up 20']], label: 'Forecast by score margin',
       text: d => d.value === 0 ? 'if tied' : `if ${off.team} ${d.value > 0 ? 'leads' : 'trails'} by ${Math.abs(d.value)}`, pick: d => edit(m => set(m, d.value)) });
-    Charts.dots($('chart-ending'), M.ENDINGS.filter(([key]) => key !== 'other' && key !== 'jump_ball').map(([key, label]) => ({ key, label, now: key === s.prev_end,
-      p: vary(m => { m.prev_end = key; if (state.auto.has('prev_possession_seconds')) M.autofill(m, new Set(['prev_possession_seconds'])); }) })), d => edit(m => { m.prev_end = d.key; }));
+    const endings = M.ENDINGS.filter(([key]) => key === s.prev_end || !['other', 'jump_ball', 'period_start'].includes(key));
+    Charts.dots($('chart-ending'), endings.map(([key, label]) => ({ key, label, now: key === s.prev_end,
+      p: key === s.prev_end ? engine.predict(s).p : vary(m => { M.setEnding(m, key); if (state.auto.has('prev_possession_seconds')) M.autofill(m, new Set(['prev_possession_seconds'])); }) })),
+    d => { if (d.key !== state.s.prev_end) edit(m => M.setEnding(m, d.key)); });
   }
 
   // ---- editing ----
   function edit(change) {
     if (state.game && !state.edited) { stopPlaying(); state.edited = true; state.auto = new Set(); }
     change(state.s);
-    for (const name of SIDES) state.s[name].late_team_fouls = Math.min(state.s[name].late_team_fouls, state.s[name].team_fouls);
-    state.s.clock = Math.min(state.s.clock, M.periodLength(state.s.period));
-    M.autofill(state.s, state.auto, rates);
+    M.autofill(M.tidy(state.s), state.auto, rates);
     renderSoon();
   }
   const touch = (key, change) => edit(m => { state.auto.delete(key); change(m); });
@@ -151,13 +164,14 @@
   function drawControls(s) {
     const form = $('controls'), active = document.activeElement;
     if (active && form.contains(active) && active.matches('input[data-number], input[data-clock]') && active.dataset.dirty) return;
-    const keep = active && form.contains(active) ? ['data-step', 'data-by', 'data-choice', 'data-value', 'data-number', 'data-clock', 'data-range', 'data-select', 'data-check']
+    if (state.polled && active && form.contains(active) && active.matches('select')) return;       // its menu may be open
+    const keep = active && form.contains(active) ? ['data-slot', 'data-step', 'data-by', 'data-choice', 'data-value', 'data-number', 'data-clock', 'data-range', 'data-select', 'data-check']
       .filter(a => active.hasAttribute(a)).map(a => `[${a}="${active.getAttribute(a)}"]`).join('') : '';
-    if (active && active.matches && active.matches('[data-range]') && form.contains(active)) {       // do not replace a slider mid-drag
+    if (active && form.contains(active) && active.matches('[data-range]') && !active.dataset.settled) {       // do not replace a slider mid-drag
       form.querySelector('[data-clock]').value = M.clockText(s.clock);
       return;
     }
-    const pair = (path, label, max) => `<div class="pair">${SIDES.map(name => `<label><span>${esc(s[name].team)} ${guessed(`${name}.${path}`)}</span>${stepper(`${name}.${path}`, `${s[name].team} ${label}`, s[name][path], max)}</label>`).join('')}</div>`;
+    const pair = (path, label, max) => `<div class="pair">${SIDES.map(name => `<div><span>${esc(s[name].team)} ${guessed(`${name}.${path}`)}</span>${stepper(`${name}.${path}`, `${s[name].team} ${label}`, s[name][path], max)}</div>`).join('')}</div>`;
     const refs = Object.entries(priors.officials).sort((a, b) => a[1].name.localeCompare(b[1].name));
     const crew = [0, 1, 2].map(i => (s.officials || [])[i] ?? '');
     form.innerHTML = `
@@ -174,7 +188,7 @@
       <details class="wide" id="more"${moreOpen ? ' open' : ''}><summary>Game so far, rest and playoffs</summary><div class="more">
         <fieldset><legend>Defensive fouls called this game</legend>${pair('counted_fouls', 'defensive fouls called this game', 60)}</fieldset>
         <fieldset><legend>Possessions so far ${guessed('possessions_so_far')}</legend>${stepper('possessions_so_far', 'possessions so far', s.possessions_so_far, 320)}</fieldset>
-        <fieldset><legend>Days since last game</legend><div class="pair">${SIDES.map(n => `<label><span>${esc(s[n].team)}</span>${stepper(`${n}.rest_days`, `${s[n].team} days since last game`, s[n].rest_days || 2, 7)}</label>`).join('')}</div></fieldset>
+        <fieldset><legend>Days since last game</legend><div class="pair">${SIDES.map(n => `<div><span>${esc(s[n].team)}</span>${stepper(`${n}.rest_days`, `${s[n].team} days since last game`, s[n].rest_days || (s[n].season_opener ? 7 : 2), 7)}</div>`).join('')}</div></fieldset>
         <fieldset><legend>Playoffs</legend><label class="check"><input type="checkbox" data-check="playoff"${s.playoff ? ' checked' : ''}> Playoff game</label>
           ${s.playoff ? choice('playoff_game_number', [1, 2, 3, 4, 5, 6, 7].map(n => [n, String(n)]), s.playoff_game_number) : ''}</fieldset></div></details>`;
     form.querySelector('#more').ontoggle = event => { moreOpen = event.target.open; };
@@ -189,6 +203,7 @@
 
   function wireControls() {
     const form = $('controls');
+    form.addEventListener('focusin', () => { if (state.timer) { stopPlaying(); renderSoon(); } });
     form.addEventListener('click', event => {
       const step = event.target.closest('[data-step]'), pick = event.target.closest('[data-choice]');
       if (step) {
@@ -200,7 +215,7 @@
         edit(m => {
           if (pick.dataset.choice === 'offense') m.offense = value;
           else m[pick.dataset.choice] = Number(value);
-          if (pick.dataset.choice === 'period' && m.clock > M.periodLength(m.period)) m.clock = M.periodLength(m.period);
+          if (pick.dataset.choice === 'period' && (m.prev_end === 'period_start' || m.clock > M.periodLength(m.period))) M.setEnding(m, 'period_start');
         });
       }
     });
@@ -222,8 +237,8 @@
     form.addEventListener('change', event => {
       const el = event.target;
       if (el.dataset.number || el.dataset.clock) commit(el);
-      if (el.dataset.range) { el.blur(); renderSoon(); }
-      if (el.dataset.select === 'prev_end') edit(m => { m.prev_end = el.value; });
+      if (el.dataset.range) { el.dataset.settled = '1'; renderSoon(); }
+      if (el.dataset.select === 'prev_end') edit(m => M.setEnding(m, el.value));
       if (el.dataset.select === 'official') edit(m => {
         m.officials = [...form.querySelectorAll('[data-select="official"]')].map(x => x.value).filter((v, i, all) => v && all.indexOf(v) === i).map(Number);
       });
@@ -234,16 +249,17 @@
 
   // ---- players ----
   function openPlayer(side, slot) {
+    stopPlaying();
     const dialog = $('player-dialog'), t = state.s[side], role = state.s.offense === side ? 'off' : 'def';
     if (!t.players) edit(m => { m[side].players = M.lineup(priors, t.team); });
-    const player = state.s[side].players[slot], taken = new Set(state.s[side].players.map(p => String(p.id)));
+    const player = state.s[side].players[slot], taken = new Set(SIDES.flatMap(n => state.s[n].players || []).map(p => String(p.id)));
     const everyone = Object.entries(priors.players).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.name.localeCompare(b.name));
     const row = p => `<li><button type="button" data-id="${p.id}"${taken.has(p.id) ? ' disabled' : ''}><span>${p.jersey ? `<i>${esc(p.jersey)}</i>` : ''}${esc(p.name)}</span>
-      <small>${p.effect ? M.points(effect(p.id)[role]) : 'no NBA history'}</small></button></li>`;
+      <small>${p.effect ? M.points(effect(p.id)[role]) : 'no rating, counts as average'}</small></button></li>`;
     dialog.innerHTML = `<form method="dialog"><h2 id="player-title">${esc(player.name)}</h2>
       <div class="pf"><span>Personal fouls</span><div class="choice" role="group" aria-label="Personal fouls">${[0, 1, 2, 3, 4, 5].map(n => `<button type="button" data-pf="${n}" aria-pressed="${n === (player.pf || 0)}">${n}</button>`).join('')}</div></div>
       <label class="stack">Put someone else in <input type="search" placeholder="Search every player" autocomplete="off"></label>
-      <p class="sub">The number is what each one adds to the chance of a foul ${role === 'off' ? 'with the ball' : 'on defense'}, in points, against an average player.</p><ul class="roster"></ul>
+      <p class="sub">The number is the model’s estimate: how many percentage points the forecast moves with this player ${role === 'off' ? 'on offense' : 'on defense'} instead of an average one. Small differences mean little.</p><ul class="roster"></ul>
       <button class="done">Done</button></form>`;
     const list = dialog.querySelector('.roster'), search = dialog.querySelector('input');
     const fill = () => {
@@ -262,6 +278,7 @@
         dialog.querySelectorAll('[data-pf]').forEach(b => b.setAttribute('aria-pressed', b === pf));
       }
     };
+    dialog.onclose = () => { const chip = $('court').querySelector(`[data-side="${side}"][data-slot="${slot}"]`); if (chip) chip.focus(); renderSoon(); };
     dialog.showModal();
   }
 
@@ -278,11 +295,13 @@
     const live = g.live && !(g.follow && !state.edited);
     $('follow').hidden = !live && !state.edited;
     $('follow').textContent = g.live ? 'Back to live' : 'Back to the game';
-    $('game-note').textContent = state.edited ? 'You changed this moment.' : g.live && g.follow ? `Following live. Updated ${g.updated}.` : `Possession ${g.index + 1} of ${g.rows.length}`;
+    $('game-note').textContent = state.edited ? 'You changed this moment.' : g.live && g.follow ? `Following ESPN’s play-by-play, last checked ${g.updated}. It runs behind the broadcast.${g.started ? ' This possession has begun; the forecast is from its first moment.' : ''}` : `Possession ${g.index + 1} of ${g.rows.length}`;
+    // A changed replay is forecast by the current model, which has seen that season: say so, and what it gave before the change.
+    const note = state.edited && row.stored ? `The page’s current model now makes this forecast. It was trained on this season too, and gives the unchanged moment ${M.percent(engine.predict(row.situation).p, 1)}; the replay’s own forecast was ${M.percent(row.p, 1)}.` : g.note;
     const done = !state.edited && row.foul !== null && row.foul !== undefined;
-    $('called').hidden = !done && !g.note;
+    $('called').hidden = !done && !note;
     const seen = g.rows.slice(0, g.index + 1);
-    $('called').innerHTML = (done ? `<b>${row.foul ? esc(row.call || 'Defensive foul called.') : 'No defensive foul called.'}</b> So far the forecasts add up to ${seen.reduce((a, r) => a + r.p, 0).toFixed(1)} possessions with a foul; ${seen.filter(r => r.foul).length} had one. ` : '') + (g.note ? `<span>${esc(g.note)}</span>` : '');
+    $('called').innerHTML = (done ? `<b>${row.foul ? esc(row.call || 'Defensive foul called.') : 'No defensive foul called.'}</b> So far the forecasts add up to ${seen.reduce((a, r) => a + r.p, 0).toFixed(1)} possessions with a foul; ${seen.filter(r => r.foul).length} had one. ` : '') + (note ? `<span>${esc(note)}</span>` : '');
   }
 
   function goTo(index, keepFollowing) {
@@ -309,22 +328,35 @@
 
   const rowText = s => `${M.periodText(s.period)} ${M.clockText(s.clock)}, ${s[s.offense].team} ball`;
 
-  function leaveGame() { stopPlaying(); clearTimeout(state.poll); state.game = null; state.edited = false; state.open += 1; }
+  function leaveGame() {
+    stopPlaying();
+    clearTimeout(state.poll);
+    Object.assign(state, { game: null, edited: false, event: null, open: state.open + 1 });
+    $('game-line').hidden = true;
+    $('game-status').textContent = '';
+    document.querySelectorAll('.game[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', false));
+  }
 
-  async function drawDay(date) {
+  /* The day's games. Today's list is read again every minute while the tab is open. */
+  let board = null;
+  async function drawDay(date, again) {
     const status = $('live-status'), box = $('live-games');
-    status.textContent = 'Loading games.';
-    box.innerHTML = '';
+    clearTimeout(board);
+    if (date === today()) board = setTimeout(() => { if (state.mode === 'live' && $('live-date').value === date) drawDay(date, true); }, BOARD_SECONDS * 1000);
+    if (again && document.hidden) return;
+    if (!again) { status.textContent = 'Loading games.'; box.innerHTML = ''; }
     let games;
     try { games = await gamesOn(date); } catch (error) {
-      status.textContent = 'ESPN’s scoreboard did not load. Check your connection and pick the date again, or build a moment instead.';
+      if (!again && date === $('live-date').value) status.textContent = 'ESPN’s scoreboard did not load. Check your connection and pick the date again, or build a moment instead.';
       return;
     }
-    const playing = games.filter(g => g.state === 'in').length;
+    if (date !== $('live-date').value) return;                  // another day was picked meanwhile
+    const playing = games.filter(g => g.state === 'in').length, focused = box.contains(document.activeElement) ? document.activeElement.dataset.event : null;
     status.textContent = games.length ? '' : 'No NBA games on this date.';
     if (date === today()) { $('live-count').hidden = !playing; $('live-count').textContent = `${playing} on now`; }
-    box.innerHTML = games.map(g => `<button type="button" class="game" data-event="${esc(g.event_id)}" ${g.state === 'pre' ? 'disabled' : ''}>
+    box.innerHTML = games.map(g => `<button type="button" class="game" data-event="${esc(g.event_id)}" aria-pressed="${g.event_id === state.event}" ${g.state === 'pre' ? 'disabled' : ''}>
       <span><b>${esc(g.away.tricode)}</b> ${g.state === 'pre' ? '' : g.away.score ?? ''}</span><span><b>${esc(g.home.tricode)}</b> ${g.state === 'pre' ? '' : g.home.score ?? ''}</span><small>${esc(g.detail)}</small></button>`).join('');
+    if (focused) { const tile = [...box.children].find(b => b.dataset.event === focused); if (tile) tile.focus(); }
   }
 
   // ESPN is asked only after the viewer opens the Live tab, never on page load.
@@ -332,12 +364,12 @@
   const easternDay = shift => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(Date.now() - shift * 864e5));
   const today = () => easternDay(new Date().getUTCHours() < 10 ? 0.25 : 0);          // past-midnight games belong to the evening before
 
-  /* Days since each team last played, from the four previous days' schedules. */
+  /* Days since each team last played, from the six previous days' schedules; 7 stands for a week or more, as in training. */
   async function restDays(date, codes) {
     const day = new Date(`${date}T12:00:00Z`);
-    const boards = await Promise.all([1, 2, 3, 4].map(n => gamesOn(new Date(day - n * 864e5).toISOString().slice(0, 10)).catch(() => null)));
+    const boards = await Promise.all([1, 2, 3, 4, 5, 6].map(n => gamesOn(new Date(day - n * 864e5).toISOString().slice(0, 10)).catch(() => null)));
     if (boards.includes(null)) return {};
-    return Object.fromEntries(codes.map(code => { const n = boards.findIndex(b => b.some(g => g.home.tricode === code || g.away.tricode === code)); return [code, n < 0 ? 5 : n + 1]; }));
+    return Object.fromEntries(codes.map(code => { const n = boards.findIndex(b => b.some(g => g.home.tricode === code || g.away.tricode === code)); return [code, n < 0 ? 7 : n + 1]; }));
   }
 
   /* What is missing or assumed in ESPN's feed of this game, in the visitor's terms. */
@@ -345,6 +377,7 @@
     const has = pattern => game.warnings.some(w => pattern.test(w)), strangers = game.unresolved.players, out = [];
     if (game.current_status === 'offense_unknown') out.push(`A jump ball decides who gets the ball next. ${team(game.home.tricode).city} is assumed until ESPN shows it.`);
     if (strangers.length) out.push(`${strangers.join(', ')} ${strangers.length === 1 ? 'is' : 'are'} not in the player list and count${strangers.length === 1 ? 's' : ''} as average.`);
+    if (game.unresolved.officials.length) out.push(`${game.unresolved.officials.join(', ')} ${game.unresolved.officials.length === 1 ? 'is' : 'are'} not in the officials list and count${game.unresolved.officials.length === 1 ? 's' : ''} as average.`);
     if (has(/four officials/)) out.push('ESPN lists four officials without marking the alternate, so one of the three used may be wrong.');
     if (has(/points missing|score differs|personal fouls differ|substitution|starters missing/)) out.push('ESPN’s play-by-play has gaps in this game, so some lineups or foul counts may be off.');
     return out;
@@ -352,38 +385,41 @@
 
   async function openGame(eventId) {
     leaveGame();
-    const token = state.open;
+    const token = state.open, status = $('game-status');
+    state.event = eventId;
     document.querySelectorAll('#live-games .game').forEach(b => b.setAttribute('aria-pressed', b.dataset.event === eventId));
-    $('live-status').textContent = 'Loading the game.';
+    status.textContent = 'Loading the game.';
     const load = async first => {
       let game;
       try { game = Live.parseSummary(await Live.fetchSummary(eventId), directory); } catch (error) {
         if (token !== state.open) return;
-        $('live-status').textContent = first ? 'This game’s play-by-play did not load. Try it again in a moment.' : 'Lost the feed for a moment. Trying again.';
+        status.textContent = first ? 'This game’s play-by-play did not load. Try it again in a moment.' : 'Lost the feed for a moment. Trying again.';
         if (!first) state.poll = setTimeout(() => load(false), POLL_SECONDS * 1000);
         return;
       }
       if (token !== state.open) return;
       const situations = game.possessions.map(p => p.situation);
       if (game.current && game.current_status !== 'in_progress') situations.push(game.current);   // else it is the last row already
-      if (!situations.length) { $('live-status').textContent = 'No possessions yet. The forecast starts with the opening tip.'; if (game.state === 'in') state.poll = setTimeout(() => load(true), POLL_SECONDS * 1000); return; }
+      if (!situations.length) { status.textContent = game.state === 'post' ? 'ESPN has no play-by-play for this game.' : 'No possessions yet. The forecast starts with the opening tip.'; if (game.state === 'in') state.poll = setTimeout(() => load(true), POLL_SECONDS * 1000); return; }
       const previous = state.game;
       const rest = previous ? previous.rest : await restDays(game.date, [game.home.tricode, game.away.tricode]);
       if (token !== state.open) return;
       const past = game.date < UNSEEN_FROM;
       const rows = situations.map((s, i) => {
-        for (const name of SIDES) if (!s[name].rest_days && rest[s[name].team]) s[name].rest_days = rest[s[name].team];
+        for (const name of SIDES) if (!s[name].rest_days) s[name].rest_days = s[name].season_opener ? 7 : rest[s[name].team] || null;
         s.date = game.date;
-        const next = situations[i + 1], result = past && next && next.history ? next.history[i] : null;
+        const next = situations[i + 1], result = !past ? null : next && next.history ? next.history[i] : game.state === 'post' ? { counted: game.possessions[i].calls.length } : null;
         return { situation: s, p: engine.predict(s).p, period: s.period, text: rowText(s), foul: result ? Number(result.counted > 0) : null,
           call: result && result.counted ? Live.callText(game.possessions[i].calls) : '' };
       });
       const live = game.state === 'in';
-      state.game = { rows, index: previous ? previous.index : live ? rows.length - 1 : 0, live, follow: previous ? previous.follow : live, rest,
+      state.game = { rows, index: previous ? Math.min(previous.index, rows.length - 1) : live ? rows.length - 1 : 0, live, follow: previous ? previous.follow : live, rest,
+        started: game.current_status === 'in_progress',
         updated: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }),
-        note: [...(past ? [`The model and the player ratings already include games through ${M.dateText(priors.last_game_date)}, so a past game shows how the forecast behaves, not how accurate it is.`] : []), ...feedNotes(game)].join(' ') };
-      $('live-status').textContent = '';
-      if (!state.edited) goTo(state.game.follow ? rows.length - 1 : state.game.index, state.game.follow); else renderSoon();
+        note: [...(game.date <= priors.last_game_date ? [`The model and the player ratings already include games through ${M.dateText(priors.last_game_date)}, so a past game shows how the forecast behaves, not how accurate it is.`] : []), ...feedNotes(game)].join(' ') };
+      status.textContent = '';
+      state.polled = !first;
+      if (!state.edited && !$('player-dialog').open) goTo(state.game.follow ? rows.length - 1 : state.game.index, state.game.follow); else renderSoon();
       if (live) state.poll = setTimeout(() => load(false), POLL_SECONDS * 1000);
     };
     await load(true);
@@ -402,13 +438,20 @@
     leaveGame();
     const token = state.open;
     document.querySelectorAll('#replay-games .game').forEach(b => b.setAttribute('aria-pressed', b.dataset.replay === id));
-    const data = await fetchJson(`data/replays/${encodeURIComponent(id)}.json`);
+    let data;
+    try { data = await fetchJson(`data/replays/${encodeURIComponent(id)}.json`); } catch (error) {
+      if (token !== state.open) return;
+      leaveGame();
+      $('replay-status').textContent = 'That replay did not load. Try it again in a moment.';
+      return;
+    }
     if (token !== state.open) return;
+    $('replay-status').textContent = '';
     const rows = data.possessions.map(r => {
       const s = r.situation;
       for (const name of SIDES) if (s[name].players) s[name].players = s[name].players.map(([pid, pf]) => ({ ...M.person(priors, pid), pf }));
       return { situation: { ...s, history: [] }, p: r.p, period: s.period, text: rowText(s), foul: r.foul, call: r.call,
-        stored: { p: r.p, average: data.average, groups: Object.fromEntries(data.groups.map((g, i) => [g, r.groups[i]])), shooting: r.shooting, shares: r.shares } };
+        stored: { p: r.p, average: data.average, groups: Object.fromEntries(data.groups.map((g, i) => [g, r.groups[i]])), shooting: r.shooting, shares: r.shares, lead: r.lead } };
     });
     state.game = { rows, index: 0, live: false, follow: false, rest: {}, note: data.note || '' };
     goTo(data.start || 0);
@@ -416,6 +459,7 @@
 
   // ---- modes ----
   function setMode(mode) {
+    if (state.game && mode !== state.mode) { leaveGame(); renderSoon(); }
     state.mode = mode;
     for (const name of ['build', 'live', 'replay']) {
       const tab = $(`tab-${name}`), on = name === mode;
@@ -423,8 +467,13 @@
       tab.tabIndex = on ? 0 : -1;
       $(`panel-${name}`).hidden = !on;
     }
-    if (mode === 'build') { leaveGame(); renderSoon(); }
-    if (mode === 'live' && !$('live-games').childElementCount) drawDay($('live-date').value);
+    if (mode === 'build' && state.s) {               // the moment on the stage goes on as a built one, under today's rules
+      leaveGame();
+      delete state.s.date;
+      for (const side of SIDES) if (priors.teams[state.s[side].team]) $(`team-${side}`).value = state.s[side].team;
+      renderSoon();
+    }
+    if (mode === 'live') drawDay($('live-date').value, $('live-games').childElementCount > 0);
     if (mode === 'replay') drawReplays();
   }
 
@@ -463,15 +512,16 @@
     $('live-today').onclick = () => { $('live-date').value = today(); drawDay(today()); };
     $('live-games').onclick = event => { const b = event.target.closest('[data-event]'); if (b) openGame(b.dataset.event); };
     $('replay-games').onclick = event => { const b = event.target.closest('[data-replay]'); if (b) openReplay(b.dataset.replay); };
-    $('step-back').onclick = () => { stopPlaying(); goTo(state.game.index - 1); };
-    $('step-on').onclick = () => { stopPlaying(); goTo(state.game.index + 1); };
+    $('step-back').onclick = () => { stopPlaying(); if (state.game) goTo(state.game.index - 1); };
+    $('step-on').onclick = () => { stopPlaying(); if (state.game) goTo(state.game.index + 1); };
     $('play').onclick = togglePlay;
     $('follow').onclick = () => { stopPlaying(); goTo(state.game.live ? state.game.rows.length - 1 : state.game.index); };
     $('share').onclick = async () => {
       const link = `${location.origin}${location.pathname}#m=${M.encode(state.s, state.auto)}`;
       history.replaceState(null, '', link);
-      try { await navigator.clipboard.writeText(link); $('share-status').textContent = 'Link copied.'; } catch (error) { $('share-status').textContent = 'The link is in the address bar.'; }
-      setTimeout(() => { $('share-status').textContent = ''; }, 4000);
+      const which = stored() ? ' It opens with the page’s current model, so the number will differ.' : '';
+      try { await navigator.clipboard.writeText(link); $('share-status').textContent = `Link copied.${which}`; } catch (error) { $('share-status').textContent = `The link is in the address bar.${which}`; }
+      setTimeout(() => { $('share-status').textContent = ''; }, which ? 9000 : 4000);
     };
   }
 
@@ -481,7 +531,7 @@
 
   function openLink() {
     const match = /^#m=([\w-]+)$/.exec(location.hash);
-    if (!match) return false;
+    if (!match) return !location.hash.startsWith('#m=') ? false : badLink();
     try {
       const { situation, auto } = M.decode(match[1], priors, ForecastEngine.PREV_END);
       leaveGame();
@@ -492,14 +542,15 @@
       $('team-home').value = situation.home.team;
       renderSoon();
       return true;
-    } catch (error) { return false; }
+    } catch (error) { return badLink(); }
   }
+  const badLink = () => { $('share-status').textContent = 'That link could not be read, so this is an example moment.'; return false; };
 
   // ---- track record ----
   function drawRecord() {
     if (!record) { $('record').hidden = true; return; }
     $('record-body').innerHTML = `<div class="record-grid"><div class="record-text">${record.statements.map(t => `<p>${esc(t)}</p>`).join('')}
-      <p><a href="../predictor/">See the full study results</a></p></div><figure><figcaption>Forecast against what happened</figcaption><div class="legend">${record.calibration.map((g, k) => `<span class="s${k}">${esc(g.name)}</span>`).join('')}</div><div id="calibration"></div></figure></div>
+      <p>This forecast grew out of an earlier study, which tested a different model. <a href="../predictor/">See that study’s results</a></p></div><figure><figcaption>Forecast against what happened</figcaption><div class="legend">${record.calibration.map((g, k) => `<span class="s${k}">${esc(g.name)}</span>`).join('')}</div><div id="calibration"></div></figure></div>
       <details><summary>The numbers behind the chart</summary><div class="scroll"><table><thead><tr><th>Season</th><th>Possessions</th><th>Average forecast</th><th>Foul called</th></tr></thead><tbody>${record.calibration.flatMap(g => g.bins.map(b => `<tr><td>${esc(g.name)}</td><td>${b.n.toLocaleString('en-US')}</td><td>${M.percent(b.p, 1)}</td><td>${M.percent(b.y, 1)}</td></tr>`)).join('')}</tbody></table></div></details>`;
     Charts.calibration($('calibration'), record.calibration, record.axis_max);
   }

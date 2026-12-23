@@ -56,7 +56,8 @@ select,input[type=date],input[type=search]{height:42px;border:1px solid #aebfcb;
 .presets button:hover,.plain:hover{border-color:var(--navy);background:#e9eff4}
 .day{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
 .day label{font-weight:600}
-.day p{color:var(--muted);font-size:.92rem}
+.day p,#game-status{color:var(--muted);font-size:.92rem}
+#game-status:not(:empty){margin-bottom:12px}
 .games{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 8px;margin:0 -3px}
 .game{flex:0 0 auto;min-width:138px;text-align:left;border:1px solid var(--line);border-radius:4px;background:#fff;padding:9px 13px}
 .game span{display:flex;justify-content:space-between;gap:16px;font:600 1.25rem/1.25 var(--display)}
@@ -68,7 +69,7 @@ select,input[type=date],input[type=search]{height:42px;border:1px solid #aebfcb;
 #panel-replay .hint{margin-bottom:12px}
 
 /* the stage */
-.stage{background:var(--deep);color:#fff;width:min(1288px,100vw);border-radius:6px;overflow:hidden}
+.stage{background:var(--deep);color:#fff;width:min(1288px,100%);border-radius:6px;overflow:hidden}
 .stage:focus{outline:none}
 .scoreboard{display:grid;grid-template-columns:1fr auto 1fr;background:#071322;align-items:stretch}
 .team{display:grid;grid-template:"name score" 1fr "fouls ball" auto/1fr auto;align-items:center;column-gap:20px;padding:12px 24px 12px;border-bottom:4px solid var(--team);min-height:92px}
@@ -120,7 +121,8 @@ select,input[type=date],input[type=search]{height:42px;border:1px solid #aebfcb;
 .why{padding:24px 28px 20px;display:flex;flex-direction:column;gap:18px}
 .answer{font-size:1.02rem;line-height:1.45;color:#d9e3eb}
 .answer strong{font:700 2rem/1.05 var(--display);color:#fff;display:inline-block;margin-right:3px}
-.answer span{color:var(--pale)}
+.answer span,.how{color:var(--pale)}
+.how{font-size:.86rem;line-height:1.45;margin-bottom:12px;max-width:62ch}
 .fall-row{display:grid;grid-template-columns:minmax(0,190px) 1fr 58px;gap:14px;align-items:center;min-height:45px;border-top:1px solid #21374e}
 .fall-row.end{min-height:36px;font-weight:600}
 .fall-row:last-child{border-bottom:1px solid #21374e}
@@ -145,6 +147,7 @@ select,input[type=date],input[type=search]{height:42px;border:1px solid #aebfcb;
 #follow{background:var(--orange);color:var(--deep);border-color:var(--orange)}
 #game-note{color:var(--pale);font-size:.9rem;margin-left:8px}
 #timeline{position:relative}
+#timeline .strip{cursor:pointer}
 #timeline svg{display:block;width:100%;height:116px}
 #timeline .bar{fill:#58789a}
 #timeline .bar.foul{fill:var(--orange)}
@@ -180,7 +183,7 @@ input[type=range]{flex:1;width:100%;accent-color:var(--orange-dark);height:32px;
 .choice button:hover{background:#e9eff4}
 .choice [aria-pressed=true]{background:var(--navy);color:#fff}
 .pair{display:flex;gap:14px;flex-wrap:wrap}
-.pair label>span{display:block;font-size:.86rem;color:var(--muted);margin-bottom:3px}
+.pair>div>span{display:block;font-size:.86rem;color:var(--muted);margin-bottom:3px}
 .stepper{display:inline-flex;border:1px solid #aebfcb;border-radius:4px;background:#fff;overflow:hidden}
 .stepper button{border:0;background:none;width:36px;height:40px;font-size:1.2rem}
 .stepper button:not(:disabled):hover{background:#e9eff4}

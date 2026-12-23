@@ -4,7 +4,8 @@
     score_test.py --output DIR --rehearse       the same steps on 2022-23 and 2023-24, with a stand-in for v1's forecasts
 
 Runs once: it refuses an existing output, uncommitted changes to the specification or the code, and a commit that is not
-on ``origin``. Both seasons were scored by v1 before, so this is a descriptive check of a model chosen on 2020-21 to
+on ``origin``. Tables are built and models fitted first; ``started.json`` marks the moment before the first forecast of a
+scored season, and from then on nothing can be run again. Both seasons were scored by v1 before, so this is a descriptive check of a model chosen on 2020-21 to
 2023-24 only. No choice depends on it.
 
 Every model is fitted on ``forecast_model.page_view`` rows. Both views are paired with v1's stored forecasts.
@@ -90,10 +91,9 @@ def main() -> None:
     if args.output.exists():
         raise SystemExit("scored already; the scoring runs once")
     first, last = (h.DEV_SEASONS[:2], h.DEV_SEASONS[2:]) if args.rehearse else (h.DEV_SEASONS, h.TEST_SEASONS)
-    commit, started = "rehearsal" if args.rehearse else frozen_commit(), dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-    args.output.mkdir(parents=True)
-    (args.output / "started.json").write_text(json.dumps({"commit": commit, "started_at_utc": started}) + "\n")
+    commit = "rehearsal" if args.rehearse else frozen_commit()
 
+    # Everything that can fail for a technical reason comes before the mark.
     allow = {"allow_test": not args.rehearse}
     if not args.rehearse and not (players.HISTORY_DIR / "locked/possessions_test").exists():
         players.write_history(h.TEST_SEASONS, **allow)
@@ -103,28 +103,36 @@ def main() -> None:
     table = fm.frame(seasons, **allow)
     page = fm.page_view(table, seasons, **allow)
     dev = table["season"].isin(first).to_numpy()
+    stored = {}
+    for season in last:
+        rows = table["season"] == season
+        old = table.loc[rows, fm.KEYS].assign(p_main=.17, p_y_shooting=.1) if args.rehearse else pd.read_pickle(
+            V1 / season / "predictions.pkl")
+        stored[season] = table.loc[rows, fm.KEYS].merge(old, on=fm.KEYS, how="left", validate="one_to_one")
+        if stored[season][["p_main", "p_y_shooting"]].isna().any().any():
+            raise RuntimeError(f"{season}: v1's stored forecasts do not cover the same possessions")
     study = fm.fit(page[dev], threads=args.threads)
+    latest = {last[0]: study, last[1]: fm.fit(page[(table["season"] < last[1]).to_numpy()], threads=args.threads)}
+
+    started = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+    args.output.mkdir(parents=True)
+    (args.output / "started.json").write_text(json.dumps({"commit": commit, "started_at_utc": started}) + "\n")
     result = {"version": fm.VERSION, "commit": commit, "started_at_utc": started, "study": [], "page": [], "study_shooting": [],
               "page_shooting": []}
     for season in last:
         rows, train = (table["season"] == season).to_numpy(), (table["season"] < season).to_numpy()
-        stored = table.loc[rows, fm.KEYS].assign(p_main=.17, p_y_shooting=.1) if args.rehearse else pd.read_pickle(
-            V1 / season / "predictions.pkl")
-        old = table.loc[rows, fm.KEYS].merge(stored, on=fm.KEYS, how="left", validate="one_to_one")
-        if old["p_main"].isna().any() or len(old) != rows.sum():
-            raise RuntimeError(f"{season}: v1's stored forecasts do not cover the same possessions")
-        latest = study if season == last[0] else fm.fit(page[train], threads=args.threads)
-        for name, models, x, fitted in (("study", study, table[rows], dev), ("page", latest, page[rows], train)):
+        for name, models, x, fitted in (("study", study, table[rows], dev), ("page", latest[season], page[rows], train)):
             p, q = (fm.predict(models, x, head, threads=args.threads) for head in ("any", "shooting_given_foul"))
             for key, target, forecast, v1 in ((name, "y_any", p, "p_main"), (f"{name}_shooting", "y_shooting", p * q, "p_y_shooting")):
                 y = x[target].to_numpy()
                 result[key].append(report(season, y, forecast, table.loc[fitted, target].mean(), x["game_id"].to_numpy(),
-                                          old[v1].to_numpy()))
+                                          stored[season][v1].to_numpy()))
                 r = result[key][-1]
                 print(f"{key:15s} {season} skill {r['skill']:.4f} {np.round(r['skill_ci95'], 4)} v1 {r['v1_skill']:.4f} "
                       f"log loss minus v1 {r['log_loss_minus_v1']['mean']:+.6f} observed/forecast {r['foul_rate'] / r['mean_forecast']:.3f}", flush=True)
-    result["completed_at_utc"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-    (args.output / "results.json").write_text(json.dumps(result, indent=1) + "\n")
+        if season == last[-1]:
+            result["completed_at_utc"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+        (args.output / "results.json").write_text(json.dumps(result, indent=1) + "\n")
 
 
 if __name__ == "__main__":

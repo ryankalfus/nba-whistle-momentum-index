@@ -48,20 +48,24 @@
         <p id="live-status" role="status"></p>
       </div>
       <div class="games" id="live-games"></div>
+      <p id="game-status" role="status"></p>
     </section>
 
     <section class="picker" id="panel-replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
-      <p class="hint">Games from 2025–26. The forecasts shown come from a model trained only on earlier seasons.</p>
+      <p class="hint" id="replay-status" role="status">Nine games from 2025–26, one possession at a time.</p>
       <div class="games" id="replay-games"></div>
     </section>
 
     <section id="stage" class="stage" aria-label="Forecast" tabindex="-1">
-      <div class="scoreboard" id="scoreboard"></div>
+      <div class="scoreboard" id="scoreboard" role="group"></div>
       <div class="floor">
         <div class="court" id="court"></div>
         <div class="why">
           <p class="answer" id="answer" aria-live="polite"></p>
-          <div id="waterfall"></div>
+          <div>
+            <p class="how">In percentage points, from the average possession to this one. This is how the model reached its number, not what causes fouls. The team and official rows are too small to say anything about a team or a referee.</p>
+            <div id="waterfall"></div>
+          </div>
           <div class="who" id="who"></div>
         </div>
       </div>

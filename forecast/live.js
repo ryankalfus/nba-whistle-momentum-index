@@ -406,27 +406,31 @@
   /** Lookup tables over directory.json, built once per directory object. */
   function indexDirectory(directory) {
     if (!indexes.has(directory)) {
-      const byEspn = new Map(), byName = new Map(), officials = new Map();
+      const byEspn = new Map(), byName = new Map(), byInitial = new Map(), officials = new Map();
       for (const [id, player] of Object.entries(directory.players || {})) {
         if (player.espn_id) byEspn.set(String(player.espn_id), playerKey(id));
         const key = normalizeName(player.name);
-        byName.set(key, [...(byName.get(key) || []), { id: playerKey(id), teams: [player.team, player.last_team] }]);
+        const entry = { id: playerKey(id), teams: [player.team, player.last_team] };
+        byName.set(key, [...(byName.get(key) || []), entry]);
+        if (/^[a-z] /.test(key)) byInitial.set(key, [...(byInitial.get(key) || []), entry]);   // the archive gave only "C. Jones"
       }
       for (const [id, name] of Object.entries(directory.officials || {})) {
         const key = normalizeName(name);
         officials.set(key, OFFICIAL_IDS[key] ?? Math.max(Number(id), officials.get(key) ?? 0));
       }
-      indexes.set(directory, { byEspn, byName, officials });
+      indexes.set(directory, { byEspn, byName, byInitial, officials });
     }
     return indexes.get(directory);
   }
 
-  /** League person id by ESPN id, then by name (the one on this team when several share it); null if unknown. */
+  /** League person id by ESPN id, then by name (the one on this team when several share it), then by initial and last name
+   *  on this team for players the archive names only that way; null if unknown. */
   function playerId(index, espnId, name, team) {
     if (index.byEspn.has(espnId)) return index.byEspn.get(espnId);
     const key = normalizeName(name), hits = index.byName.get(NAME_ALIASES[key] || key) || [];
-    if (hits.length < 2) return hits[0]?.id ?? null;
-    const local = hits.filter((hit) => hit.teams.includes(team));
+    if (hits.length === 1) return hits[0].id;
+    const short = `${key.slice(0, 1)} ${key.split(" ").slice(1).join(" ")}`;
+    const local = (hits.length ? hits : index.byInitial.get(short) || []).filter((hit) => hit.teams.includes(team));
     return local.length === 1 ? local[0].id : null;
   }
 

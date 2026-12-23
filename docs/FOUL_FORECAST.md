@@ -43,7 +43,9 @@ average. An unknown lineup counts as the team's usual one.
 may be read (Section 6), so its ratings stop at the last archived game. The trees are therefore trained on possessions as
 the page would have seen them (`forecast_model.page_view`), which teaches them how far to trust an old rating:
 
-- Ratings stop before each season. The first season has no earlier one and keeps daily ratings.
+- Ratings are solved as of each season's first day, from earlier seasons only. The first season has no earlier one and keeps
+  daily ratings. The page's own ratings are solved the same way, as of 2026-10-20 (the third Tuesday of October; the last five
+  openers fell on October 18 to 24, and no 2026-27 schedule was read).
 - The study leaves a lineup unknown until the plays prove it (25% of possessions). A live feed shows who is on the floor, so those
   lineups, and the personal fouls of the players in them, are filled in from the reconstructed game. 0.07% stay unknown.
 
@@ -73,14 +75,15 @@ Skill on the next season, with the final learner (four seeds):
 | Model and training | Used with | 2022-23 | 2023-24 |
 | --- | --- | --- | --- |
 | v1 as published (own settings, one seed) | daily ratings | 0.0169 | 0.0204 |
-| v1 inputs | as the page runs | 0.0177 | 0.0195 |
+| v1 inputs (recoded ending), trained on daily ratings | as the page runs | 0.0177 | 0.0195 |
 | v2 inputs, trained on daily ratings | as the page runs | 0.0189 | 0.0206 |
 | v2 inputs, trained on frozen ratings only | as the page runs | 0.0193 | 0.0211 |
 | **v2: trained on the page's view** | **as the page runs** | **0.0193** | **0.0213** |
 | v2: trained on the page's view | daily ratings, the study's rows | 0.0196 | 0.0219 |
 
 As the page runs, v2's log loss is lower than that of v1's inputs with the same learner by 0.00072 [0.00046, 0.00096] and
-0.00079 [0.00059, 0.00099].
+0.00079 [0.00059, 0.00099]. Part of this comes from training on the page's view, which v1's inputs did not get. With both trained
+on daily ratings the gain is 0.00057 [0.00032, 0.00081] and 0.00047 [0.00027, 0.00067].
 
 About 320 variants were tried across five lines of work, each of the first four by one agent; a second agent then tried
 to break it:
@@ -91,41 +94,56 @@ to break it:
 | Event history (`event_history.py`) | 28 | the recoded ending | 84 features on whistles, stoppages, last trips, runs and in-game rates: no gain once the missing-stealer hint is removed |
 | League level and drift (`level_drift.py`) | 34 | nothing | an online correction for the level, teams and officials gains 0.0010 in skill on v1, but only if refreshed about weekly; frozen for a season it can hurt |
 | Learner (`learner.py`) | 68 | bagging, 250 rounds, four seeds | other sizes, season weights, blends, separate late-game models |
-| Page view (`regime.py`) | about 15 | training on the page's view, half-life 365 days | half-life 1,000 days: the same within 0.0001 |
+| Page view (`regime.py`) | about 15 | training on the page's view, half-life 365 days | half-life 1,000 days: skill higher by less than 0.0002, too little to matter; not tried with the final training |
 
 ## 5. The one scoring on 2024-25 and 2025-26
 
 `score_test.py` runs once, from a pushed commit that holds this document and the code, and refuses to run again. Both
 seasons were scored by v1 and have earlier exposure (`docs/EXPOSURE_INVENTORY.md`), so this is a retrospective,
-descriptive check. **No choice depends on it:** the page ships v2 whatever the result, and the numbers are published on the page either way.
+descriptive check. **No choice depends on it:** the page ships v2 whatever the result. The skill and the ten groups go on the
+page; everything else, including the comparison with v1 and the shooting fouls, goes in Section 8, whatever it shows.
 
-- **As the study runs** (`study`): trained on 2020-21 to 2023-24, daily ratings, the study's rows. Compared with v1's
-  stored forecasts for the same possessions.
-- **As the page runs** (`page`): trained on every earlier season, ratings frozen before the season, lineups and personal
-  fouls as a live feed shows them. This is the record shown on the page.
+- **As the study runs** (`study`): fitted once on the page's view of 2020-21 to 2023-24 (Section 2), then scored on the
+  study's own rows, with ratings refreshed daily and lineups unknown where the study leaves them unknown. Compared with v1's
+  stored `p_main` for the same possessions.
+- **As the page runs** (`page`): fitted on the page's view of every earlier season, then scored on the page's view of the
+  season: ratings frozen before it, lineups and personal fouls as a live feed shows them. This is the record shown on the page.
+- **Only `study` compares the two models on equal data.** v1's stored forecasts for both seasons come from models trained on
+  2020-21 to 2023-24. In `page`, v2 also has filled-in lineups and, for 2025-26, one more training season, and v1's skill
+  there is computed with v2's training foul rate. When v1's skill is quoted, it is the value from `study`.
 - **Reported for each season:** skill (one minus the ratio of log loss to that of always forecasting the training foul rate), AUC, observed
   and forecast foul rate, ten equal groups of forecasts against what happened, the paired log-loss difference from v1, and
   the same for shooting fouls. Intervals are 95%, from 2,000 whole-game bootstrap draws.
 
-v1's bar and decision are not applied to v2.
+v1's bar and decision are not applied to v2. The tables are built and the models fitted before the run is marked as started;
+from that mark on it cannot be repeated.
 
 After the scoring, the page's model is fitted on all six archived seasons with the same settings, and its ratings run through
-the last archived game. That model cannot be scored on any archived season; the `page` numbers are the estimate of how it does.
+the last archived game. The replays on the page use the `page` model for 2025-26 and its ratings. The final model cannot be scored on any archived season; the `page` numbers are the estimate of how it does.
 
 ## 6. 2026-27
 
 2026-27 is the only season that neither model has seen.
 
 - **Live games on the page are display only.** A visitor's browser reads the game from ESPN when the visitor opens it.
-  Nothing is collected, sent or stored. For games from 2026-10-01 on, the page shows no call results next to forecasts and
-  keeps no tally. No one working on this project uses the page to compare forecasts with calls in 2026-27 games.
-- **The model is fixed.** The sha256 of `forecast/data/model.json` and `forecast/data/priors.json` is in Section 8 and in
-  `docs/DECISIONS.md`. Neither file may be refitted or refreshed with 2026-27 games before the prospective test below.
-  Rosters may be refreshed, because they hold no outcomes.
+  Nothing is collected, sent or stored. For games from 2026-10-01 on, the page shows the foul counts that the forecast
+  uses as inputs. It never marks which possession had a foul and never adds up forecasts against calls. No one working on this project uses the page to compare forecasts with calls in 2026-27 games.
+- **The model is fixed.** The sha256 of `forecast/data/model.json` and `forecast/data/priors.json` is recorded in Section 8.
+  Neither file may be refitted or refreshed with 2026-27 games before the prospective test below. A roster refresh may change
+  only names, teams, positions, jerseys and usual lineups; its new sha256 is added to Section 8 with a check that every
+  rating is identical.
 - **Declared test.** When 2026-27 is complete and v1's prospective scoring under its own specification has been
-  recorded, the page's fixed files are scored once on the same possessions, run as in `page`. The question
-  is whether v2 as shipped has a lower log loss than v1 (paired difference, 95% whole-game bootstrap interval below zero). Its
-  skill is reported next to v1's without a pass mark. This adds to v1's prospective test and changes nothing in it.
+  recorded, the page's fixed files are scored once: no refit, no new ratings, and lineups and personal fouls filled in as in
+  `page`. Rows: every possession v1 scores, regular season and playoffs together. The question is whether v2 as shipped has a
+  lower log loss than v1's `p_main` (mean paired difference, 95% interval below zero, 2,000 whole-game draws, seed 20261223).
+  Both skills are reported with the 2020-21 to 2023-24 foul rate as the base, without a pass mark. If v1's scoring is withheld, so
+  is this one. A win would not say why: v2 trains on two more seasons and is given lineups that v1 leaves unknown. This adds
+  to v1's prospective test and changes nothing in it.
+- **Timing.** Games from October to 2026-12-23 were played before v2 was fixed. No one here had read them. The same numbers
+  are also reported for the games after that date alone.
+- **Code.** The scoring code for this test is not written yet. It will be committed, with its sha256 recorded here, before
+  2026-27 is archived and before v1's prospective result is read. It runs outside the checkout of v1's freeze tag and
+  imports `foul_lock` from it.
 
 ## 7. Limits
 
@@ -136,6 +154,7 @@ the last archived game. That model cannot be scored on any archived season; the 
   officials count as they were then, or as average.
 - The archive of the 2025-26 playoffs is incomplete, and about 40% of games are left out of training by the
   study's quality filter.
+- The reasons describe how the model reached its number. They do not show what causes fouls, and the page says so.
 - Live lineups, fouls and possessions come from ESPN's feed. The reader matched the study's reconstruction on past games,
   but a live feed can lag or correct itself.
 - **The published study.** Its sequence networks also saw the turnover event behind the recoded ending. `feed_artifact.py` re-reads v1's

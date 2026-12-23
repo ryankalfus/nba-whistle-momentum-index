@@ -2,7 +2,8 @@
 
 For a sample of dates: rebuild every possession's Situation from the state table, build the ratings as of that date, run
 ``forecast/engine.js`` in Node, and compare every model input with ``forecast_model.frame`` and the engine's probability
-with LightGBM's on the same inputs. Exits non-zero on any difference beyond rounding.
+with LightGBM's on the same inputs. The ratings file as ``export_page.py`` writes it is checked too: built for 2023-24, it
+must give the matchup that ``forecast_model.page_view`` gives. Exits non-zero on any difference beyond rounding.
 """
 
 from __future__ import annotations
@@ -56,6 +57,28 @@ def ratings(dates, seasons) -> list:
     return out
 
 
+def check_ratings_file(table) -> None:
+    """The exported ratings of the seasons before 2023-24, looked up as the page does, against ``page_view``."""
+    *earlier, season = h.DEV_SEASONS
+    rows = table[table["season"] == season]
+    file = export_page.ratings(tuple(earlier), fm.season_starts(table)[season], lineups=False)
+    team = {tid: file["teams"][code] for code, tid in json.loads((export_page.DIRECTORY / "directory.json").read_text())["team_ids"].items()
+            if code in file["teams"]}
+    crews, total = export_page.crew_table(), np.zeros(len(rows))
+    for i, (side, name, ids) in enumerate(zip(("def", "off"), ("defense", "offense"), fm.shown_fives(rows, (season,)))):
+        clubs = rows[f"{name}_team_id"].astype(int).map(team)
+        effect = {int(p): r["effect"][i] for p, r in file["players"].items() if "effect" in r}
+        known = pd.DataFrame(ids).apply(lambda c: c.map(effect).fillna(0)).sum(axis=1).to_numpy()
+        total += np.where((ids > 0).all(1), known, clubs.map(lambda t: t[f"{side}_usual"])) + clubs.map(lambda t: t[side])
+    officials = {int(r): v["effect"] for r, v in file["officials"].items()}
+    total += rows["game_id"].map(lambda g: sum(officials.get(r, 0) for r in crews.get(g) or ())).to_numpy()
+    page = fm.page_view(table[table["season"].isin(h.DEV_SEASONS)], h.DEV_SEASONS).loc[rows.index, fm.MATCHUP].to_numpy()
+    gap = np.abs(total - page).max()
+    print(f"ratings file against page_view: {len(rows)} possessions of {season}, largest matchup difference {gap:.1e}")
+    if gap > 1e-4:
+        raise SystemExit("RATINGS FILE MISMATCH")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dates", type=int, default=24)
@@ -65,6 +88,7 @@ def main() -> None:
     meta = ff.load_metadata(priors.METADATA)
     crews, (rest, setting) = export_page.crew_table(), ff.schedule_features(meta)
     state, table = h.load_table(h.STATE_DIR, "state", seasons), fm.frame(seasons)
+    check_ratings_file(table)
     models = fm.fit(table[table["season"].isin(seasons[:2])], threads=args.threads, seeds=2)
     model = export_page.model_json(models, table, {}, "engine check")
     dates = sorted(np.random.default_rng(h.SEED).choice(sorted(table["date"].astype(str).unique())[1:], args.dates, replace=False))

@@ -4,12 +4,14 @@
     export_page.py --output DIR --final               every archived season, through 2025-26
 
 Only seasons ``harness`` knows can be read, so a 2026-27 game can never enter a file. Player names, teams and jerseys
-come from ``build_directory.py`` (2026-27 rosters, no statistics).
+come from ``build_directory.py`` (2026-27 rosters, no statistics). Ratings are solved as of the first day of the season
+after the last one used, as ``forecast_model.page_view`` does for every season the model is trained and scored on.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -17,7 +19,6 @@ from pathlib import Path
 import forecast_model as fm
 import harness as h
 import learner
-import pandas as pd
 import players
 import priors
 import shares
@@ -26,6 +27,7 @@ import tree_export
 from whistle_research import foul_features as ff
 
 DIRECTORY = h.ROOT / "output/foul-study/v2/directory"
+OPENER_2026 = "2026-10-20"      # the third Tuesday of October: the last five openers fell on October 18 to 24. No schedule was read.
 POSITION = {"PG": 0, "G": 1, "SG": 1, "SF": 2, "F": 3, "PF": 3, "C": 4}
 
 
@@ -33,13 +35,17 @@ def crew_table() -> dict:
     return {g: [int(x) for x in c] if c else None for g, c in ff.metadata_crews(ff.load_metadata(priors.METADATA)).items()}
 
 
-def ratings(seasons, date=None, *, allow_test=False) -> dict:
-    """What the page looks up, from games of ``seasons`` dated before ``date`` (default: all of them)."""
+def opener(season: str) -> str:
+    """The first day of an archived season."""
+    with open(priors.METADATA, encoding="utf-8-sig") as stream:
+        return min(row["date"] for row in csv.DictReader(stream) if row["season"] == season)
+
+
+def ratings(seasons, date, *, lineups=True, allow_test=False) -> dict:
+    """What the page looks up on ``date``, from the games of ``seasons`` before it."""
     directory = json.loads((DIRECTORY / "directory.json").read_text())
     rosters = json.loads((DIRECTORY / "rosters.json").read_text())
     pg, tg, gm = (h.load_table(h.STATE_DIR, t, seasons, allow_test=allow_test) for t in ("player_game", "team_game", "game"))
-    if date is None:
-        date = (pd.Timestamp(str(gm["date"].max())) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     rates = priors.rates(pg, tg, gm, crew_table(), before=date)
     effect = players.effect_tables(seasons, date=date, allow_test=allow_test)
     people = {}
@@ -60,7 +66,7 @@ def ratings(seasons, date=None, *, allow_test=False) -> dict:
         code, tid = team["tricode"], directory["team_ids"][team["tricode"]]
         roster = [p for p, row in people.items() if row.get("team") == code]
         teams[code] = {"city": team["city"], "name": team["nickname"], "color": f"#{team['color']}",
-                       "alternate": f"#{team['alternate']}", "lineup": usual_five(roster, people, floor_time),
+                       "alternate": f"#{team['alternate']}", "lineup": usual_five(roster, people, floor_time) if lineups else [],
                        **{side: effect[f"{side}_team"].get(tid, 0.0) for side in ("def", "off")},
                        **{f"{side}_usual": effect[f"{side}_typical"].get(tid, 0.0) for side in ("def", "off")}}
     officials = {str(k): {"name": directory["officials"][str(k)], "effect": v} for k, v in effect["official"].items()
@@ -100,11 +106,12 @@ def main() -> None:
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     seasons = (*h.DEV_SEASONS, *h.TEST_SEASONS) if args.final else h.DEV_SEASONS
+    looked_up = ratings(seasons, OPENER_2026 if args.final else opener(h.TEST_SEASONS[0]), allow_test=args.final)
     table = fm.page_view(fm.frame(seasons, allow_test=args.final), seasons, allow_test=args.final)
     models = fm.fit(table, threads=args.threads, seeds=args.seeds)
     note = f"{seasons[0]} to {seasons[-1]}" + ("" if args.final else ", development draft")
     model = model_json(models, table, shares.weights(), note)
-    for name, value in (("model.json", model), ("priors.json", ratings(seasons, allow_test=args.final))):
+    for name, value in (("model.json", model), ("priors.json", looked_up)):
         size = priors.dump(args.output / name, value)
         print(name, f"{size / 1e6:.2f} MB, sha256", hashlib.sha256((args.output / name).read_bytes()).hexdigest())
 

@@ -64,7 +64,7 @@
       const d = data[Math.max(0, Math.min(data.length - 1, i))], cx = px(data.indexOf(d));
       cross.setAttribute('d', `M${cx.toFixed(1)} ${M.top}V${H - M.bottom}`);
       cross.setAttribute('visibility', 'visible');
-      tip.show(`<b>${percent(d.p, 1)}</b> ${options.text(d)}`, box.left + cx / W * box.width, event.clientY);
+      tip.show(`<b>${percent(d.p, 1)}</b> ${escapeHtml(options.text(d))}`, box.left + cx / W * box.width, event.clientY);
     };
     svg.onpointerleave = () => { tip.hide(); cross.setAttribute('visibility', 'hidden'); };
     svg.onclick = event => {
@@ -77,12 +77,14 @@
   /* One dot per category, sorted as given. */
   function dots(element, data, pick) {
     const max = niceMax(Math.max(...data.map(d => d.p)) * 1.05);
-    element.innerHTML = `<div class="dots">${data.map((d, i) => `<button type="button" data-i="${i}" aria-pressed="${Boolean(d.now)}">
+    const focused = element.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    element.innerHTML = `<div class="dots">${data.map((d, i) => `<button type="button" data-i="${i}" data-key="${d.key}" aria-pressed="${Boolean(d.now)}">
       <span>${escapeHtml(d.label)}</span><span class="rail"><i style="left:${(100 * d.p / max).toFixed(1)}%"></i></span><b>${percent(d.p, 1)}</b></button>`).join('')}</div>`;
     element.firstElementChild.onclick = event => {
       const button = event.target.closest('button');
       if (button) pick(data[Number(button.dataset.i)]);
     };
+    if (focused) { const again = element.querySelector(`[data-key="${focused}"]`); if (again) again.focus(); }
   }
 
   /* Every possession of a game. rows: [{p, period, foul (1, 0 or null), text}] */
@@ -90,18 +92,24 @@
     const width = 1000, height = 116, base = height - 18, max = niceMax(Math.max(0.3, ...rows.map(r => r.p)));
     const step = width / Math.max(rows.length, 60), y = v => base - (base - 14) * v / max;
     const periods = rows.map((r, i) => i === 0 || r.period !== rows[i - 1].period ? [i, r.period] : null).filter(Boolean);
-    element.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    // The slider stays in place between draws, so a drag or a run of key presses is not cut off.
+    if (!element.querySelector('.strip')) element.innerHTML = '<div class="strip"></div><input type="range" min="0" aria-label="Possession">';
+    const [strip, input] = element.children;
+    strip.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
       ${rows.map((r, i) => `<rect class="bar${i === current ? ' at' : ''}${r.foul ? ' foul' : ''}" x="${(i * step + step * .12).toFixed(2)}" y="${y(r.p).toFixed(1)}" width="${(step * .76).toFixed(2)}" height="${(base - y(r.p)).toFixed(1)}"/>`).join('')}
       <path class="mean" d="M0 ${y(average).toFixed(1)}H${width}"/>
       ${periods.slice(1).map(([i]) => `<path class="split" d="M${(i * step).toFixed(1)} 4V${height}"/>`).join('')}</svg>
-      <div class="period-names" aria-hidden="true">${periods.map(([i, period]) => `<span style="left:${(100 * i * step / width).toFixed(2)}%">${root.ForecastMoment.periodText(period)}</span>`).join('')}</div>
-      <input type="range" min="0" max="${rows.length - 1}" value="${current}" aria-label="Possession" aria-valuetext="${escapeHtml(rows[current].text)}" style="width:${(100 * rows.length * step / width).toFixed(2)}%">`;
-    const input = element.querySelector('input');
+      <div class="period-names" aria-hidden="true">${periods.map(([i, period]) => `<span style="left:${(100 * i * step / width).toFixed(2)}%">${root.ForecastMoment.periodText(period)}</span>`).join('')}</div>`;
+    input.max = rows.length - 1;
+    input.value = current;
+    input.setAttribute('aria-valuetext', rows[current].text);
+    input.style.width = `${(100 * rows.length * step / width).toFixed(2)}%`;
     input.oninput = () => pick(Number(input.value));
     const find = event => {
-      const box = element.firstElementChild.getBoundingClientRect();
+      const box = strip.getBoundingClientRect();
       return Math.floor((event.clientX - box.left) / box.width * width / step);
     };
+    strip.onclick = event => { const i = find(event); if (rows[i]) pick(i); };
     element.onpointermove = event => {
       const row = rows[find(event)];
       if (row) tip.show(`<b>${percent(row.p, 1)}</b> ${escapeHtml(row.text)}`, event.clientX, element.getBoundingClientRect().top);

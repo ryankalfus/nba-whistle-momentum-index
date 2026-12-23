@@ -2,8 +2,8 @@
 
 One JSON object describes the moment a possession starts. The engine (`forecast/engine.js`), the live-game reader
 (`forecast/live.js`), the replay export (`replay.cjs`), the engine check (`situations.py`) and the page all use it. Every
-value is known strictly before the possession's start event, with the definitions of `foul_state.COLUMN_NOTES`
-(`docs/FOUL_FEATURES.md`); the one exception is `prev_end`, below.
+value is known strictly before the possession's start event. The definitions are those of `foul_state.COLUMN_NOTES`
+(`docs/FOUL_FEATURES.md`), except that `prev_end` uses the corrected rule below.
 
 ```
 Situation = {

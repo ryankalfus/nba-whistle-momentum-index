@@ -1,7 +1,7 @@
 /* The half court: floor plan, backboard with a shot-clock readout, and the ten players. */
 (function (root) {
   'use strict';
-  const { clockText, lastName } = root.ForecastMoment;
+  const { shortNames } = root.ForecastMoment;
   // Court units are tenths of a foot; the baseline is y = 0 and the backboard elevation sits above it.
   const OFFENSE = [[250, 352], [92, 268], [408, 268], [47, 128], [392, 118]];
   const DEFENSE = [[250, 268], [158, 212], [342, 212], [133, 112], [300, 122]];
@@ -59,8 +59,7 @@
     element.querySelector('#led').innerHTML = readout(p);
     element.style.setProperty('--heat', Math.max(0, Math.min(1, (p - average) / 0.35)).toFixed(3));
     const def = s.offense === 'home' ? 'away' : 'home';
-    const chips = [], onFloor = [...(s.home.players || []), ...(s.away.players || [])].map(p => lastName(p.name));
-    const shortName = p => { const last = lastName(p.name); return onFloor.filter(n => n === last).length > 1 ? `${p.name[0]}. ${last}` : last; };
+    const chips = [], shortName = shortNames([...(s.home.players || []), ...(s.away.players || [])]);
     for (const [side, spots, role] of [[s.offense, OFFENSE, 'offense'], [def, DEFENSE, 'defense']]) {
       const team = s[side], share = shares[role];
       (team.players || Array(5).fill(null)).forEach((player, i) => {
@@ -84,5 +83,5 @@
 
   const initials = player => player ? player.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('') : '?';
 
-  root.ForecastCourt = { mount, update, escapeHtml, clockText };
+  root.ForecastCourt = { mount, update, escapeHtml };
 })(self);

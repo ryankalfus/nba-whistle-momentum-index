@@ -19,6 +19,7 @@ from whistle_research import foul_archives, foul_guard, foul_lock, foul_parser, 
 
 DIRECTORY = h.ROOT / "output/foul-study/v2/personal_fouls_v1"
 TABLES = {"personal_fouls_dev": h.DEV_SEASONS, "personal_fouls_test": h.TEST_SEASONS}
+PAD_PER_ROW = 64                                    # bytes per stored row (foul_lock pads files to a fixed size)
 TROUBLE = {1: 2, 2: 3, 3: 4}                        # personal fouls that count as trouble, by period; then 5
 
 
@@ -55,7 +56,7 @@ def write(seasons, *, allow_test=False, workers=2) -> None:
             with ProcessPoolExecutor(workers, initializer=foul_guard.install) as pool:
                 rows = [r for part in pool.map(_archive, names) for r in part]
             foul_lock.write_locked_frame(pd.DataFrame(rows, columns=["game_id", "season", "person_id", "from_poss"]),
-                                         DIRECTORY, table)
+                                         DIRECTORY, table, pad_per_row=PAD_PER_ROW)
             print(table, len(rows), "personal fouls")
 
 

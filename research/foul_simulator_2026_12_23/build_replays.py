@@ -1,7 +1,7 @@
-"""Build the page's replays: every possession of a fixed list of 2025-26 games, forecast as it would have been then.
+"""Build the page's replays: every possession of a fixed list of 2025-26 games, forecast as the page would have then.
 
-The model is fitted on seasons before 2025-26 and the ratings stop the day before each game, so no forecast has seen its
-game. The list follows a rule, not the results: the five Christmas Day games and the last archived game of each
+The model is fitted on seasons before 2025-26 and the ratings stop before that season's first day, as in the ``page``
+scoring, so no forecast has seen its season. The list follows a rule, not the results: the five Christmas Day games and the last archived game of each
 second-round series. ESPN's public summaries give the plays; ``replay.cjs`` runs the page's own reader and engine.
 """
 
@@ -75,12 +75,14 @@ def event_id(game) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--work", type=Path, required=True, help="new folder for the model and the ratings per date")
+    parser.add_argument("--work", type=Path, required=True, help="new folder for the model and the ratings")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=False)
     earlier = (*h.DEV_SEASONS, h.TEST_SEASONS[0])
+    rates = args.work / "priors.json"
+    priors.dump(rates, export_page.ratings(earlier, export_page.opener(SEASON), lineups=False, allow_test=True))
     table = fm.page_view(fm.frame(earlier, allow_test=True), earlier, allow_test=True)
     note = f"{earlier[0]} to {earlier[-1]}, for the {SEASON} replays"
     model = export_page.model_json(fm.fit(table, threads=args.threads), table, shares.weights(), note)
@@ -89,15 +91,12 @@ def main() -> None:
     priors.dump(args.work / "directory.json", directory)
     jobs = []
     for _, game in games().iterrows():
-        rates = args.work / f"ratings_{game['date']}.json"
-        if not rates.exists():
-            priors.dump(rates, export_page.ratings((*earlier, SEASON), game["date"], allow_test=True))
         event = event_id(game)
         summary = args.work / f"summary_{event}.json"
         summary.write_text(json.dumps(espn(f"summary?event={event}", f"summary_{event}")))
         jobs.append({"id": event, "summary": str(summary), "priors": str(rates), "model": str(args.work / "model.json"),
                      "rest": {"home": game["home_rest"], "away": game["away_rest"]}, "title": game["title"],
-                     "note": "Forecast by a model fitted on earlier seasons, with ratings from the day before the game."})
+                     "note": "Forecast by a model, and with player ratings, that stopped before the 2025–26 season."})
     (args.work / "jobs.json").write_text(json.dumps({"directory": str(args.work / "directory.json"), "games": jobs}))
     subprocess.run(["node", str(Path(__file__).with_name("replay.cjs")), str(args.work / "jobs.json"), str(args.output)],
                    check=True)

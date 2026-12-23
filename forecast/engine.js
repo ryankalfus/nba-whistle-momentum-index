@@ -53,6 +53,14 @@
     return effect ? { def: effect[0], off: effect[1] } : { def: 0, off: 0 };
   }
 
+  /* The player of a five who moves the forecast most: [index, effect], or null for an unknown five. */
+  function leading(priors, players, side) {
+    if (!players) return null;
+    const effects = players.map(p => playerEffect(priors, p.id)[side]);
+    const top = effects.reduce((best, v, i) => Math.abs(v) > Math.abs(effects[best]) ? i : best, 0);
+    return [top, Number(effects[top].toFixed(5))];
+  }
+
   /* The matchup effect and its parts: both lineups, both teams and the officials. Unknown people add nothing; an unknown
      lineup counts as the team's usual one. */
   function matchup(s, priors) {
@@ -190,7 +198,7 @@
     return { predict, explain, shares, features: s => features(s, priors), heads, priors, model: modelJson };
   }
 
-  const api = { create, features, matchup, inPenalty, quota, playerRates, playerEffect, PREV_END, GROUPS, PARTS, RATES, FOUL_TROUBLE };
+  const api = { create, features, matchup, inPenalty, quota, playerRates, playerEffect, leading, PREV_END, GROUPS, PARTS, RATES, FOUL_TROUBLE };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ForecastEngine = api;
 })(typeof self !== 'undefined' ? self : this);
