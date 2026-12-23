@@ -30,8 +30,10 @@ the specification governs.
   `records.json`). Table 9 (Section 5.4) comes from the existing local report of the completed `plan-stage5-v1` run,
   read after the freeze and after Stage 5 scoring, with each file's sha256 equal to that run's committed execution
   receipt; the run was not repeated.
-- **Figures.** Figures 1-10 are described, not drawn here; the results artifact
-  (`stage6/artifact/build_artifact.py --bundle`) draws the result figures from the same bundle.
+- **Figures.** Figures 1-10 are drawn by `research/foul_predictors_2026_12_11/stage6/figures.py` from committed files
+  only: the same bundle, the Stage 4 tuning preview and, for Figure 1, the Stage 1 cohort ledger and game metadata. It
+  refits and rescores nothing. Where a planned element has no committed numbers, it is not drawn and the caption says
+  so.
 - **Release.** This draft, the results bundle and the Stage 5 records are committed to the public repository and
   released on the project site (GitHub Pages) by the owner's decision of 2026-12-14 UTC (2026-12-14 US Eastern); the
   foul-probability explorer is released with PR #34 (`docs/DECISIONS.md`, "Release on the project site").
@@ -1665,18 +1667,16 @@ the runner's reason under the table.
   and prefix-lineup known rates per season and game type; the lineup audit (fouler/drawer agreement and the full-lineup
   window check). Source: the committed Stage 2 report, `research/foul_predictors_2026_12_11/stage2/`
   (`feature_coverage.csv`, `lineup_audit.csv`, `alignment.json`).
-- **Figure 1.** Study flow:
-  - sources;
-  - metadata and crews;
-  - parser v8;
-  - whole-game filter;
-  - features;
-  - tuning;
-  - freeze;
-  - one-time test.
 
-  Each step is annotated with game and possession counts from Tables 3-4. This figure can be drawn now; it uses no
-  outcomes.
+![Flow diagram of the study. Play-by-play, referee assignments and team schedules give 7,712 games, 7,697 with a known crew; parser v8 reconstructs 1,521,161 possessions in 7,658 of them; the whole-game filter keeps 4,758 games and 943,418 possessions; the main model has 65 feature columns in 11 groups. The training seasons go through tuning, a final fit on 3,174 games and the freeze. The held-out seasons 2024-25 (838 games) and 2025-26 (746 games) are then scored once.](figures/figure_01.svg)
+
+**Figure 1.** Study flow: sources, metadata and crews, parser v8, whole-game filter, features, tuning, freeze and
+one-time test. Each step is annotated with game and possession counts from Tables 3-4, recomputed from the committed
+cohort ledger; the crew counts are from the committed game metadata. A crew comes from the play-by-play only where the
+game has no pre-game assignment: all of 2025-26 and some late 2024-25 playoff games (Section 3.3). The 7,658
+reconstructed games are the 4,758 kept and the 2,900 excluded. 2025-26 is its regular season plus 31 early-round playoff
+games (Section 3.1). What was known about the test seasons before the freeze is in Section 3.7. The figure uses no
+outcomes.
 
 ### 6.2 Model selection on the tuning fold (2023-24)
 
@@ -1775,9 +1775,12 @@ five times ([0.0215, 0.0238]), with intervals from resampling the seeds (trainin
 asymptote and exponent are not identified on six points spanning one decade, so no ceiling on attainable skill is
 read from them.
 
-- **Figure 2.** Precision-recall curves of the chosen tuning refit (average precision 0.22639) and the reference
-  (0.19442) on 2023-24, prevalence 0.16324 (curves in `tuning_preview.json`), and the reliability diagram of the chosen
-  tuning refit.
+![Precision against recall on the tuning fold, 2023-24. The main model's curve lies above the reference's at every recall drawn: about 0.23 against 0.21 at recall 0.2. Both fall to the prevalence, 0.163, at recall 1.](figures/figure_02.svg)
+
+**Figure 2.** Precision-recall curves of the chosen tuning refit (average precision 0.22639) and the reference (0.19442)
+on 2023-24, prevalence 0.16324 (curves in `tuning_preview.json`, 101 quantile thresholds). Tuning fold, not held-out
+evidence. The last threshold, the largest prediction itself, has recall below 0.0001 and is not drawn. The reliability
+diagram of the chosen tuning refit is not drawn, because its bins are in no committed file.
 
 These tuning-fold numbers say how the choices were made. The held-out answer comes only from Sections 6.3 to 6.15.
 
@@ -1811,8 +1814,12 @@ for skill that the runner labels `undeclared_descriptive`: [0.0175, 0.0205] in 2
 0.02, so the decision does not change; but the 2024-25 shortfall is within the resampling spread, while in 2025-26 the
 whole interval lies below 0.02.
 
-- **Figure 3.** Bootstrap distribution of the paired Δ log loss per test season, with zero marked, and McFadden skill
-  per season with the 0.02 line (drawn from the bundle).
+![Two panels by test season. Top: the paired log-loss difference is -0.00566 in 2024-25 and -0.00505 in 2025-26, and both the 95% and the 99.5% intervals lie wholly below zero. Bottom: McFadden skill of the main model is 0.0190 and 0.0153, left of the 0.02 bar; the reference reaches 0.0063 and 0.0043.](figures/figure_03.svg)
+
+**Figure 3.** Paired Δ log loss per test season, with zero marked, and McFadden skill per season with the 0.02 line
+(drawn from the bundle). The top panel shows the estimate with its 95% (thick) and 99.5% (thin, descriptive) whole-game
+bootstrap intervals. The shape of the bootstrap distribution is not drawn, because its 2,000 draws are in no committed
+file. The bar compares the point estimate of skill with 0.02.
 
 ### 6.4 Secondary metrics and calibration (analysis N)
 
@@ -1884,8 +1891,18 @@ Threshold t = 0.1559 (maximizing out-of-fold F1 on the training seasons (5 folds
   precision 0.194 and 0.199 and recall 0.589 and 0.578. In the end game, recall is 0.845 and 0.833 at precision 0.240
   and 0.251. The threshold maximizes out-of-fold F1 on the training seasons; it is not a recommended operating point.
 
-- **Figure 4.** Reliability diagrams (10 equal-count bins) per test season.
-- **Figure 5.** ROC and precision-recall curves per test season, model and reference.
+![Reliability diagrams for 2024-25 and 2025-26. In 2024-25 the ten points follow the diagonal, slightly above it in the middle. In 2025-26 all ten points lie above the diagonal: calls were recorded more often than predicted, by about 0.01 to 0.02.](figures/figure_04.svg)
+
+**Figure 4.** Reliability diagrams (10 equal-count bins) per test season. Each point is a tenth of the season's
+possessions: about 16,600 in 2024-25 and 14,900 in 2025-26. Both axes start at 0.05.
+
+![ROC and precision-recall points of the main model in 2024-25 and 2025-26. The ROC points lie above the diagonal, with areas 0.581 and 0.574. Precision falls from about 0.24 and 0.25 when the top 10% of possessions are flagged to near the prevalence, 0.163 and 0.172, when 90% are.](figures/figure_05.svg)
+
+**Figure 5.** ROC and precision-recall performance per test season. The main model is drawn at the committed operating
+points, not as a full curve. Each dot flags the highest 1 to 9 of the 10 equal-count bins of Figure 4 (exact counts,
+arithmetic on bundle values), and the diamond is the training-only threshold of Table 14, which flags about half of all
+possessions. The lines in the ROC panels only join the dots. The full curves of both models and every operating point of
+the reference are in no committed file, so the reference appears only through its areas (Table 13).
 
 ### 6.5 Which information matters (analyses A-E)
 
@@ -1977,10 +1994,29 @@ Generated by `ingest_results.py render-paper` from results bundle `research/foul
 **2025-26 coverage.** Playoffs incomplete: 60 of the 85 games are archived. Full note: Table 12 and Section 3.1.
 <!-- END GENERATED: shap -->
 
-- **Figure 6 (C).** Grouped permutation importance per test season (mean over 5 repeats). Labelled descriptive.
-- **Figure 7 (D).** Mean abs. SHAP per feature per test season, and the interaction pairs of Table 17b.
-- **Figure 8 (E).** Partial dependence with ICE summaries (10th, 50th and 90th percentiles of centred curves) for the
-  top 8 features, with the missing-value prediction shown separately (drawn in the results artifact from the bundle).
+![Bar chart of grouped permutation importance by test season. game_clock_score is largest (0.00657 and 0.00622), then endgame_pressure (0.00405 and 0.00394). The other nine groups are at or below 0.00134, and referee_crew, team_prior_rates and schedule_setting are near zero.](figures/figure_06.svg)
+
+**Figure 6 (C).** Grouped permutation importance per test season (mean over 5 repeats; the line is one standard
+deviation over the repeats either way). Descriptive: permuting correlated features creates unrealistic rows. Values are
+those of Table 16b.
+
+![Bar charts by test season. Mean absolute SHAP is largest for game_seconds_left (0.080), then prev_end (0.061 and 0.060) and offense_margin (0.050 and 0.051). Among declared interaction pairs, defense_in_penalty with clock is largest (0.0094 and 0.0096). The largest other pair is prev_end with era_2024b (0.0165 and 0.0164).](figures/figure_07.svg)
+
+**Figure 7 (D).** Mean absolute SHAP value per feature per test season (samples of 50,000 possessions), and the
+interaction pairs of Table 17b (samples of 5,000). The features are the ten of Table 17a; the bundle also holds values
+for the seven lineup features of Figure 9, and the main model's other columns have none in a committed file, so they are
+not drawn. The rule-era indicators are constant on every test row, so their attributions are a level learned from
+training rows, not information that separates test possessions.
+
+![Partial dependence of eight features in 2024-25 and 2025-26, nearly the same in both seasons. The predicted probability falls from 0.18 to 0.13 as regulation seconds left rise, falls with the offense's lead, and rises with the lineups' prior foul-drawing and foul-committing rates. By previous event it is highest after live turnovers (0.17) and lowest after offensive fouls (0.14).](figures/figure_08.svg)
+
+**Figure 8 (E).** Partial dependence with ICE summaries (10th, 50th and 90th percentiles of centred curves) for the top
+8 features, numbered by mean absolute SHAP, with the missing-value prediction shown separately as a diamond (drawn from
+the bundle, samples of 20,000 possessions). The bundle holds a missing-value prediction for `off_lineup_draw_sum` and
+`def_lineup_commit_sum` only. ICE curves are centred at the first grid value (`made_fg` for `prev_end`) and drawn from
+the partial dependence there, so the band has no width at that value. For `prev_end`, bars and ticks replace the band
+and the median line. `era_2024b` is 1 on every test row, so it has a single point. The probability axes start at 0.10.
+
 - **Unique information (A).** Four groups worsen held-out log loss when they are removed, in both seasons, with
   99.5% intervals above zero and Holm-adjusted p ≤ 0.018: `game_clock_score` (+0.00129 and +0.00106 per possession),
   `team_fouls_bonus` (+0.00055, +0.00052), `possession_start` (+0.00048, +0.00027) and `lineup_player_rates` (+0.00041,
@@ -2206,9 +2242,14 @@ Training λ = 300; players with ≥ 2,000 training on-court possessions; 200 gam
 - **Stars and usage (I(iii)).** Mean |SHAP| is at most 0.0026 (`off_star` 0.0004, `def_star` 0.0023 and 0.0022,
   `off_lineup_usage_max` 0.0024 and 0.0026) and partial-dependence ranges are at most 0.0007: these features play no
   visible role in this model.
-- **Figure 9.** The lineup-profile reads: bigs (rebound and rim-share features), hack-a-player (minimum FT% outside the
-  last 2 minutes of each period), intentional fouling when trailing (minimum FT% on end-game rows, and its interaction
-  with `endgame_window`), and stars and usage.
+
+![Partial dependence of the declared lineup features in both test seasons. Only def_lineup_reb_share_max moves the prediction visibly, from 0.168 down to 0.156 and 0.155 as the defense's highest rebound rate rises. The rim-share curves rise slightly at the top of their range. The free-throw, star and usage curves are flat.](figures/figure_09.svg)
+
+**Figure 9.** The lineup-profile reads: bigs (rebound and rim-share features), hack-a-player (minimum FT% outside the
+last 2 minutes of each period), intentional fouling when trailing (minimum FT% on end-game rows, and its interaction
+with `endgame_window`, which is 0 in both seasons), and stars and usage. Marks are as in Figure 8, drawn from the bundle.
+The number under a season is the feature's mean absolute SHAP value; the bundle holds none for the two free-throw reads.
+All panels span 0.036 in probability, but the end-game panels have their own range. No probability axis starts at zero.
 
 ### 6.10 Referees (analysis J)
 
@@ -2439,8 +2480,12 @@ interval, [0.0197, 0.0218], spans 0.02).
 Two of the 10% subset models read the unknown-crew game's missing crew values as 0 (one game, 193 and 185 possessions;
 recorded in `analysis_M/result.json`).
 
-- **Figure 10.** Skill against the number of training possessions, with the fitted a − b·n^(−c) curves for 2023-24
-  (tuning fold, Table 11f) and both test seasons; the extrapolations are labelled descriptive.
+![Learning curves in three panels. Skill on 2023-24 rises from 0.0151 to 0.0204 with the full tuning-training data. On 2024-25 it rises from 0.0150 to 0.0190, and the fitted curve is near 0.02 at twice the data (0.0198) and above it at five times (0.0206). On 2025-26 it rises from 0.0126 to 0.0154 and flattens, staying below 0.02 (0.0158 at five times the data).](figures/figure_10.svg)
+
+**Figure 10.** Skill against the number of training possessions, with the fitted a − b·n^(−c) curves for 2023-24 (tuning
+fold, Table 11f) and both test seasons. Dots are means over 3 seeds, with the range over seeds; n is scaled by the full
+training size of each panel. The dashed parts and open circles are extrapolations to 2 and 5 times that size. They are
+descriptive, and their 95% intervals reflect seed variation only. The skill axis starts at 0.010.
 
 ### 6.14 2025-26 playoffs (analysis O)
 

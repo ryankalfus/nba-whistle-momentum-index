@@ -12,8 +12,8 @@ bundle (`research/foul_predictors_2026_12_11/stage6/results_bundle`, `results.js
 test season's runner `predictions.pkl`, exported on 2026-12-13 (see *Committed study export* below). It holds the
 retrospective held-out evaluation of 2024-25 and 2025-26 (decision *real but below the bar*), 1,584 game timelines
 (838 and 746 games, every scored possession once) and the declared 2025-26 coverage note. The runner's predictions
-carry no period, clock or recorded outcome, so the timelines mark no fouls. This page stays on its branch
-(`codex/foul-stage6-writeup`) and is not deployed: GitHub Pages serves `main`'s root.
+carry no period, clock or recorded outcome, so the timelines mark no fouls. The page is released: it merged to `main`
+with PR #34 on 2026-12-14, and GitHub Pages serves `main`'s root (`docs/DECISIONS.md`, "Release on the project site").
 
 The seeded **synthetic development sample** (season label `Sample`, no dates, read from no file and no NBA outcome) is
 kept as the test fixture `tests/fixtures/predictor_sample/`. The page labels such a payload "Development sample — not

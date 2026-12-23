@@ -1,0 +1,452 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="600pt" height="750pt" viewBox="0 0 600 750" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <title>Figure 1. Study flow</title>
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:title>Figure 1. Study flow</dc:title>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 750 
+L 600 750 
+L 600 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 15.75 9 
+L 194.25 9 
+Q 198 9 198 12.75 
+L 198 53.25 
+Q 198 57 194.25 57 
+L 15.75 57 
+Q 12 57 12 53.25 
+L 12 12.75 
+Q 12 9 15.75 9 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 210.75 9 
+L 389.25 9 
+Q 393 9 393 12.75 
+L 393 53.25 
+Q 393 57 389.25 57 
+L 210.75 57 
+Q 207 57 207 53.25 
+L 207 12.75 
+Q 207 9 210.75 9 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 405.75 9 
+L 584.25 9 
+Q 588 9 588 12.75 
+L 588 53.25 
+Q 588 57 584.25 57 
+L 405.75 57 
+Q 402 57 402 53.25 
+L 402 12.75 
+Q 402 9 405.75 9 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 105 57 
+Q 105 68.25 105 78.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 107.6 73.875624 
+L 105 78.375624 
+L 102.4 73.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 300 57 
+Q 300 68.25 300 78.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 302.6 73.875624 
+L 300 78.375624 
+L 297.4 73.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 495 57 
+Q 495 68.25 495 78.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 497.6 73.875624 
+L 495 78.375624 
+L 492.4 73.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 15.75 79.5 
+L 584.25 79.5 
+Q 588 79.5 588 83.25 
+L 588 140.25 
+Q 588 144 584.25 144 
+L 15.75 144 
+Q 12 144 12 140.25 
+L 12 83.25 
+Q 12 79.5 15.75 79.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 193.5 144 
+Q 193.5 155.25 193.5 165.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 160.875624 
+L 193.5 165.375624 
+L 190.9 160.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 15.75 166.5 
+L 371.25 166.5 
+Q 375 166.5 375 170.25 
+L 375 212.25 
+Q 375 216 371.25 216 
+L 15.75 216 
+Q 12 216 12 212.25 
+L 12 170.25 
+Q 12 166.5 15.75 166.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 193.5 216 
+Q 193.5 227.25 193.5 237.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 232.875624 
+L 193.5 237.375624 
+L 190.9 232.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 15.75 238.5 
+L 371.25 238.5 
+Q 375 238.5 375 242.25 
+L 375 284.25 
+Q 375 288 371.25 288 
+L 15.75 288 
+Q 12 288 12 284.25 
+L 12 242.25 
+Q 12 238.5 15.75 238.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 375 263.25 
+Q 388.5 263.25 400.875624 263.25 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 396.375624 260.65 
+L 400.875624 263.25 
+L 396.375624 265.85 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 405.75 231 
+L 584.25 231 
+Q 588 231 588 234.75 
+L 588 291.75 
+Q 588 295.5 584.25 295.5 
+L 405.75 295.5 
+Q 402 295.5 402 291.75 
+L 402 234.75 
+Q 402 231 405.75 231 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke-dasharray: 4.6875,2.8125; stroke-dashoffset: 0; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 193.5 288 
+Q 193.5 299.25 193.5 309.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 304.875624 
+L 193.5 309.375624 
+L 190.9 304.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 15.75 310.5 
+L 371.25 310.5 
+Q 375 310.5 375 314.25 
+L 375 356.25 
+Q 375 360 371.25 360 
+L 15.75 360 
+Q 12 360 12 356.25 
+L 12 314.25 
+Q 12 310.5 15.75 310.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 193.5 360 
+Q 193.5 381 193.5 400.875624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 396.375624 
+L 193.5 400.875624 
+L 190.9 396.375624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 495 335.25 
+Q 495 368.625 495 400.875624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 497.6 396.375624 
+L 495 400.875624 
+L 492.4 396.375624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 15.75 402 
+L 371.25 402 
+Q 375 402 375 405.75 
+L 375 479.25 
+Q 375 483 371.25 483 
+L 15.75 483 
+Q 12 483 12 479.25 
+L 12 405.75 
+Q 12 402 15.75 402 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 405.75 402 
+L 584.25 402 
+Q 588 402 588 405.75 
+L 588 479.25 
+Q 588 483 584.25 483 
+L 405.75 483 
+Q 402 483 402 479.25 
+L 402 405.75 
+Q 402 402 405.75 402 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke-dasharray: 4.6875,2.8125; stroke-dashoffset: 0; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 193.5 483 
+Q 193.5 494.25 193.5 504.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 499.875624 
+L 193.5 504.375624 
+L 190.9 499.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 15.75 505.5 
+L 371.25 505.5 
+Q 375 505.5 375 509.25 
+L 375 551.25 
+Q 375 555 371.25 555 
+L 15.75 555 
+Q 12 555 12 551.25 
+L 12 509.25 
+Q 12 505.5 15.75 505.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 193.5 555 
+Q 193.5 566.25 193.5 576.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 571.875624 
+L 193.5 576.375624 
+L 190.9 571.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 15.75 577.5 
+L 371.25 577.5 
+Q 375 577.5 375 581.25 
+L 375 638.25 
+Q 375 642 371.25 642 
+L 15.75 642 
+Q 12 642 12 638.25 
+L 12 581.25 
+Q 12 577.5 15.75 577.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 495 483 
+Q 495 573.75 495 663.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 497.6 658.875624 
+L 495 663.375624 
+L 492.4 658.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 193.5 642 
+Q 193.5 653.25 193.5 663.375624 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+    <path d="M 196.1 658.875624 
+L 193.5 663.375624 
+L 190.9 658.875624 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #536578; stroke: #536578; stroke-width: 1.125; stroke-linecap: round"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 15.75 664.5 
+L 584.25 664.5 
+Q 588 664.5 588 668.25 
+L 588 737.25 
+Q 588 741 584.25 741 
+L 15.75 741 
+Q 12 741 12 737.25 
+L 12 668.25 
+Q 12 664.5 15.75 664.5 
+z
+" clip-path="url(#p74b1064d2d)" style="fill: #ffffff; stroke: #536578; stroke-width: 0.9375; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 375 335.25 
+L 495 335.25 
+" clip-path="url(#p74b1064d2d)" style="fill: none; stroke: #536578; stroke-width: 1.125; stroke-linecap: square"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="105" y="29.25" transform="rotate(-0 105 29.25)">Play-by-play</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="105" y="44.25" transform="rotate(-0 105 44.25)">NBA CDN feed, 12 archives</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="300" y="29.25" transform="rotate(-0 300 29.25)">Referee assignments</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="300" y="44.25" transform="rotate(-0 300 44.25)">official pre-game crews</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="495" y="29.25" transform="rotate(-0 495 29.25)">Team schedules</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="495" y="44.25" transform="rotate(-0 495 44.25)">ESPN, independent cross-check</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="300" y="100.5" transform="rotate(-0 300 100.5)">Outcome-free game metadata and referee crews</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="300" y="115.5" transform="rotate(-0 300 115.5)">7,712 games, 2020-21 to 2025-26</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="300" y="130.5" transform="rotate(-0 300 130.5)">three-official crew known for 7,697: 6,396 from assignments, 1,301 from play-by-play</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="193.5" y="187.5" transform="rotate(-0 193.5 187.5)">Possession reconstruction, parser v8</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="202.5" transform="rotate(-0 193.5 202.5)">1,521,161 possessions in 7,658 games</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="193.5" y="259.5" transform="rotate(-0 193.5 259.5)">Whole-game quality filter</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="274.5" transform="rotate(-0 193.5 274.5)">kept: 4,758 games, 943,418 possessions</text>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="495" y="252" transform="rotate(-0 495 252)">Left out as whole games</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="495" y="267" transform="rotate(-0 495 267)">2,900 excluded by the filter</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="495" y="282" transform="rotate(-0 495 282)">54 failed reconstruction</text>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="193.5" y="331.5" transform="rotate(-0 193.5 331.5)">Possession-start features</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="346.5" transform="rotate(-0 193.5 346.5)">main model: 65 columns in 11 groups</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: start; fill: #172b41" x="204" y="384.75" transform="rotate(-0 204 384.75)">Training seasons, 2020-21 to 2023-24</text>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 700; font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: start; fill: #172b41" x="505.5" y="384.75" transform="rotate(-0 505.5 384.75)">Test seasons</text>
+   </g>
+   <g id="text_21">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="193.5" y="423.75" transform="rotate(-0 193.5 423.75)">Tuning: 108 tree configurations, 5 networks</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="438.75" transform="rotate(-0 193.5 438.75)">fit on 2020-21 to 2022-23: 2,307 games, 457,181 possessions</text>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="453.75" transform="rotate(-0 193.5 453.75)">compared on 2023-24: 867 games, 170,783 possessions</text>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="468.75" transform="rotate(-0 193.5 468.75)">choice of model, iterations and calibration</text>
+   </g>
+   <g id="text_25">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="495" y="423.75" transform="rotate(-0 495 423.75)">Held out</text>
+   </g>
+   <g id="text_26">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="495" y="438.75" transform="rotate(-0 495 438.75)">2024-25: 838 games</text>
+   </g>
+   <g id="text_27">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="495" y="453.75" transform="rotate(-0 495 453.75)">2025-26: 746 games</text>
+   </g>
+   <g id="text_28">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="495" y="468.75" transform="rotate(-0 495 468.75)">outcomes locked until the freeze</text>
+   </g>
+   <g id="text_29">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="193.5" y="526.5" transform="rotate(-0 193.5 526.5)">Final fit on all four training seasons</text>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="541.5" transform="rotate(-0 193.5 541.5)">3,174 games, 627,964 possessions</text>
+   </g>
+   <g id="text_31">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="193.5" y="598.5" transform="rotate(-0 193.5 598.5)">Freeze</text>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="613.5" transform="rotate(-0 193.5 613.5)">specification, code and models fixed</text>
+   </g>
+   <g id="text_33">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="193.5" y="628.5" transform="rotate(-0 193.5 628.5)">under the tag foul-spec-v1-freeze</text>
+   </g>
+   <g id="text_34">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #172b41" x="300" y="691.5" transform="rotate(-0 300 691.5)">One-time test, each season scored once (2026-12-14 UTC)</text>
+   </g>
+   <g id="text_35">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="300" y="706.5" transform="rotate(-0 300 706.5)">2024-25: 838 games, 166,332 possessions</text>
+   </g>
+   <g id="text_36">
+    <text style="font-size: 11.25px; font-family: 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #536578" x="300" y="721.5" transform="rotate(-0 300 721.5)">2025-26: 746 games, 149,122 possessions</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p74b1064d2d">
+   <rect x="0" y="0" width="600" height="750"/>
+  </clipPath>
+ </defs>
+</svg>
