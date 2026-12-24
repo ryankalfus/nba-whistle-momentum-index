@@ -539,8 +539,8 @@ Reason: an adversarial review of the Stage 6 prep (`dd5a8cf`; findings SCI-1–S
 
 - **Owner go-ahead (spec section 14).**
   - The hold ("not before about 11:15 PM ET on 2026-12-11") has passed.
-  - Ryan's instructions in chat, after his call with Joe Xiao: "continue no more time restrictions finish everything", then "keep going, ping me when stage 5 results are in". A peer session also relayed that the freeze hold had passed.
-  - No amendment from the call was relayed, so none is pushed.
+  - Ryan's instructions in chat, after the time set for his session with Joe Xiao (wording corrected 2026-12-24, see that entry): "continue no more time restrictions finish everything", then "keep going, ping me when stage 5 results are in". A peer session also relayed that the freeze hold had passed.
+  - No amendment from Joe was relayed, so none is pushed.
   - This is the go-ahead for the freeze commit and the `foul-spec-v1-freeze` tag.
 - **Candidate.** `main` at `55ac5da` (PR #29). Its tree is byte-identical to `edccf7b`, at which every check below ran. The spec is `foul-predictor-v1.1` (`spec_sha256 520b5efd…`).
 - **Requirement 1, development seasons.** Dry run from a clean checkout of `55ac5da` (`output/foul-study/stage4/rehearsal/dev_55ac5da/`).
@@ -728,3 +728,11 @@ Reason: Ryan's instruction of 2026-12-23, verbatim: "Continue with what ever is 
 - **Live 2026-27 games on the page.** Display only: the visitor's browser reads ESPN, nothing is stored or sent, no possession is marked with its call and no tally is kept. 2026-27 stays the study's only unseen season.
 - **An added 2026-27 test.** Section 6 of the specification declares one scoring of the page's fixed files after v1's prospective scoring is recorded. It changes nothing in v1's test.
 - **Published.** Merging to `main` publishes the page. Reverting the merge commit takes it down.
+
+## 2026-12-24 — Correction: the 2026-12-11 tutoring session
+
+Reason: a check before the next tutor meeting found that the paper and the 2026-12-13 entry said the freeze followed Ryan's call with Joe Xiao on 2026-12-11. The session scheduled for that night was cancelled.
+
+- The paper (Section 4.11) and the 2026-12-13 entry no longer say that the call took place. They say that the hold passed, that Ryan's go-ahead was recorded on 2026-12-13, and that no tutor amendment was recorded.
+- The specification's Section 14 is unchanged. It is hash-bound, and it states the instruction to wait, not that a call happened.
+- No model, number, decision or frozen file changes. The bar rests on Ryan's approval of 2026-12-11.
