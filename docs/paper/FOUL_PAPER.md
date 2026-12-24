@@ -1352,9 +1352,9 @@ the runner's attempt markers; its receipt records, by sha256, the runner results
 - *Requirement 3.* A strict prospective dry run at `55ac5da`, with no file edited: the phase-3 and rescore refusals
   held, the prospective scoring completed under a test double, and the abandon path was exercised.
 - *Fit-all files.* Regenerated at `f20b9ce` (Section 4.6).
-- *Go-ahead.* The hold of specification Section 14 passed after the owner's call with his tutor; no amendment came
-  from the call. The rule against test-season target reads outside the runner stayed an operator rule (*Single
-  scoring* below).
+- *Go-ahead.* The hold of specification Section 14 passed on 2026-12-11, and the owner's go-ahead was recorded
+  on 2026-12-13. No tutor amendment was recorded before the freeze. The rule against test-season target reads outside
+  the runner stayed an operator rule (*Single scoring* below).
 
 **Freeze commit.** At the end of Stage 4, before any 2024-25 or 2025-26 outcome is read, a freeze commit contains:
 - the final model file(s), and every variant model file (or their sha256 if they exceed 50 MB in total, with the files
@@ -1367,8 +1367,8 @@ It is tagged `foul-spec-v1-freeze` and pushed. That is the only freeze tag; ther
 import closure of the state, feature, sequence, model, network, evaluation, analysis, runner and specification modules,
 the gatekeepers `foul_freeze`, `foul_lock` and `foul_guard`, the replay script with its import closure, and the
 `features_v5` receipt, data dictionary and locked-table manifests. By the owner's instruction (specification
-Section 14), the freeze commit and tag were held until after his 2026-12-11 call with his tutor, and any amendment from
-that call was to be pushed first (none came). The freeze commit is `2fd449d` (the merge of the freeze pull request
+Section 14), the freeze commit and tag were held past the tutoring session scheduled for 2026-12-11, and any amendment
+from that session was to be pushed first (none was recorded; the scheduled session was cancelled). The freeze commit is `2fd449d` (the merge of the freeze pull request
 #31), with the manifest written at 2026-12-13T23:54:56Z. It was tagged `foul-spec-v1-freeze` and pushed on 2026-12-13
 at 19:13 US Eastern (2026-12-14 00:13 UTC).
 
