@@ -16,14 +16,13 @@
   <header class="site-header">
     <a class="brand" href="../" aria-label="Whistle Atlas home"><span class="brand-mark" aria-hidden="true">◉</span><span>WHISTLE<br>ATLAS</span></a>
     <nav aria-label="Primary navigation">
-      <a href="./" aria-current="page">Foul forecast</a><a href="../predictor/">Study results</a><a href="../#search">Game explorer</a>
+      <a href="./" aria-current="page">Foul forecast</a><a href="../predictor/">Study results</a><a href="../explorer/#search">Game explorer</a>
     </nav>
   </header>
 
   <main id="main">
     <div class="intro">
       <h1>Foul forecast</h1>
-      <p>The chance that a defensive foul is called on the next possession, from what is known the moment it starts.</p>
     </div>
 
     <div class="modes" role="tablist" aria-label="Where the moment comes from">
@@ -66,7 +65,7 @@
         <div class="why">
           <p class="answer" id="answer" aria-live="polite"></p>
           <div>
-            <p class="how">In percentage points, from the average possession to this one. This is how the model reached its number, not what causes fouls. The team and official rows are too small to say anything about a team or a referee.</p>
+            <p class="how" id="kinds"></p>
             <div id="waterfall"></div>
           </div>
           <div class="who" id="who"></div>
@@ -95,17 +94,16 @@
     </section>
 
     <section class="whatif" id="whatif" aria-labelledby="whatif-title">
-      <h2 id="whatif-title">What would change it</h2>
-      <p class="hint">Each chart moves one thing and holds the rest of this moment still, except that the page’s own estimates, such as personal fouls and possessions so far, move with the clock.</p>
+      <h2 id="whatif-title">Variables</h2>
       <div class="whatif-grid">
         <figure><figcaption>Time left in the period</figcaption><div id="chart-clock"></div></figure>
         <figure><figcaption>Score, from the offense’s side</figcaption><div id="chart-margin"></div></figure>
-        <figure><figcaption>How the last possession ended</figcaption><div id="chart-ending"></div></figure>
+        <figure><figcaption>Last possession</figcaption><div id="chart-ending"></div></figure>
       </div>
     </section>
 
     <section class="record" id="record" aria-labelledby="record-title">
-      <h2 id="record-title">How good is it?</h2>
+      <h2 id="record-title">Accuracy details of model</h2>
       <div id="record-body"></div>
     </section>
   </main>

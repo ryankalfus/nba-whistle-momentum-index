@@ -22,7 +22,7 @@
   const SCALES = [[0.1, 0.05], [0.2, 0.05], [0.3, 0.1], [0.4, 0.1], [0.6, 0.2], [0.8, 0.2], [1, 0.25]];      // [axis top, tick step]
   const niceMax = value => (SCALES.find(([top]) => top >= value) || [1])[0];
 
-  /* Reasons, stacked from the average possession to this one. rows: [{label, detail, value}] in probability units. */
+  /* Reasons, stacked from the average possession to this one. rows: [{label, value}] in probability units. */
   function waterfall(element, average, p, rows) {
     let at = average;
     const steps = rows.map(row => { const from = at; at += row.value; return { ...row, from, to: at }; });
@@ -32,7 +32,7 @@
     const mark = v => `<span class="tick" style="left:${x(v)}%"></span>`;
     element.innerHTML = `<div class="fall" role="table" aria-label="Reasons, in percentage points">
       <div class="fall-row end" role="row"><span role="rowheader">Average possession</span><span class="track" role="cell">${mark(average)}</span><b role="cell">${percent(average, 1)}</b></div>
-      ${steps.map(s => `<div class="fall-row" role="row"><span role="rowheader">${s.label}<small>${escapeHtml(s.detail)}</small></span>
+      ${steps.map(s => `<div class="fall-row" role="row"><span role="rowheader">${s.label}</span>
         <span class="track" role="cell" aria-hidden="true"><i class="${s.value < 0 ? 'down' : 'up'}" style="left:${x(Math.min(s.from, s.to))}%;width:${(100 * Math.abs(s.value) / span).toFixed(2)}%"></i></span>
         <b role="cell">${points(s.value)}</b></div>`).join('')}
       <div class="fall-row end" role="row"><span role="rowheader">This possession</span><span class="track" role="cell">${mark(p)}</span><b role="cell">${percent(p, 1)}</b></div></div>`;

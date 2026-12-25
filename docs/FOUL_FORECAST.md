@@ -1,6 +1,6 @@
 # Foul forecast: `foul-predictor-v2` and the page that runs it
 
-Version `foul-predictor-v2`, 2026-12-23. Page: `forecast/`. Code: `research/foul_simulator_2026_12_23/`.
+Version `foul-predictor-v2`, 2026-12-23. Page: `forecast/`, served at https://foulforecast.vercel.app. Code: `research/foul_simulator_2026_12_23/`.
 
 The page gives the chance that a counted defensive foul is called on the possession about to start, for a game being
 played now, a moment the visitor builds, or a past game. It runs entirely in the browser.
@@ -63,8 +63,8 @@ the page would have seen them (`forecast_model.page_view`), which teaches them h
 **Reasons shown on the page.** Contributions are exact tree Shapley values, scaled from log-odds to percentage points so that they add up
 to the forecast minus the average (averaged in log-odds: 16.3%, while 16.7% of training possessions had a foul). The matchup's
 contribution is split between attackers, defenders, teams and officials by how far each part is from its average. These are
-descriptions of the model, not causes of fouls. The effect of any single official is small and uncertain, so the page names
-the crew but shows only one number for all three.
+descriptions of the model, not causes of fouls. The effect of any single official is small and uncertain, so the page shows
+only one number for all three.
 
 ## 4. How it was chosen
 
@@ -155,7 +155,8 @@ the last archived game. The replays on the page use the `page` model for 2025-26
   officials count as they were then, or as average.
 - The archive of the 2025-26 playoffs is incomplete, and about 40% of games are left out of training by the
   study's quality filter.
-- The reasons describe how the model reached its number. They do not show what causes fouls, and the page says so.
+- The reasons describe how the model reached its number. They do not show what causes fouls. The page
+  itself no longer carries this note (owner's decision, 2026-12-25).
 - Live lineups, fouls and possessions come from ESPN's feed. On 130 games of 2023-24 the reader found the study's scores and
   foul counts, its lineups in more than 99.9% of possessions where the study knows them, and its number of possessions in 128
   games. The officials differed in 10: in 9 playoff games ESPN listed four without marking the alternate, and in one it

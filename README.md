@@ -8,7 +8,7 @@ The separately authorized [exploratory analysis](docs/EXPLORATORY_ANALYSIS.md) r
 
 ## Foul forecast
 
-[`forecast/`](forecast/) gives the chance that a defensive foul is called on the next possession, in the browser: for a live game, for any moment you build, or replayed over past games, with the reasons behind each number. The model, how it was chosen, its scoring and its limits are in [docs/FOUL_FORECAST.md](docs/FOUL_FORECAST.md); the code is in `research/foul_simulator_2026_12_23/`. To run it locally, serve the repository (`.venv/bin/python -m http.server 8000`) and open `http://localhost:8000/forecast/`.
+[foulforecast.vercel.app](https://foulforecast.vercel.app) (source: [`forecast/`](forecast/)) gives the chance that a defensive foul is called on the next possession, in the browser: for a live game, for any moment you build, or replayed over past games, with the reasons behind each number. The model, how it was chosen, its scoring and its limits are in [docs/FOUL_FORECAST.md](docs/FOUL_FORECAST.md); the code is in `research/foul_simulator_2026_12_23/`. To run it locally, serve the repository (`.venv/bin/python -m http.server 8000`) and open `http://localhost:8000/forecast/`.
 
 It forecasts recorded calls. It does not judge calls or referees.
 

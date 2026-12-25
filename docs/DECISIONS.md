@@ -736,3 +736,10 @@ Reason: a check before the next tutor meeting found that the paper and the 2026-
 - The paper (Section 4.11) and the 2026-12-13 entry no longer say that the call took place. They say that the hold passed, that Ryan's go-ahead was recorded on 2026-12-13, and that no tutor amendment was recorded.
 - The specification's Section 14 is unchanged. It is hash-bound, and it states the instruction to wait, not that a call happened.
 - No model, number, decision or frozen file changes. The bar rests on Ryan's approval of 2026-12-11.
+
+## 2026-12-25 — Forecast page: shorter text and its own address
+
+Reason: Ryan's instructions in chat: less explanatory text on the page, and an address without GitHub in it.
+
+- **Text.** Removed the introduction, the notes under the reasons and the what-if charts, the detail line under each reason, and three statements of the track record (`export_record.py` and `record.json`). Several headings are shorter. The limits stay in `docs/FOUL_FORECAST.md`, Section 7. No number, model file, rating or replay changed.
+- **Address.** https://foulforecast.vercel.app serves `forecast/` at its root (`vercel.json`, Vercel project `foulforecast`, redeployed from `main`). Every other path is passed through from the GitHub Pages site under the same address: `/predictor/`, `/docs/`, and the game explorer at `/explorer/`. GitHub Pages stays up, so old links work; `explorer/` there forwards to its front page.
