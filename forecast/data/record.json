@@ -1,10 +1,8 @@
 {
  "statements": [
   "Checked on 315,454 possessions from 2024–25 and 2025–26, in games whose records passed the study’s quality checks (the 2025–26 playoffs only up to May 9). Each season was forecast by a model, and with player ratings, that stopped before it began. The model on this page was then trained again with both seasons added, so its own test is still to come.",
-  "Here is how the percentages held up. The tenth of possessions with the lowest forecasts averaged 9%, and 10% had a foul. The highest tenth averaged 24%, and 25% had one. Over all of 2024–25, the average forecast was 15.8% and fouls came on 16.3%. Over all of 2025–26, the average forecast was 16.1% and fouls came on 17.2%.",
-  "A single foul is mostly unpredictable: most forecasts sit between 12% and 19%. On the standard score for forecasts like these (log loss), it was 1.9% better than always saying the average chance in 2024–25 and 1.7% better in 2025–26; 100% would be perfect.",
-  "It forecasts what gets called. It says nothing about whether a call was right or what a referee was thinking.",
-  "The 2026–27 season is being kept for one final test, so this page never counts its own hits and misses on this season’s games."
+  "The tenth of possessions with the lowest forecasts averaged 9%, and 10% had a foul. The highest tenth averaged 24%, and 25% had one. Over all of 2024–25, the average forecast was 15.8% and fouls came on 16.3%. Over all of 2025–26, the average forecast was 16.1% and fouls came on 17.2%.",
+  "A single foul is mostly unpredictable: most forecasts sit between 12% and 19%. On the standard score for forecasts like these (log loss), it was 1.9% better than always saying the average chance in 2024–25 and 1.7% better in 2025–26; 100% would be perfect."
  ],
  "calibration": [
   {

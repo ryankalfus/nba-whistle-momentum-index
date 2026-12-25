@@ -37,7 +37,6 @@ fieldset{border:0;min-width:0}
 main>*{width:var(--page);margin-inline:auto}
 .intro{padding:30px 0 20px;display:flex;align-items:baseline;gap:10px 28px;flex-wrap:wrap}
 h1{font:700 clamp(2.6rem,4.6vw,3.6rem)/1 var(--display);letter-spacing:-.015em}
-.intro p{color:var(--muted);max-width:60ch;flex:1 1 380px}
 h2{font:700 2rem/1.05 var(--display)}
 .hint{color:var(--muted);font-size:.92rem;max-width:70ch}
 
@@ -124,7 +123,7 @@ select,input[type=date],input[type=search]{height:42px;border:1px solid #aebfcb;
 .why{padding:24px 28px 20px;display:flex;flex-direction:column;gap:18px}
 .answer{font-size:1.02rem;line-height:1.45;color:#d9e3eb}
 .answer strong{font:700 2rem/1.05 var(--display);color:#fff;display:inline-block;margin-right:3px}
-.answer span,.how{color:var(--pale)}
+.how{color:var(--pale)}
 .how{font-size:.86rem;line-height:1.45;margin-bottom:12px;max-width:62ch}
 .key{padding:12px 24px 0}
 #timeline-key{margin:4px 0;max-width:none}
@@ -132,7 +131,6 @@ select,input[type=date],input[type=search]{height:42px;border:1px solid #aebfcb;
 .fall-row.end{min-height:36px;font-weight:600}
 .fall-row:last-child{border-bottom:1px solid #21374e}
 .fall-row>span:first-child{font-size:.93rem;line-height:1.2;padding:5px 0}
-.fall-row small{display:block;color:var(--pale);font-size:.78rem;font-weight:400;margin-top:2px}
 .fall-row b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .track{position:relative;height:100%;min-height:30px}
 .track i{position:absolute;top:50%;height:12px;margin-top:-6px;min-width:2px;border-radius:2px;transition:left .25s,width .25s}

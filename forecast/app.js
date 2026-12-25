@@ -44,45 +44,15 @@
       shares: engine.shares(state.s) };
   }
 
-  function details(s) {
-    const { off, def } = sidesOf(s), margin = off.score - def.score;
-    const short = M.shortNames([...(off.players || []), ...(def.players || [])]);
-    // The player who moves the forecast most, for either lineup. A replay brings its own, from the ratings of its time.
-    const lead = (t, side) => {
-      if (!t.players) return `${t.team} lineup not known, its usual one assumed`;
-      const [top, value] = stored() ? stored().lead[side === 'off' ? 0 : 1] : ForecastEngine.leading(priors, t.players, side);
-      return `${short(t.players[top])} ${M.points(value)}, the most of the five`;
-    };
-    const limit = ForecastEngine.FOUL_TROUBLE[s.period] || 5;
-    const trouble = def.players ? def.players.filter(p => p.pf >= limit) : [];
-    const penalty = ForecastEngine.inPenalty(def.team_fouls, def.late_team_fouls, s.clock, s.period);
-    const crew = (s.officials || []).filter(id => id !== null && priors.officials[id]).map(id => M.lastName(priors.officials[id].name));
-    const ending = M.ENDINGS.find(e => e[0] === s.prev_end)[1];
-    const tired = [off, def].filter(t => t.rest_days === 1).map(t => t.team);
-    return {
-      clock_score: `${margin === 0 ? 'Tied' : `${off.team} ${margin > 0 ? 'leads' : 'trails'} by ${Math.abs(margin)}`}, ${M.clockText(s.clock)} left in ${M.periodText(s.period)}`,
-      team_fouls: penalty ? `${off.team} in the bonus, ${def.team} has ${def.team_fouls}` : `${def.team} has ${def.team_fouls}, no bonus yet`,
-      start: ending + (s.after_timeout ? ', then a timeout' : ''),
-      attackers: lead(off, 'off'),
-      defenders: lead(def, 'def'),
-      teams: `${off.team} with the ball, ${def.team} defending`,
-      foul_trouble: !def.players ? 'Lineup not known' : trouble.length ? `${trouble.map(short).join(', ')} in foul trouble` : 'No defender in foul trouble',
-      game_flow: s.possessions_so_far ? `${def.counted_fouls + off.counted_fouls} in ${s.possessions_so_far} possessions` : 'Game just started',
-      officials: crew.length ? crew.join(', ') : 'Crew not named, an average one assumed',
-      setting: (s.playoff ? `Playoffs${s.playoff_game_number ? `, game ${s.playoff_game_number}` : ''}` : 'Regular season') +
-        (tired.length ? `, ${tired.join(' and ')} on a back-to-back` : ''),
-    };
-  }
-
   function render() {
-    const s = state.s, now = current(), { off, def } = sidesOf(s), text = details(s);
+    const s = state.s, now = current(), { off, def } = sidesOf(s);
     drawScoreboard(s);
     Court.update($('court'), s, now.p, now.average, now.shares, look);
-    const answer = `<strong>${M.oneIn(now.p)}</strong> possessions like this one bring a defensive foul on ${esc(team(def.team).city)}. ` +
-      `<span>Shooting foul ${M.percent(now.shooting)}, any other kind ${M.percent(now.p - now.shooting)}.</span>`;
+    const answer = `<strong>${M.oneIn(now.p)}</strong> possessions like this one bring a defensive foul on ${esc(team(def.team).city)}.`;
     $('answer').setAttribute('aria-live', state.timer ? 'off' : 'polite');
     if ($('answer').dataset.text !== answer) { $('answer').innerHTML = answer; $('answer').dataset.text = answer; }
-    Charts.waterfall($('waterfall'), now.average, now.p, REASONS.map(([key, label]) => ({ label, detail: text[key], value: now.groups[key] || 0 })));
+    $('kinds').textContent = `Shooting foul ${M.percent(now.shooting)}, any other kind ${M.percent(now.p - now.shooting)}.`;
+    Charts.waterfall($('waterfall'), now.average, now.p, REASONS.map(([key, label]) => ({ label, value: now.groups[key] || 0 })));
     drawWho(now.shares, off, def);
     $('mini').innerHTML = `<b>${M.percent(now.p)}</b><span>${esc(s.away.team)} ${s.away.score}, ${esc(s.home.team)} ${s.home.score}<small>${esc(rowText(s))}</small></span>`;
     drawGameLine(now);
@@ -190,11 +160,11 @@
       <fieldset><legend>Ball</legend>${choice('offense', SIDES.map(n => [n, team(s[n].team).name]), s.offense)}</fieldset>
       <fieldset><legend>Score</legend>${pair('score', 'score', 200)}</fieldset>
       <fieldset><legend>Team fouls this period</legend>${pair('team_fouls', 'team fouls', 15)}
-        ${s.clock <= 120 ? `<p class="sub">Of those, in the last two minutes</p>${pair('late_team_fouls', 'team fouls in the last two minutes', 15)}` : ''}</fieldset>
+        ${s.clock <= 120 ? `<p class="sub">Fouls in last 2 mins</p>${pair('late_team_fouls', 'team fouls in the last two minutes', 15)}` : ''}</fieldset>
       <fieldset><legend>Last possession</legend><label class="stack">Ended with <select data-select="prev_end">${M.ENDINGS.map(([v, label]) => `<option value="${v}"${v === s.prev_end ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
         <label class="check"><input type="checkbox" data-check="after_timeout"${s.after_timeout ? ' checked' : ''}> A timeout came after it</label></fieldset>
       <fieldset class="wide"><legend>Officials</legend><div class="crew">${crew.map((id, i) => `<select data-select="official" data-slot="${i}" aria-label="Official ${i + 1}"><option value="">Not named</option>${refs.map(([rid, r]) => `<option value="${rid}"${String(rid) === String(id) ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`).join('')}</div></fieldset>
-      <details class="wide" id="more"${moreOpen ? ' open' : ''}><summary>Game so far, rest and playoffs</summary><div class="more">
+      <details class="wide" id="more"${moreOpen ? ' open' : ''}><summary>Game details</summary><div class="more">
         <fieldset><legend>Defensive fouls called this game</legend>${pair('counted_fouls', 'defensive fouls called this game', 60)}</fieldset>
         <fieldset><legend>Possessions so far ${guessed('possessions_so_far')}</legend>${stepper('possessions_so_far', 'possessions so far', s.possessions_so_far, 320)}</fieldset>
         <fieldset><legend>Days since last game</legend><div class="pair">${SIDES.map(n => `<div><span>${esc(s[n].team)}</span>${stepper(`${n}.rest_days`, `${s[n].team} days since last game`, s[n].rest_days || (s[n].season_opener ? 7 : 2), 7)}</div>`).join('')}</div></fieldset>
@@ -464,7 +434,7 @@
       const s = r.situation;
       for (const name of SIDES) if (s[name].players) s[name].players = s[name].players.map(([pid, pf]) => ({ ...M.person(priors, pid), pf, jersey: data.jerseys[pid] }));
       return { situation: { ...s, history: [] }, p: r.p, period: s.period, text: rowText(s), foul: r.foul, call: r.call,
-        stored: { p: r.p, average: data.average, groups: Object.fromEntries(data.groups.map((g, i) => [g, r.groups[i]])), shooting: r.shooting, shares: r.shares, lead: r.lead } };
+        stored: { p: r.p, average: data.average, groups: Object.fromEntries(data.groups.map((g, i) => [g, r.groups[i]])), shooting: r.shooting, shares: r.shares } };
     });
     state.game = { rows, index: 0, live: false, follow: false, rest: {}, note: data.note || '' };
     $('player-dialog').close();
@@ -564,8 +534,8 @@
   function drawRecord() {
     if (!record) { $('record').hidden = true; return; }
     $('record-body').innerHTML = `<div class="record-grid"><div class="record-text">${record.statements.map(t => `<p>${esc(t)}</p>`).join('')}
-      <p>This forecast grew out of an earlier study, which tested a different model. <a href="../predictor/">See that study’s results</a></p></div><figure><figcaption>Forecast against what happened</figcaption><div class="legend">${record.calibration.map((g, k) => `<span class="s${k}">${esc(g.name)}</span>`).join('')}</div><div id="calibration"></div></figure></div>
-      <details><summary>The numbers behind the chart</summary><div class="scroll"><table><thead><tr><th>Season</th><th>Possessions</th><th>Average forecast</th><th>Foul called</th></tr></thead><tbody>${record.calibration.flatMap(g => g.bins.map(b => `<tr><td>${esc(g.name)}</td><td>${b.n.toLocaleString('en-US')}</td><td>${M.percent(b.p, 1)}</td><td>${M.percent(b.y, 1)}</td></tr>`)).join('')}</tbody></table></div></details>`;
+      <p>This forecast grew out of an <a href="../predictor/">earlier study</a>, which tested a different model.</p></div><figure><figcaption>Forecast against what happened</figcaption><div class="legend">${record.calibration.map((g, k) => `<span class="s${k}">${esc(g.name)}</span>`).join('')}</div><div id="calibration"></div></figure></div>
+      <details><summary>Chart data</summary><div class="scroll"><table><thead><tr><th>Season</th><th>Possessions</th><th>Average forecast</th><th>Foul called</th></tr></thead><tbody>${record.calibration.flatMap(g => g.bins.map(b => `<tr><td>${esc(g.name)}</td><td>${b.n.toLocaleString('en-US')}</td><td>${M.percent(b.p, 1)}</td><td>${M.percent(b.y, 1)}</td></tr>`)).join('')}</tbody></table></div></details>`;
     Charts.calibration($('calibration'), record.calibration, record.axis_max);
   }
 

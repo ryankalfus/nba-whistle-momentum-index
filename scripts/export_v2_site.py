@@ -196,7 +196,7 @@ def export(report: Path, math: Path, models: Path, output: Path,
     if bundle:
         source = Path(__file__).resolve().parents[1] / "v2"
         html = (source / "index.html").read_text()
-        html = html.replace('href="../index.html">Legacy game explorer',
+        html = html.replace('href="../explorer/">Legacy game explorer',
                             'href="#question">Back to question')
         html = html.replace('href="../docs/', 'href="docs/')
         (output / "index.html").write_text(html)

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "forecast",
+  "trailingSlash": true,
+  "git": { "deploymentEnabled": { "codex/*": false } },
+  "redirects": [
+    { "source": "/forecast/", "destination": "/", "permanent": false },
+    { "source": "/explorer/forecast/", "destination": "/", "permanent": false },
+    { "source": "/explorer/predictor/", "destination": "/predictor/", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/explorer/(.*)", "destination": "https://ryankalfus.github.io/nba-whistle-momentum-index/$1" },
+    { "source": "/(.*)", "destination": "https://ryankalfus.github.io/nba-whistle-momentum-index/$1" }
+  ]
+}
