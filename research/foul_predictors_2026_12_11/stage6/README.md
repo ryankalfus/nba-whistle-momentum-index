@@ -131,3 +131,28 @@ failed, withheld or aborted; the replay agreement is *reproduced*. `ingest_resul
 the script that made it (`ingest_script_sha256` `f3cb5539…`). Later changes (2026-12-14 UTC review fixes) touch only the
 paper renderer's number format, the `verify`/`--check` anchor re-check and documentation, not the bundle-building code,
 so the committed bundle stands without a new ingest.
+
+## Read-only prediction audit (2026-12-27)
+
+From the repository root with the study environment and original operator files, run
+
+```sh
+PYTHONPATH=src nice -n 18 .venv/bin/python -m research.foul_predictors_2026_12_11.stage6.audit_predictions
+```
+
+This needs the local and origin freeze tag, the committed ledger and manifest, the Stage 1 metadata and cohort
+ledger, the complete Stage 2 `features_v5` tree, the pinned tuning preview and its
+`output/foul-study/stage4/tune_trees/tune/tune_predictions.pkl`, the five network files
+`output/foul-study/stage4/tune_seq/<network>/tuning_predictions.pkl`, the frozen `models/tuning_predictions.pkl`,
+`models/threshold.json` and
+`models/oof_predictions.pkl`, and both seasons' original runner, replay and decision directories under
+`output/foul-study`. A source-only checkout lacks private inputs. The audit stops on a missing input or
+hash mismatch. Never recreate a missing file by repeating Stage 5.
+
+It checks the identity and eligibility of games, the time split, the exact possession keys, within-game
+lags and missing values, training folds, the F1 threshold, tuning and test calibration equations, bins and
+confusion matrices. It recomputes tuning Tables 11c and 11d, the paired primary loss comparisons, A and B (including the within-season
+Holm correction for A), family metrics and contrasts, foul-type scores, J(iv), the L addition and M point skills.
+It prints aggregates and raises on disagreement. No training, scoring run, prospective-season read or write to
+the archive is involved. These checks cannot certify the live timing of the archived feed. See the
+[paper audit](../../../docs/paper/AUDIT_2026-12-27.md) for scope, changed passages and the separate checks.
