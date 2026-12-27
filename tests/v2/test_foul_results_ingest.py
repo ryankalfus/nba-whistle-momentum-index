@@ -582,6 +582,20 @@ def test_bar_values_next_to_a_threshold_keep_their_side():
     assert ingest.fedge(0.019996, 4, 0.02, below=False) == "0.019996"
     assert ingest.fedge(0.020004, 4, 0.02, below=False) == "0.0200"
     assert ingest.fci_bar([-0.0123, -0.000004]) == "[−0.01230, −0.000004]"
+    assert ingest.fci_bar([-0.0123, 0.000004]) == "[−0.01230, 0.000004]"
+
+
+def test_paper_keeps_small_contrasts_distinct_from_exact_zero(layout, ingest):
+    _, results = fx.run_ingest(layout)
+    row = results["ablation"]["rows"][0]
+    first, second = row["per_season"]
+    first["delta_logloss"] = -2.700892554264665e-6
+    second["delta_logloss"] = 4e-7
+    groups = ingest.paper_blocks(results)["groups"]
+    line = next(s for s in groups.splitlines() if s.startswith(f"| `{row['group']}` |"))
+    assert "| −0.000003 [" in line and "| +0.0000004 [" in line
+    assert ingest.fcontrast(-0.0, sign=True) == "0.00000"
+    assert ingest.fcontrast(None, sign=True) == "—"
 
 
 def test_declared_values_and_captions_come_from_declared_or_stored_values(layout, ingest):

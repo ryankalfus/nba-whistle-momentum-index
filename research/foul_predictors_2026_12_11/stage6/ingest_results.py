@@ -1532,29 +1532,29 @@ PLACEHOLDER = "[PLACEHOLDER]"
 MINUS = "−"
 
 
-def fx(x, d=4, *, sign=False) -> str:
+def fx(x, d=4) -> str:
     if x is None:
         return "—"
-    s = f"{x:+.{d}f}" if sign else f"{x:.{d}f}"
+    s = f"{x:.{d}f}"
     if float(s) == 0:
         s = s.lstrip("+-")
     return s.replace("-", MINUS)
 
 
-def fend(x, d=5) -> str:
-    """An interval end: a nonzero value is never printed as a rounded zero, so its side of 0 always shows."""
-    s = fx(x, d)
-    if x is None or x == 0 or float(s.replace(MINUS, "-")) != 0:
-        return s
-    for digits in range(d + 1, 16):
+def fcontrast(x, d=5, *, sign=False) -> str:
+    """Keep the direction of a difference or interval endpoint even when it would round to zero."""
+    if x is None or x == 0:
+        return fx(x, d)
+    prefix = "+" if sign and x > 0 else ""
+    for digits in range(d, 16):
         s = fx(x, digits)
         if float(s.replace(MINUS, "-")) != 0:
-            return s
-    return repr(x).replace("-", MINUS)
+            return prefix + s
+    return prefix + repr(x).replace("-", MINUS)
 
 
 def fci(c, d=5) -> str:
-    return "—" if not c else f"[{fend(c[0], d)}, {fend(c[1], d)}]"
+    return "—" if not c else f"[{fcontrast(c[0], d)}, {fcontrast(c[1], d)}]"
 
 
 def fint(n) -> str:
@@ -1598,7 +1598,7 @@ def fedge(x, d, edge, *, below) -> str:
 
 def fci_bar(c, d=5) -> str:
     """The bar's 95% interval; its upper end is printed on the right side of 0."""
-    return "—" if not c else f"[{fend(c[0], d)}, {fedge(c[1], d, 0.0, below=True)}]"
+    return fci(c, d)
 
 
 # Paper block -> the section key of meta.withheld_* / bundle.withheld (the results artifact's section ids).
@@ -1674,7 +1674,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
             c = conditions(r["mcfadden"], r["delta_logloss_ci95"])
             rows.append([r["season"], fint(r["games"]), fint(r["possessions"]),
                          fedge(r["mcfadden"], 4, BAR_SKILL, below=False), fx(r["mcfadden_reference"]),
-                         f"{fx(r['delta_logloss'], 5)} {fci_bar(r['delta_logloss_ci95'])}",
+                         f"{fcontrast(r['delta_logloss'], 5)} {fci_bar(r['delta_logloss_ci95'])}",
                          fx(d.get("ll_model"), 5), yesno(c["statistical"]), yesno(c["practical"])])
         decision = (f"**Decision category (approved bar, both test seasons): "
                     f"{CATEGORY_TEXT[R['bar']['decision']]}.** Training base rate "
@@ -1707,7 +1707,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
                 rows.append([s, missing("bar", s), *["—"] * 7])
             else:
                 rows.append([s, f"{fx(r['auc'], 3)} / {fx(r['auc_reference'], 3)}",
-                             f"{fx(r['delta_auc'], 4)} {fci(r['delta_auc_ci95'], 4)}", fp(r["delong_p"]),
+                             f"{fcontrast(r['delta_auc'], 4)} {fci(r['delta_auc_ci95'], 4)}", fp(r["delong_p"]),
                              f"{fx(r['pr_auc'], 3)} / {fx(d.get('reference_pr_auc'), 3)}", fx(d.get("prevalence"), 3),
                              fx(r["brier_skill"], 4), fx(r["calibration_slope"], 3), fx(r["calibration_intercept"], 3)])
             subsets = d.get("subsets") or {}
@@ -1719,9 +1719,9 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
                     sub_rows2.append([s, name, gone, *["—"] * 6])
                     continue
                 sub_rows.append([s, name, fint(sub["possessions"]), fx(sub["mcfadden"]), fx(sub["mcfadden_reference"]),
-                                 f"{fx(sub['delta_logloss'], 5)} {fci(sub['delta_logloss_ci95'])}"])
+                                 f"{fcontrast(sub['delta_logloss'], 5)} {fci(sub['delta_logloss_ci95'])}"])
                 sub_rows2.append([s, name, f"{fx(sub.get('auc'), 3)} / {fx(sub.get('auc_reference'), 3)}",
-                                  f"{fx(sub.get('delta_auc'), 4)} {fci(sub.get('delta_auc_ci95'), 4)}",
+                                  f"{fcontrast(sub.get('delta_auc'), 4)} {fci(sub.get('delta_auc_ci95'), 4)}",
                                   fx(sub.get("pr_auc"), 3), fx(sub.get("prevalence"), 3), fx(sub.get("brier_skill"), 4),
                                   fx(sub.get("calibration_slope"), 3), fx(sub.get("calibration_intercept"), 3)])
     else:
@@ -1761,10 +1761,10 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
             cells = [f"`{r['group']}`"]
             for s in test:
                 p = per(r["per_season"], s)
-                cells.append(f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))} "
+                cells.append(f"{fcontrast(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))} "
                              f"{fci(p.get('ci995'))} p_Holm {fp(p.get('p_holm'))}" if p else missing("groups", s))
             rows.append(cells)
-        rows_b = [[f"`{r['group']}`", *[(f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"
+        rows_b = [[f"`{r['group']}`", *[(f"{fcontrast(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"
                                          if (p := per(r["per_season"], s)) else missing("groups", s)) for s in test]]
                   for r in R["add_one"]["rows"]]
         rows_c = [[f"`{r['group']}`", *[(f"{fx(p.get('mean'), 5)} (SD {fx(p.get('sd'), 5)})"
@@ -1841,7 +1841,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
                 if not p or p.get("withheld"):
                     cells.append(f"withheld: {p['withheld']}" if p else missing("models", s))
                     continue
-                dl = (f"; Δ {fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('delta_logloss_ci95'))}"
+                dl = (f"; Δ {fcontrast(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('delta_logloss_ci95'))}"
                       if p.get("delta_logloss") is not None else "")
                 cells.append(f"{fx(p.get('mcfadden'))} (AUC {fx(p.get('auc'), 3)}){dl}")
             rows.append(cells)
@@ -1851,7 +1851,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
             for s in test:
                 q = per(p["per_season"], s)
                 cells.append(missing("models", s) if not q else f"withheld: {q['withheld']}" if q.get("withheld")
-                             else f"{fx(q.get('delta_logloss'), 5, sign=True)} {fci(q.get('ci95'))}")
+                             else f"{fcontrast(q.get('delta_logloss'), 5, sign=True)} {fci(q.get('ci95'))}")
             prows.append(cells)
     else:
         rows = [[n, *[P] * len(test)] for n in names.values()]
@@ -1871,7 +1871,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
             for r in g["rows"]:
                 rows.append([g["title"], f"`{r['subset']}`", r["season"], r["source"], fx(r["mcfadden_train_base"]),
                              fx(r.get("mcfadden_subset_base")), fx(r.get("mcfadden_reference")), fx(r.get("auc"), 3),
-                             f"{fx(r.get('delta_logloss'), 5, sign=True)} {fci(r.get('delta_logloss_ci95'))}",
+                             f"{fcontrast(r.get('delta_logloss'), 5, sign=True)} {fci(r.get('delta_logloss_ci95'))}",
                              fint(r.get("possessions"))])
         seen = {r["season"] for g in R["where"]["groups"] for r in g["rows"]}
         rows += [["—", "—", s, "test season", missing("where", s), *["—"] * 5] for s in test if s not in seen]
@@ -1946,14 +1946,14 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
                 share_notes.append(r["share_note"])
             hi = r["s_official_ci95"][1] if r.get("s_official_ci95") else None
             ci_txt = "—" if not r.get("s_official_ci95") else \
-                f"[{fend(r['s_official_ci95'][0], 4)}, {fend(hi, 4) if hi is not None else 'unbounded'}]"
+                f"[{fcontrast(r['s_official_ci95'][0], 4)}, {fcontrast(hi, 4) if hi is not None else 'unbounded'}]"
             rows.append([r["sample"], r["source"], fx(so, 4) + (" (bound)" if r.get("official_at_lower_bound") else ""),
                          ci_txt, fx(sg, 4) + (" (bound)" if r.get("game_at_lower_bound") else ""), share_txt,
                          fint(r.get("games")), fint(r.get("officials")), fint(r.get("games_unknown_crew"))])
         rows += [[s, "test season", missing("referees", s), *["—"] * 6] for s in test
                  if not any(r["sample"] == s for r in J["variance"])]
         pbp = [[p["season"], f"withheld: {p['withheld']}" if p.get("withheld") else
-                f"{fx(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"] for p in J["pbp_sensitivity"]]
+                f"{fcontrast(p.get('delta_logloss'), 5, sign=True)} {fci(p.get('ci95'))}"] for p in J["pbp_sensitivity"]]
         pbp += [[s, missing("referees", s)] for s in test if not any(p["season"] == s for p in J["pbp_sensitivity"])]
     else:
         rows = [["Training seasons", "out-of-fold offsets", *[P] * 7], *[[s, "test season", *[P] * 7] for s in test]]
@@ -2008,7 +2008,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
             rows += [[m["model"], s, missing("history", s), "—", "—", "—"] for s in test
                      if not any(f["season"] == s for f in m["fits"])]
         added = [[a["season"], f"withheld: {a['withheld']}" if a.get("withheld") else
-                  f"{fx(a.get('delta_logloss'), 5, sign=True)} {fci(a.get('ci95'))}"] for a in R["history"]["group_added"]]
+                  f"{fcontrast(a.get('delta_logloss'), 5, sign=True)} {fci(a.get('ci95'))}"] for a in R["history"]["group_added"]]
         added += [[s, missing("history", s)] for s in test if not any(a["season"] == s for a in R["history"]["group_added"])]
         refits = R["history"].get("bootstrap_refits")
     else:
@@ -2051,7 +2051,7 @@ def paper_blocks(results: dict | None, declared: Declared | None = None, source:
     if results and R.get("playoffs_descriptive"):
         po = R["playoffs_descriptive"]
         rows = [[po["label"], fint(po["games"]), fint(po["possessions"]), fx(po["mcfadden"]),
-                 fx(po["mcfadden_reference"]), f"{fx(po['delta_logloss'], 5, sign=True)} {fci(po['ci95'])}",
+                 fx(po["mcfadden_reference"]), f"{fcontrast(po['delta_logloss'], 5, sign=True)} {fci(po['ci95'])}",
                  fx(po["auc"], 3), fx(po["pr_auc"], 3)]]
     else:
         rows = [[f"{test[-1]} playoffs alone", *([P] * 7 if not results else
