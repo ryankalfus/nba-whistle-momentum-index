@@ -77,6 +77,19 @@ Specification: `docs/FOUL_FORECAST.md`. Code: `research/foul_simulator_2026_12_2
 
 **Live games on the page.** From this release a visitor's browser can load a 2026–27 game from ESPN and see forecasts for it. This is display only. Nothing is requested until the visitor opens the Live tab, and nothing is collected, sent or stored. For games from 2026-10-01 on the page shows the foul counts the forecast uses as inputs, but it never marks which possession had a foul and never adds up forecasts against calls (`forecast/app.js`, `UNSEEN_FROM`; a test checks it). The live reader was developed and tested on games of finished seasons only, with ESPN blocked in the test browser. The model and rating files are fixed by the sha256 recorded in the specification, so no 2026–27 game can change the model or the ratings. A live forecast does use that game's own score, fouls and lineups up to that moment. Whoever watches a live game still sees what is called in it, as any viewer does; the prospective test stays valid because the models, the criterion and the declared test were fixed first.
 
+## Addendum 2026-12-27 — Retrospective manuscript check
+
+After both frozen scorings and the decision, the [paper audit](paper/AUDIT_2026-12-27.md) used the
+original operator files to check the draft against the recorded predictions. These reads included
+2020-21 through 2023-24 for training, tuning and fold checks and both 2024-25 and 2025-26 for
+retrospective verification. They included saved probabilities, locked targets and feature rows,
+the earlier history-study files and the existing post hoc comparisons. The row checks used the
+guarded loaders. Repeated verification reads are separate from the single-use scoring attempts.
+
+No prediction model was refitted, no selection or threshold was revised and no 2026-27 game or
+outcome was accessed for this review. The expected inputs and limits are documented in the
+[Stage 6 instructions](../research/foul_predictors_2026_12_11/stage6/README.md).
+
 ## Source evidence
 
 - [Hypothesis report](../research/hypotheses_2026_09_12/full_hypothesis_report.md), lines 11–20: inventory of five regular seasons and 84 playoff games. Line 11 also records stored 2019–20 and selected attendance-linked WMI exposure; this inventory does not certify those additional rows as unused.

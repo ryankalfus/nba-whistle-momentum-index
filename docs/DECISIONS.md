@@ -743,3 +743,17 @@ Reason: Ryan's instructions in chat: less explanatory text on the page, and an a
 
 - **Text.** Removed the introduction, the notes under the reasons and the what-if charts, the detail line under each reason, and three statements of the track record (`export_record.py` and `record.json`). Several headings are shorter. The limits stay in `docs/FOUL_FORECAST.md`, Section 7. No number, model file, rating or replay changed.
 - **Address.** https://foulforecast.vercel.app serves `forecast/` at its root (`vercel.json`, Vercel project `foulforecast`, redeployed from `main`). Every other path is passed through from the GitHub Pages site under the same address: `/predictor/`, `/docs/`, and the game explorer at `/explorer/`. GitHub Pages stays up, so old links work; `explorer/` there forwards to its front page.
+
+## 2026-12-27 — Defensive-foul draft under review
+
+The [source and calculation audit](paper/AUDIT_2026-12-27.md) found a lost sign in Table 15,
+a twice-rounded coefficient in §6.12 and wording that extended beyond the data or references.
+The proposed revision displays both numbers from their original precision. It distinguishes
+the retrospective crew measurement and corrected archive from live availability, identifies
+the family covered by Holm adjustment and separates calibration diagnostics from the decision.
+The [change list](paper/AUDIT_2026-12-27.md#changed-passages) and
+[citation evidence](paper/SOURCES_2026-12-27.md) are for Ryan and Joe to review.
+
+This is a draft correction. The earlier release, scoring and review records, thresholds, frozen
+specification and prospective protocol stand. The [exposure inventory](EXPOSURE_INVENTORY.md)
+records the post-decision reads needed to check the stored predictions.
