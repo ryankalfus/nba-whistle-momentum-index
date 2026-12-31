@@ -3,8 +3,8 @@
 The specification is `docs/FOUL_FORECAST.md`; the page is `forecast/`. LightGBM comes from `requirements-foul.lock`. The
 study's tables and targets are read through `foul_lock` under `foul_guard`. `players.py` and `personal_fouls.py` parse the
 raw archives once and store the result through `foul_lock`; `validate_live.py` and `build_replays.py` read finished games
-from ESPN's public feed. `harness.py` refuses 2024-25 and 2025-26 unless a script is meant to read them. No script here can read a 2026-27 game; Section 6 of the
-specification says how the one test on that season will be run.
+from ESPN's public feed. `harness.py` refuses 2024-25 and 2025-26 unless a script is meant to read them. The development scripts refuse 2026-27. Only the separate
+[prospective scorer](prospective/README.md) can run the Section 6 comparison, after v1 is recorded.
 
 | File | What it does |
 | --- | --- |

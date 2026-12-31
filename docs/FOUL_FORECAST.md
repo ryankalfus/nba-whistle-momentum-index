@@ -140,11 +140,34 @@ the last archived game. The replays on the page use the `page` model for 2025-26
   Both skills are reported with the 2020-21 to 2023-24 foul rate as the base, without a pass mark. If v1's scoring is withheld, so
   is this one. A win would not say why: v2 trains on two more seasons and is given lineups that v1 leaves unknown. This adds
   to v1's prospective test and changes nothing in it.
-- **Timing.** Games from October to 2026-12-23 were played before v2 was fixed. No one here had read them. The same numbers
-  are also reported for the games after that date alone.
-- **Code.** The scoring code for this test is not written yet. It will be committed, with its sha256 recorded here, before
-  2026-27 is archived and before v1's prospective result is read. It runs outside the checkout of v1's freeze tag and
-  imports `foul_lock` from it.
+- **Timing.** The primary comparison includes the entire scored season. The additional comparison includes only games
+  with an official metadata date strictly later than 2026-12-23, the date the page model was fixed. This does not
+  assume a tip-off time for games on the cutoff date.
+- **Code.** The [prospective scorer](../research/foul_simulator_2026_12_23/prospective/README.md) runs from a separate
+  checkout. It imports `foul_lock` and the other study modules from the verified v1 tag. The five scoring files and the
+  hash below must already be on `main` before the prospective registry first arrives. It restores the model,
+  ratings, engine and tree reader from `34b404b` and verifies all four hashes. A roster update on the website
+  does not change the files used for this test.
+
+### Scoring details recorded 2026-12-31
+
+Prospective scorer SHA-256 is `066725cd795c3520387d9ae6c18aa37b8ab0a9473f84c3846d8bafe36eee836d`.
+The [file list and digest procedure](../research/foul_simulator_2026_12_23/prospective/README.md#what-is-fixed)
+cover the entry point, v1 verification, input preparation, Node evaluation and comparison.
+
+The scorer checks v1's published attempt, primary result, registered archives, feature build and saved predictions.
+A withheld or failed primary result, aborted run or integrity failure prevents this comparison. If only a secondary
+analysis failed, v1's verified primary result still supplies the comparison. Every scored possession must have one
+prediction from each model and one target. It keeps the prefix lineup on each known side and uses the same
+reconstruction as the page evaluation to fill only missing sides. This use of later lineup evidence estimates
+performance with reconstructed lineups. It does not establish what a live feed showed at the time.
+
+We use the page study's log loss for both models, clipping probabilities to [10⁻⁹, 1 − 10⁻⁹]. A separate arithmetic
+check replays v1's own loss and skill with its frozen clipping rule. Order by game date, game ID and possession number.
+Within each comparison start a fresh NumPy generator with seed 20261223. Draw as many games as observed, with
+replacement, 2,000 times. Divide each draw's sum of paired loss differences by its possession count. The interval
+uses the 2.5th and 97.5th percentiles with linear interpolation. Only an upper endpoint strictly below zero favors
+v2 under the declared rule. The timing subset is descriptive. Both intervals hold the fitted models and histories fixed.
 
 ## 7. Limits
 
