@@ -46,8 +46,12 @@
 
   /** The league's calendar date (US Eastern) of an ISO time. */
   function easternDate(iso) {
+    if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(iso)) return null;
     const time = new Date(iso);
-    return isNaN(time) ? null : new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(time);
+    if (isNaN(time) || new Date(iso.slice(0, 10)).toISOString().slice(0, 10) !== iso.slice(0, 10)) return null;
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(time);
+    return ["year", "month", "day"].map(key => parts.find(p => p.type === key).value).join("-");
   }
 
   // ------------------------------------------------------------------------------------------ scoreboard
@@ -82,6 +86,7 @@
     if (play.shootingPlay === true) return { kind: "shot", made: play.scoringPlay === true };
     if (has(/turnover|travel/)) {
       return { kind: "turnover", offensiveFoul: has(/offensive foul|charge/), doubtful: has(/^no turnover/),
+               goaltend: has(/offensive goaltend/),
                inBounds: has(/bad pass|lost ball/) && !has(/out of bounds/) };
     }
     if (has(/rebound/)) return { kind: "rebound", offensive: has(/offensive/) };
@@ -191,10 +196,11 @@
     const court = { home: new Map(starters.home.map((id) => [id, 0])), away: new Map(starters.away.map((id) => [id, 0])) };
     const doubt = { home: null, away: null }, left = new Map();
     let period = 1, clock = periodSeconds(1), over = false, count = 0, lastBall = null;
-    let teamFouls, lateFouls, prevEnd, timeout, lastStart, technicalMiss, open = null;
+    let teamFouls, lateFouls, prevEnd, timeout, lastStart, technicalMiss, open = null, gap = false;
 
     function newPeriod(number) {
       [period, clock, over, open] = [number, periodSeconds(number), false, null];
+      gap = false;
       teamFouls = { home: 0, away: 0 };
       lateFouls = { home: 0, away: 0 };
       [prevEnd, timeout, lastStart, technicalMiss] = ["period_start", 0, null, null];
@@ -216,7 +222,11 @@
 
     function start(offense, event) {
       possessions.push({ situation: snapshot(offense), start_play_id: event.id, start_text: event.text, calls: [] });
-      open = { offense, pending: null, endClock: null, awarded: null, retained: null };
+      // A score correction can restore the margin, but it cannot recover the missing play's time.
+      if (gap) { possessions.at(-1).uncertain_start = true; gap = false; }
+      // If a five is missing, the live box may fill it in later. Counts must still predate this possession.
+      open = { offense, pending: null, endClock: null, awarded: null, retained: null,
+        atStart: new Map(personal), substitutions: new Set() };
       history.push({ offense, period, clock, counted: 0, shooting: 0, nonshooting: 0, take: 0, prev_end: prevEnd });
       lastStart = clock;
     }
@@ -306,6 +316,7 @@
 
     const handlers = {
       substitution(event) {
+        if (open) for (const name of event.side ? [event.side] : SIDES) open.substitutions.add(name);
         const [entering, leaving] = event.people, floor = court[event.side];
         if (!floor || !entering || !leaving) return warn(`unreadable substitution: ${event.text}`);
         if (starters[event.side].length && (!floor.has(leaving) || floor.has(entering))) {
@@ -372,11 +383,24 @@
     };
     const needsSide = new Set(["shot", "freethrow", "turnover", "rebound", "jumpball", "violation"]);
 
+    // A review can move the turnover clock back past an earlier rebound. Require the same player and
+    // independent wall-clock evidence before discarding the stale rebound and its incorrect game clock.
+    const staleRebound = event => event.kind === "rebound" && event.offensive && lastBall?.goaltend &&
+      lastBall.period === event.period && lastBall.side === event.side && event.people[0] &&
+      lastBall.people[0] === event.people[0] && lastBall.time - event.time >= 3000 &&
+      lastBall.clock > event.clock && lastBall.clock - event.clock <= 2;
+
     newPeriod(1);
     for (const event of events) {
       count += 1;
       if (event.period !== period) newPeriod(event.period);
+      // The score can change during a timeout or substitution. Carry the gap to the next actual start.
+      if (event.missing) gap = true;
       for (const name of SIDES) score[name] += event.missing?.[name] || 0;
+      if (staleRebound(event)) {
+        warn(`earlier rebound listed after offensive goaltending: ${event.text}`);
+        continue;
+      }
       if (needsSide.has(event.kind) && !event.side) warn(`play without a team: ${event.text}`);
       else handlers[event.kind]?.(event);
       watch(event);
@@ -384,13 +408,18 @@
       if (event.side) score[event.side] += event.points;
       if (event.kind !== "replay") clock = event.clock;   // some review records carry another play's clock
     }
-    return { possessions, score, personal, ...next() };
+    const upcoming = next();
+    return { possessions, score, personal, ...upcoming,
+      uncertain: gap || (upcoming.status === "in_progress" && Boolean(possessions.at(-1).uncertain_start)) };
 
     /** The possession in progress, or the state at the start of the next one. */
     function next() {
+      // A possession that ended with no time left was the period's last, though ESPN may list the period's end much later.
+      if (open?.pending && clock === 0) over = true;
       if (over && period >= 4 && score.home !== score.away) return { status: "over", current: null };
       if (over) newPeriod(period + 1);
-      if (open && !open.pending) return { status: "in_progress", current: possessions.at(-1).situation };
+      if (open && !open.pending) return { status: "in_progress", current: possessions.at(-1).situation,
+        atStart: open.atStart, substitutions: open.substitutions };
       if (open) return { status: "next", current: snapshot(other(open.offense)) };
       const offense = periodOffense(period, possessions);
       return { status: offense ? "next" : "offense_unknown", current: snapshot(offense || "home") };
@@ -534,14 +563,16 @@
                officials: officials.map((o) => o.id) };
     };
     const possessions = read.possessions.map((p) => ({ ...p, situation: complete(p.situation) }));
-    // The box score marks the five on the floor now: used when the plays alone do not give the current lineup.
-    const five = Object.fromEntries(SIDES.filter((name) => onFloor[name].length === 5)
-      .map((name) => [name, onFloor[name].map((id) => ({ id, pf: read.personal.get(id) || 0 }))]));
+    const incomplete = warnings.some(w => /points missing|score differs|unreadable play|unknown play type|without a team/.test(w));
+    // A substitution can make the five in the box score different from the five at the start.
+    const counts = read.atStart || read.personal;
+    const five = Object.fromEntries(SIDES.filter((name) => onFloor[name].length === 5 && !read.substitutions?.has(name))
+      .map((name) => [name, onFloor[name].map((id) => ({ id, pf: counts.get(id) || 0 }))]));
     const status = state === "post" ? "over" : read.status;
     const current = status === "over" ? null : complete(read.current, five);
     return {
       event_id: String(header.id ?? game.id ?? ""), date, state, home: teams.home, away: teams.away, officials,
-      possessions, current, current_status: status,
+      possessions, current, current_status: status, current_uncertain: Boolean(current && read.uncertain), incomplete,
       unresolved: { players: [...unresolved.players], officials: unresolved.officials }, warnings,
     };
   }
@@ -572,5 +603,5 @@
     getJson(`${API}/scoreboard${date ? `?dates=${String(date).replace(/-/g, "")}` : ""}`);
   const fetchSummary = (eventId) => getJson(`${API}/summary?event=${encodeURIComponent(eventId)}`);
 
-  return { normalizeName, clockSeconds, parseScoreboard, parseSummary, callText, fetchScoreboard, fetchSummary };
+  return { normalizeName, clockSeconds, easternDate, parseScoreboard, parseSummary, callText, fetchScoreboard, fetchSummary };
 });

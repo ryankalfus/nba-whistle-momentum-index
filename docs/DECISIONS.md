@@ -761,3 +761,16 @@ development checks verify the software only. The prospective comparison has not 
 The four files come from the release commit, so a later roster edit cannot invalidate the test. After reservation,
 the scorer follows v1's recorded retry policy for refused lock checks. That makes a transient network failure
 recoverable without allowing a second attempt. The rehearsal stays within the four development seasons.
+
+## 2026-12-31 — Missing plays and live forecast recovery
+
+The [archived comparison](../research/foul_simulator_2026_12_23/LIVE_RECHECK_2026-12-31.md) found a rebound
+listed after a turnover and a score without a recorded basket. Only the rebound had enough evidence to correct
+the event order. A missing basket leaves the next possession's time unknown. The live page omits that start and
+hides the game's call tally. A failed refresh must preserve a paused selection or edit without showing a stale
+forecast during the gap.
+
+The live box score can fill a missing five only if no substitution on that side was reported since the start.
+Personal fouls are taken from the saved starting count. A missing schedule day is retried and the page states
+the default rest assumption. Neither a final feed nor a current box score proves what a viewer saw at tip-off.
+The change leaves the trained models, historical replays, protected evaluation and prospective comparison intact.

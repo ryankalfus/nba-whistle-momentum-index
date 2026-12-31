@@ -180,10 +180,13 @@ v2 under the declared rule. The timing subset is descriptive. Both intervals hol
   study's quality filter.
 - The reasons describe how the model reached its number. They do not show what causes fouls. The page
   itself no longer carries this note (owner's decision, 2026-12-25).
-- Live lineups, fouls and possessions come from ESPN's feed. On 130 games of 2023-24 the reader found the study's scores and
-  foul counts, its lineups in more than 99.9% of possessions where the study knows them, and its number of possessions in 128
-  games. The officials differed in 10: in 9 playoff games ESPN listed four without marking the alternate, and in one it
-  listed none. The page says so when that happens. A live feed can also lag or correct itself.
+- Live lineups, fouls and possessions come from ESPN's feed. The original reader matched the study's possession count
+  in 128 of 130 games from 2023–24. The [December 31 recheck](../research/foul_simulator_2026_12_23/LIVE_RECHECK_2026-12-31.md)
+  found 129 matches after correcting a rebound listed out of order. Score margins and team fouls matched on all 26,081
+  aligned starts. The two feeds agreed on more than 99.9% of lineups when both provided a five. Officials differed in
+  ten games. In nine playoff games ESPN listed four officials without marking the alternate. In one game it listed none.
+  These checks use final archives. A live feed can lag or change, and the page withholds starts with missing times
+  and call tallies for incomplete games.
 - **The published study.** Its sequence networks also saw the turnover event behind the recoded ending. `feed_artifact.py` re-reads v1's
   stored forecasts with and without the affected possessions. Most of the fused GRU's published gain rests on them; the study's
   decision does not (Section 8).

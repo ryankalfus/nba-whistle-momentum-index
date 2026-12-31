@@ -41,6 +41,11 @@ Foul-predictor Stage 5, 2026-12-14 UTC (2026-12-13 US Eastern): the study was fr
 
 ## Milestones
 
+- 2026-12-31: The [live reader recheck](research/foul_simulator_2026_12_23/LIVE_RECHECK_2026-12-31.md)
+  matched possession counts in 129 of 130 archived development games and matched margins and team fouls
+  at all 26,081 aligned starts. The page withholds uncertain starts and incomplete call tallies. Offline
+  browser checks verified recovery after missing plays and a failed refresh, including a paused edit.
+
 - 2026-12-31: Prepared the [prospective comparison](research/foul_simulator_2026_12_23/prospective/README.md)
   specified for the original forecast page. The adapter and the page agreed on all 627,964 probabilities in
   3,174 development games. Synthetic checks cover the single-use handoff, paired analysis and refusal paths.

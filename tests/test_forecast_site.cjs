@@ -269,3 +269,428 @@ test('replays are complete, from past games, and their stored reasons add up', (
   assert.deepEqual(crew('401871154'), ['Tony Brothers', 'Tyler Ford', 'Jacyn Goble']);
   assert.deepEqual(crew('401871161'), ['Marc Davis', 'Josh Tiven', 'Ray Acosta']);
 });
+
+/* ---- the page itself, run offline: a stand-in document, timers and network; ESPN answers with synthetic games ---- */
+
+/** A small live game of BOS (home, team 1) and WSH (away, team 2): [clock, team, type, text, people]; `onFloor` = the
+ *  box score's five on the floor now for each team. */
+function liveGame(rows, onFloor = {}) {
+  const box = (team, ids) => ({ team: { id: team }, statistics: [{ names: ['PF'], athletes: ids.map((id, n) => (
+    { athlete: { id, displayName: `Player ${id}` }, starter: n < 5, active: (onFloor[team] || []).includes(id), stats: [] })) }] });
+  const plays = rows.map(([clock, team, type, text = type, people = [`${team}1`]], i) => ({ id: String(i + 1), type: { text: type }, text,
+    team: team && { id: team }, period: { number: 1 }, clock: { displayValue: clock }, shootingPlay: /Shot/.test(type),
+    scoringPlay: / makes /.test(text), scoreValue: 2, participants: people.map(id => ({ athlete: { id } })) }));
+  return { header: { id: '9', season: { type: 2 }, competitions: [{ date: '2024-01-02T01:00Z', status: { type: { state: 'in' } },
+    competitors: [['home', '1', 'BOS'], ['away', '2', 'WSH']].map(([homeAway, id, abbreviation]) => (
+      { homeAway, team: { id, abbreviation }, record: [{ type: 'total', summary: '3-2' }] })) }] },
+  boxscore: { players: [box('1', ['11', '12', '13', '14', '15', '16']), box('2', ['21', '22', '23', '24', '25'])] }, plays };
+}
+
+/** Loads the page's scripts into a fresh context. `espn(url)` answers ESPN's addresses (throw to fail one). */
+async function openPage(espn) {
+  const vm = require('node:vm');
+  const elements = new Map(), frames = [], timers = new Map(), drawn = [];
+  let timerId = 0;
+  const element = () => ({ dataset: {}, style: {}, hidden: false, innerHTML: '', textContent: '', value: '', children: [], childElementCount: 0, open: false,
+    setAttribute() {}, getAttribute: () => null, hasAttribute: () => false, listeners: {},
+    addEventListener(type, handle) { this.listeners[type] = handle; }, contains: () => false, focus() {},
+    querySelector: () => element(), querySelectorAll: () => [], close() { this.open = false; }, showModal() { this.open = true; },
+    getBoundingClientRect: () => ({ top: 0 }), matches: () => false, closest: () => null });
+  const answer = body => ({ ok: true, status: 200, json: async () => structuredClone(body) });
+  const page = {
+    document: { getElementById: id => elements.get(id) || elements.set(id, element()).get(id), querySelector: () => element(),
+      querySelectorAll: () => [], addEventListener() {}, activeElement: null, hidden: false, body: { dataset: {} } },
+    window: { addEventListener() {} }, location: { hash: '', origin: 'http://localhost', pathname: '/forecast/' },
+    history: { replaceState() {} }, navigator: {}, AbortController, structuredClone, console, atob, btoa,
+    IntersectionObserver: class { observe() {} },
+    requestAnimationFrame: callback => frames.push(callback),
+    setTimeout: (callback, ms) => { timers.set(++timerId, { callback, ms }); return timerId; },
+    clearTimeout: id => timers.delete(id), setInterval: () => 0, clearInterval() {},
+    fetch: async url => {
+      if (url.startsWith('data/')) return answer(JSON.parse(fs.readFileSync(path.join(PAGE, url), 'utf8')));
+      return answer(await espn(url));
+    },
+  };
+  page.self = page;
+  vm.createContext(page);
+  for (const file of ['trees.js', 'engine.js', 'live.js', 'moment.js']) vm.runInContext(fs.readFileSync(path.join(PAGE, file), 'utf8'), page);
+  page.ForecastCourt = { mount() {}, update: (el, s, p) => drawn.push({ s: JSON.parse(JSON.stringify(s)), p }), escapeHtml: text => String(text) };
+  page.ForecastCharts = { waterfall() {}, line() {}, dots() {}, timeline() {}, calibration() {} };
+  vm.runInContext(fs.readFileSync(path.join(PAGE, 'app.js'), 'utf8'), page);
+  const settle = async () => { for (let i = 0; i < 50; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+  const draw = () => { while (frames.length) frames.shift()(); return drawn.at(-1); };
+  await settle();
+  const $ = id => page.document.getElementById(id);
+  return {
+    $, settle, draw,
+    async openGame(id, date = '2024-01-01') {
+      $('live-date').value = date;
+      $('tab-live').onclick();
+      await settle();
+      $('live-games').onclick({ target: { closest: () => ({ dataset: { event: id } }) } });
+      await settle();
+      return draw();
+    },
+    /** Runs the next poll of the open game. */
+    async poll(ms = 15000) {
+      const [id, { callback }] = [...timers].find(([, t]) => t.ms === ms);
+      timers.delete(id);
+      callback();
+      await settle();
+      return draw();
+    },
+  };
+}
+
+test('a live game on the page: the possession under way keeps the lineup the box score shows', async () => {
+  const Live = require('../forecast/live.js');
+  // 16 plays for Boston without a listed substitution, so the plays alone lose Boston's five; the box score has it.
+  const plays = [['12:00', '1', 'Jumpball'], ['11:40', '1', 'Offensive Rebound', '', ['16']], ['11:30', '1', 'Layup Shot', 'A makes layup', ['13']]];
+  const onFloor = { 1: ['12', '13', '14', '15', '16'], 2: ['21', '22', '23', '24', '25'] };
+  let feed = liveGame(plays, onFloor);
+  const page = await openPage(url => (url.includes('/summary') ? feed : { events: [] }));
+  const five = s => s.home.players && s.home.players.map(p => p.name).sort().join(', ');
+  const before = await page.openGame('9');
+  assert.equal(Live.parseSummary(feed, {}).current_status, 'next');
+  assert.deepEqual([before.s.offense, five(before.s)], ['away', 'Player 12, Player 13, Player 14, Player 15, Player 16']);
+  // Washington's possession begins: the same possession, so the same defenders and the same forecast.
+  feed = liveGame([...plays, ['11:10', '2', 'Jump Shot', 'B misses', ['21']]], onFloor);
+  const parsed = Live.parseSummary(feed, {});
+  assert.equal(parsed.current_status, 'in_progress');
+  const during = await page.poll();
+  assert.equal(page.$('game-note').textContent.includes('This possession has begun'), true);
+  assert.deepEqual([during.s.offense, during.s.clock, five(during.s)], [before.s.offense, before.s.clock, five(before.s)]);
+  near(during.p, before.p, 1e-12);
+});
+
+test('a live game on the page: rest days that did not load are asked for again', async () => {
+  let schedules = 'down';
+  const feed = liveGame([['12:00', '1', 'Jumpball'], ['11:30', '1', 'Layup Shot', 'A makes layup']]);
+  const yesterday = { events: [{ id: 1, status: { type: { state: 'post' } }, competitions: [{ competitors: [
+    { homeAway: 'home', team: { abbreviation: 'BOS' } }, { homeAway: 'away', team: { abbreviation: 'NY' } }] }] }] };
+  const page = await openPage(url => {
+    if (url.includes('/summary')) return feed;
+    if (url.endsWith('dates=20231231') && schedules === 'down') throw new TypeError('Failed to fetch');
+    return url.endsWith('dates=20231231') ? yesterday : { events: [] };
+  });
+  const rest = s => [s.home.rest_days, s.away.rest_days];
+  assert.deepEqual(rest((await page.openGame('9')).s), [null, null]);
+  schedules = 'up';
+  assert.deepEqual(rest((await page.poll()).s), [1, 7]);
+});
+
+test('a box-score fallback uses only personal fouls before the possession and no later substitutes', async () => {
+  const live = require('../forecast/live.js');
+  const onFloor = { 1: ['12', '13', '14', '15', '16'], 2: ['21', '22', '23', '24', '25'] };
+  const setup = [['12:00', '1', 'Jumpball'], ['11:40', '1', 'Offensive Rebound', '', ['16']],
+    ['11:30', '1', 'Layup Shot', 'A makes layup', ['13']]];
+  const before = live.parseSummary(liveGame(setup, onFloor), {}).current;
+  const called = [...setup, ['11:10', '1', 'Personal Foul', 'A personal foul', ['12']]];
+  const during = live.parseSummary(liveGame(called, onFloor), {});
+  assert.equal(during.current_status, 'in_progress');
+  assert.deepEqual(during.current.home.players, before.home.players, 'the current foul cannot predict itself');
+  const change = [...called, ['11:10', '1', 'Substitution', 'A enters the game for B', ['11', '12']]];
+  const now = { ...onFloor, 1: ['11', '13', '14', '15', '16'] };
+  assert.equal(live.parseSummary(liveGame(change, now), {}).current.home.players, null);
+});
+
+test('a failed game switch or a new date cannot leave the last forecast on screen', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:30', '1', 'Layup Shot', 'A makes layup']]);
+  let fail = false;
+  const page = await openPage(url => {
+    if (!url.includes('/summary')) return { events: [] };
+    if (fail) throw new TypeError('offline');
+    return game;
+  });
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, false);
+  fail = true;
+  await page.openGame('10');
+  assert.match(page.$('game-status').textContent, /did not load/);
+  for (const id of ['stage', 'game-line', 'mini', 'whatif']) assert.equal(page.$(id).hidden, true, id);
+  fail = false;
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, false);
+  page.$('live-date').value = '2024-01-04';
+  page.$('live-date').onchange();
+  await page.settle();
+  page.draw();
+  assert.equal(page.$('stage').hidden, true);
+  page.$('tab-build').onclick();
+  page.draw();
+  assert.equal(page.$('stage').hidden, false);
+});
+
+test('a summary with the wrong event or no date is never treated as a scored past game', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:30', '2', 'Personal Foul']]);
+  game.header.competitions[0].status.type.state = 'post';
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  await page.openGame('10');
+  assert.match(page.$('game-status').textContent, /did not load/);
+  game.header.competitions[0].date = null;
+  await page.openGame('9');
+  assert.match(page.$('game-status').textContent, /did not load/);
+  assert.equal(page.$('stage').hidden, true);
+});
+
+test('the protected-season display rule also holds in the rendered timeline and game notes', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:40', '2', 'Personal Foul'],
+    ['11:30', '1', 'Layup Shot', 'A makes layup']]);
+  game.header.competitions[0].status.type.state = 'post';
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  await page.openGame('9');
+  assert.match(page.$('called').innerHTML, /So far the forecasts/);
+  await page.openGame('9', '2026-10-01');
+  assert.doesNotMatch(page.$('called').innerHTML, /So far the forecasts|defensive foul called/i);
+  assert.doesNotMatch(page.$('timeline-key').textContent, /Orange means/);
+  game.header.competitions[0].date = '2026-10-01T23:00:00Z'; // Synthetic boundary only.
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, false);
+  assert.doesNotMatch(page.$('called').innerHTML, /So far the forecasts|defensive foul called|personal foul/i);
+  assert.doesNotMatch(page.$('timeline-key').textContent, /Orange means/);
+  page.$('step-on').onclick();
+  page.draw();
+  assert.doesNotMatch(page.$('called').innerHTML, /So far the forecasts|defensive foul called|personal foul/i);
+});
+
+test('partial schedules preserve known rest and retry just the missing date', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:35', '1', 'Layup Shot', 'A makes layup']]);
+  const played = (team, detail = 'Final') => ({ id: 1, status: { type: { state: 'post', shortDetail: detail } },
+    competitions: [{ competitors: [{ homeAway: 'home', team: { abbreviation: team } }, { homeAway: 'away', team: { abbreviation: 'LAL' } }] }] });
+  const requests = [];
+  const page = await openPage(url => {
+    if (url.includes('/summary')) return game;
+    const date = new URL(url).searchParams.get('dates');
+    requests.push(date);
+    if (date === '20231231') return { events: [played('BOS'), played('WSH', 'Postponed')] };
+    if (date === '20231230') return requests.filter(d => d === date).length === 1 ? {} : { events: [] };
+    if (date === '20231229') return { events: [played('WSH')] };
+    return { events: [] };
+  });
+  const rest = s => [s.home.rest_days, s.away.rest_days];
+  assert.deepEqual(rest((await page.openGame('9')).s), [1, null]);
+  assert.match(page.$('called').innerHTML, /two days of rest for WAS/);
+  assert.match(page.$('called').innerHTML, /full crew/);
+  requests.splice(0, requests.length - 6);
+  const n = requests.length;
+  assert.deepEqual(rest((await page.poll()).s), [1, 3]);
+  assert.deepEqual(requests.slice(n), ['20231230']);
+  assert.doesNotMatch(page.$('called').innerHTML, /two days of rest/);
+  await page.poll();
+  assert.deepEqual(requests.slice(n), ['20231230']);
+});
+
+test('no forecast before the first play, and no schedule calls when both teams are openers', async () => {
+  let game = liveGame([]), schedules = 0;
+  const page = await openPage(url => {
+    if (url.includes('/summary')) return game;
+    schedules += 1;
+    return { events: [] };
+  });
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, true);
+  assert.match(page.$('game-status').textContent, /No possessions yet/);
+  game = liveGame([['12:00', '1', 'Jumpball']]);
+  for (const c of game.header.competitions[0].competitors) c.record[0].summary = '0-0';
+  const first = await page.poll();
+  assert.equal(first.s.home.rest_days, 7);
+  assert.equal(page.$('stage').hidden, false);
+  assert.equal(schedules, 1, 'only the game picker');
+});
+
+test('a late summary cannot reopen an abandoned game and a blank date clears the picker', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball']]);
+  let finish;
+  const incoming = new Promise(resolve => { finish = resolve; });
+  const page = await openPage(url => url.includes('/summary') ? incoming : { events: [] });
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, true);
+  page.$('live-date').value = '';
+  page.$('live-date').onchange();
+  finish(game);
+  await page.settle();
+  page.draw();
+  assert.equal(page.$('stage').hidden, true);
+  assert.equal(page.$('game-status').textContent, '');
+  assert.match(page.$('live-status').textContent, /Choose a date/);
+  assert.equal(page.$('live-count').hidden, true);
+});
+
+test('a transient poll error retains the same game, then recovers without switching sides', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:35', '1', 'Layup Shot', 'A makes layup']]);
+  let count = 0;
+  const page = await openPage(url => {
+    if (!url.includes('/summary')) return { events: [] };
+    count += 1;
+    if (count === 2) throw new TypeError('offline');
+    if (count === 3) return { ...game, header: { ...game.header, id: '999' } };
+    return game;
+  });
+  const first = await page.openGame('9');
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    assert.deepEqual(await page.poll(), first);
+    assert.match(page.$('game-status').textContent, /Lost the feed/);
+    assert.equal(page.$('stage').hidden, false);
+  }
+  assert.deepEqual(await page.poll(), first);
+  assert.equal(page.$('game-status').textContent, '');
+});
+
+test('a missing scoring play gives no call tally or forecast at an unobserved start', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:40', '1', 'Layup Shot', 'A makes layup'],
+    ['11:00', '1', 'Jump Shot', 'A misses'], ['10:58', '2', 'Defensive Rebound'], ['10:42', '2', 'Jump Shot', 'B makes jumper']]);
+  const competition = game.header.competitions[0];
+  competition.status.type.state = 'post';
+  competition.competitors[0].score = '2';
+  competition.competitors[1].score = '5';
+  game.plays.forEach((p, i) => Object.assign(p, { homeScore: i ? 2 : 0, awayScore: i === 4 ? 5 : i >= 2 ? 3 : 0 }));
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  await page.openGame('9');
+  assert.match(page.$('called').innerHTML, /incomplete|missing play/);
+  assert.doesNotMatch(page.$('called').innerHTML, /So far the forecasts|defensive foul called/i);
+  assert.doesNotMatch(page.$('timeline-key').textContent, /Orange means/);
+  page.$('step-on').onclick();
+  assert.equal(page.draw().s.clock, 660, 'skip the unobserved start between the two shots');
+});
+
+test('a game waiting on final confirmation labels its last possession', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['0.0', '1', 'Layup Shot', 'A makes layup']]);
+  game.plays[1].period.number = 4;
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  const displayed = await page.openGame('9');
+  assert.equal(displayed.s.period, 4);
+  assert.match(page.$('game-note').textContent, /last possession/);
+  assert.notEqual(displayed.s.clock, 0);
+});
+
+test('a score gap on a dead ball suppresses the next forecast until a reliable start', async () => {
+  const rows = [['12:00', '1', 'Jumpball'], ['11:40', '1', 'Layup Shot', 'A makes layup'],
+    ['11:20', '2', 'Full Timeout'], ['11:00', '1', 'Jump Shot', 'A misses'], ['10:58', '2', 'Defensive Rebound']];
+  function feed(n) {
+    const game = liveGame(rows.slice(0, n));
+    for (const c of game.header.competitions[0].competitors) c.score = '2';
+    game.plays.forEach((p, i) => Object.assign(p, { homeScore: i ? 2 : 0, awayScore: i >= 2 ? 2 : 0 }));
+    return game;
+  }
+  let n = 3;
+  const page = await openPage(url => {
+    if (!url.includes('/summary')) return { events: [] };
+    if (n < 0) throw new TypeError('offline');
+    return feed(n);
+  });
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, true);
+  assert.match(page.$('game-status').textContent, /incomplete/);
+  n = -1;
+  await page.poll();
+  assert.equal(page.$('stage').hidden, true);
+  assert.match(page.$('game-status').textContent, /Trying again/);
+  n = 4;
+  await page.poll();
+  assert.equal(page.$('stage').hidden, true);
+  n = 5;
+  assert.equal((await page.poll()).s.clock, 660);
+  assert.equal(page.$('stage').hidden, false);
+  assert.doesNotMatch(page.$('called').innerHTML, /So far the forecasts/);
+});
+
+for (const [steps, name] of [
+  [1, 'when a correction drops an earlier row, a paused viewer stays on the same start play'],
+  [2, 'if a correction removes the paused start itself the page explains the timeline change'],
+]) test(name, async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:40', '1', 'Layup Shot', 'A makes layup'],
+    ['11:00', '1', 'Jump Shot', 'A misses'], ['10:58', '2', 'Defensive Rebound'], ['10:42', '2', 'Jump Shot', 'B makes jumper']]);
+  game.plays.forEach((p, i) => Object.assign(p, { homeScore: i ? 2 : 0, awayScore: i === 4 ? 5 : i >= 2 ? 3 : 0 }));
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  await page.openGame('9');
+  for (let i = 0; i < steps; i++) page.$('step-back').onclick();
+  const paused = page.draw().s;
+  assert.equal(paused.clock, steps === 1 ? 660 : 700);
+  game.header.competitions[0].competitors[0].score = '2';
+  game.header.competitions[0].competitors[1].score = '5';
+  const revised = (await page.poll()).s;
+  assert.equal(revised.clock, 660);
+  assert.equal(revised.away.score, 3);
+  if (steps === 1) {
+    assert.equal(revised.offense, paused.offense);
+    assert.equal(page.$('game-status').textContent, '');
+  } else {
+    assert.match(page.$('game-status').textContent, /revised the selected play/);
+    await page.poll();
+    assert.equal(page.$('game-status').textContent, '');
+  }
+});
+
+for (const edited of [false, true]) test(`a feed gap preserves a paused viewer's ${edited ? 'what-if edit' : 'place'}`, async () => {
+  const plays = [['12:00', '1', 'Jumpball'], ['11:40', '1', 'Layup Shot', 'A makes layup'],
+    ['11:20', '2', 'Layup Shot', 'B makes layup'], ['11:00', '1', 'Layup Shot', 'A makes layup'],
+    ['10:40', '2', 'Full Timeout'], ['10:20', '1', 'Layup Shot', 'A makes layup']];
+  const scores = [[0, 0], [2, 0], [2, 2], [4, 2], [4, 4], [6, 4]];
+  let n = 4;
+  const page = await openPage(url => {
+    if (!url.includes('/summary')) return { events: [] };
+    const game = liveGame(plays.slice(0, n));
+    game.header.competitions[0].competitors.forEach((c, i) => { c.score = String(scores[n - 1][i]); });
+    game.plays.forEach((p, i) => Object.assign(p, { homeScore: scores[i][0], awayScore: scores[i][1] }));
+    return game;
+  });
+  await page.openGame('9');
+  page.$('step-back').onclick();
+  page.$('step-back').onclick();
+  assert.equal(page.draw().s.clock, 700);
+  if (edited) {
+    const pick = { dataset: { choice: 'offense', value: 'home' } };
+    page.$('controls').listeners.click({ target: { closest: selector => selector === '[data-choice]' ? pick : null } });
+  }
+  const paused = page.draw().s;
+  assert.equal(paused.offense, edited ? 'home' : 'away');
+  n = 5;
+  await page.poll();
+  assert.equal(page.$('stage').hidden, true);
+  n = 6;
+  const resumed = (await page.poll()).s;
+  assert.equal(page.$('stage').hidden, false);
+  assert.equal(resumed.clock, paused.clock);
+  assert.equal(resumed.offense, paused.offense);
+  assert.equal(page.$('follow').hidden, false);
+  assert.equal(page.$('game-note').textContent.includes('changed'), edited);
+  page.$('follow').onclick();
+  assert.equal(page.draw().s.clock, 620);
+});
+
+test('a live game that has yet to start survives an unsuccessful first poll', async () => {
+  let n = 0;
+  const page = await openPage(url => {
+    if (!url.includes('/summary')) return { events: [] };
+    n += 1;
+    if (n === 2) throw new Error('disconnected');
+    return liveGame(n === 1 ? [] : [['12:00', '1', 'Jumpball']]);
+  });
+  await page.openGame('9');
+  await page.poll();
+  assert.match(page.$('game-status').textContent, /Trying again/);
+  await page.poll();
+  assert.equal(page.$('stage').hidden, false);
+  assert.equal(page.$('game-status').textContent, '');
+});
+
+test('a summary lagging the scoreboard at tip-off is retried without showing a pregame forecast', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball']]);
+  game.header.competitions[0].status.type.state = 'pre';
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  await page.openGame('9');
+  assert.equal(page.$('stage').hidden, true);
+  game.header.competitions[0].status.type.state = 'in';
+  await page.poll(60000);
+  assert.equal(page.$('stage').hidden, false);
+  assert.equal(page.$('game-status').textContent, '');
+});
+
+test('a score mismatch alone hides the tally without claiming a start was omitted', async () => {
+  const game = liveGame([['12:00', '1', 'Jumpball'], ['11:21', '1', 'Jump Shot', 'A misses']]);
+  game.header.competitions[0].competitors[1].score = '4';
+  const page = await openPage(url => url.includes('/summary') ? game : { events: [] });
+  await page.openGame('9');
+  assert.match(page.$('called').innerHTML, /call tally is hidden/);
+  assert.doesNotMatch(page.$('called').innerHTML, /omitted|defensive foul called/i);
+});

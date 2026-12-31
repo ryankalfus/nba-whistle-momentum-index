@@ -1,8 +1,9 @@
 # Foul forecast: the `Situation` contract
 
 One JSON object describes the moment a possession starts. The engine (`forecast/engine.js`), the live-game reader
-(`forecast/live.js`), the replay export (`replay.cjs`), the engine check (`situations.py`) and the page all use it. Every
-value is known strictly before the possession's start event. The definitions are those of `foul_state.COLUMN_NOTES`
+(`forecast/live.js`), the replay export (`replay.cjs`), the engine check (`situations.py`) and the page all use it.
+Exported features must be known before the possession's start event. The live reconstruction can change
+as plays are corrected, as described below. The definitions are those of `foul_state.COLUMN_NOTES`
 (`docs/FOUL_FEATURES.md`), except that `prev_end` uses the corrected rule below.
 
 ```
@@ -44,3 +45,22 @@ the stealer out when a foul follows at once, so the old label hinted at the comi
 
 Counted defensive fouls: personal, shooting, loose ball, flagrant, clear path, away-from-play, take and transition
 take fouls by the defense. Offensive fouls, technicals and double fouls are not counted.
+
+## Live display, 2026-12-31
+
+The reader reconstructs a start from the plays currently available. Later corrections can change what it
+reconstructs. For an open possession whose five is missing, the current box score can supply that side's
+players only if no substitution on that side has been reported since the start. Personal fouls still come
+from the count saved at the start. A substitution reported late can leave the two feeds out of sync.
+
+A missing scoring play can leave a known score and an unknown start time. `uncertain_start` flags that
+possession. `current_uncertain` also covers the gap before the next start is recorded. The page omits flagged
+starts, suspends the live forecast during the gap and hides the game's call tally whenever the reader reports
+`incomplete`. It can resume from a newly observed start. A viewer's paused selection or edit survives the gap.
+If the selected start itself disappears, a notice explains that the timeline has moved to another possession.
+The underlying feed rows remain available to the [archive check](LIVE_RECHECK_2026-12-31.md).
+
+Rest days come first from the game, then from the previous six completed schedules. A season opener or a
+complete search with no prior game gives seven. A gap that could conceal a more recent game leaves rest
+unknown. The page names the affected team, states the model's two-day assumption and retries failed dates
+while following the game. A missing crew member contributes the average official's rating.
