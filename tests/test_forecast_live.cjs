@@ -38,6 +38,35 @@ const parse = (rows) => live.parseSummary(game(rows), {});
 /** [clock, offense, how the previous possession ended] of every possession. */
 const outline = (parsed) => parsed.possessions.map(({ situation: s }) => [s.clock, s.offense, s.prev_end]);
 
+test('the prefix check strips final scores and active flags, preserves its input and refuses invalid probabilities', () => {
+  const { replay } = require('../research/foul_simulator_2026_12_23/recheck_prefixes.cjs');
+  const fixture = game([TIP, ['11:42', '1', 'Layup Shot', 'A makes layup']], 'post');
+  fixture.header.competitions[0].competitors[0].score = '114';
+  for (const athlete of fixture.boxscore.players[0].statistics[0].athletes) {
+    athlete.active = true;
+    athlete.stats = ['5'];
+    athlete.starter = false;
+  }
+  const original = structuredClone(fixture), result = { plays: 0, candidates: 0, status: {}, revised: [] };
+  const seen = [];
+  replay(fixture, {}, { predict(s) { seen.push(s); return { p: 0.2 }; } }, result);
+  assert.equal(result.plays, 2);
+  assert.equal(result.candidates, 2);
+  assert.equal(seen[0].home.players, null);
+  assert.deepEqual(seen.map(s => s.home.score), [0, 2]);
+  assert.deepEqual(fixture, original);
+  assert.throws(() => replay(fixture, {}, { predict: () => ({ p: NaN }) }, result), assert.AssertionError);
+});
+
+test('calendar dates require a valid timestamp and use the Eastern day across the cutoff', () => {
+  for (const stamp of [undefined, null, 0, '', 'yesterday', '2024-01-02', '2024-02-31T12:00Z', '2024-01-02T07:00']) {
+    assert.equal(live.easternDate(stamp), null);
+  }
+  assert.equal(live.easternDate('2026-10-01T03:59:59Z'), '2026-09-30');
+  assert.equal(live.easternDate('2026-10-01T04:00:00Z'), '2026-10-01');
+  assert.equal(live.easternDate('2024-02-29T23:59:00-05:00'), '2024-02-29');
+});
+
 test('names match across accents, punctuation, suffixes and hyphens', () => {
   const same = [['Luka Dončić', 'Luka Doncic'], ['P.J. Washington Jr.', 'PJ Washington'], ["De'Aaron  Fox", 'DeAaron Fox'],
     ['Shai Gilgeous-Alexander', 'shai gilgeous alexander'], ['Robert Williams III', 'Robert Williams']];
@@ -117,6 +146,23 @@ test('a steal starts the next possession on the same play', () => {
   const parsed = parse([TIP, ['11:40', '1', 'Bad Pass\nTurnover', 'A bad pass (B steals)', { people: ['11', '21'] }]]);
   assert.deepEqual(outline(parsed), [[720, 'home', 'period_start'], [700, 'away', 'turnover_live']]);
   assert.equal(parsed.current_status, 'in_progress');
+});
+
+test('a reviewed offensive goaltend can leave the earlier rebound a second after the turnover', () => {
+  // Reduced from the overtime review in the 2023-24 validation sample. The two clocks disagree.
+  const prefix = [TIP, ['25.1', null, 'Ref-Initiated Review (Stands)', 'Review', { at: 51 }],
+    ['25.1', '1', 'Offensive Goaltending Turnover', 'A offensive goaltending turnover', { at: 31 }]];
+  const rebound = (at, people = ['11']) => ['24.1', '1', 'Offensive Rebound', 'A offensive rebound', { people, at }];
+  const expected = parse(prefix);
+  assert.equal(expected.current.offense, 'away');
+  const reviewed = parse([...prefix, rebound(12)]);
+  assert.deepEqual(reviewed.current, expected.current);
+  assert.equal(reviewed.possessions.length, 1);
+  assert.deepEqual(outline(parse([...prefix, rebound(12), ['11.1', '1', 'Shooting Foul']])),
+    [[720, 'home', 'period_start'], [25.1, 'away', 'turnover_dead']]);
+  for (const later of [rebound(32), rebound(30), rebound(undefined), rebound(12, ['12'])]) {
+    assert.equal(parse([...prefix, later]).possessions.length, 2);
+  }
 });
 
 test('an in-bounds bad pass or lost ball is a live turnover even without a credited steal', () => {
@@ -342,6 +388,29 @@ test('the state between possessions and between periods', () => {
   assert.deepEqual(ends.map((g) => [g.current.period, g.current.clock]), [[2, 720], [3, 720], [4, 720], [5, 300]]);
   assert.deepEqual(ends.slice(0, 3).map((g) => g.current.offense), ['home', 'home', 'away']);
   assert.ok(ends.every((g) => g.current.home.team_fouls === 0 && g.current.prev_end === 'period_start'));
+});
+
+test('a possession that ends with no time left ends the period, before ESPN lists its end', () => {
+  const at = (period, clock, team, type, text) => [clock, team, type, text, { period: { number: period } }];
+  const state = (rows) => {
+    const { current_status: status, current } = parse(rows);
+    return [status, current && [current.period, current.clock, current.offense, current.prev_end]];
+  };
+  // A basket at the buzzer of the 1st: the next possession is the 2nd quarter's first, not one at 0.0.
+  const first = [TIP, at(1, '0.0', '1', 'Layup Shot', 'A makes layup')];
+  assert.deepEqual(state(first), ['next', [2, 720, 'away', 'period_start']]);
+  assert.deepEqual(state([...first, at(1, '0.0', null, 'End Period', 'End of the 1st Quarter')]), state(first));
+  // A review of it changes nothing; an and-one foul at the buzzer still gives the free throws to the shooter.
+  assert.deepEqual(state([...first, at(1, '0.0', '2', 'Instant Replay', '(00:00) REF-INITIATED REVIEW (REPLAY SUPPORTS CALL)')]), state(first));
+  assert.deepEqual(state([...first, at(1, '0.0', '2', 'Shooting Foul', 'B shooting foul')]), ['in_progress', [1, 720, 'home', 'period_start']]);
+  // In the 4th the game is over when the score differs, and goes to overtime when it is tied.
+  const last = [TIP, at(1, '11:40', '1', 'Layup Shot', 'A makes layup'), at(4, '0.0', '1', 'Layup Shot', 'A makes layup')];
+  assert.deepEqual(state(last), ['over', null]);
+  last[1] = at(1, '11:40', '2', 'Layup Shot', 'B makes layup');
+  assert.deepEqual(state(last), ['offense_unknown', [5, 300, 'home', 'period_start']]);
+  // With time left, or a possession still going at 0.0, nothing changes.
+  assert.deepEqual(state([TIP, at(1, '0.1', '1', 'Layup Shot', 'A makes layup')]), ['next', [1, 0.1, 'away', 'made_fg']]);
+  assert.deepEqual(state([TIP, at(1, '0.0', '1', 'Jump Shot', 'A misses')]), ['in_progress', [1, 720, 'home', 'period_start']]);
 });
 
 test('missing parts are reported, not thrown', () => {

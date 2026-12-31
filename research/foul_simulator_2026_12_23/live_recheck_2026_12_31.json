@@ -1,0 +1,218 @@
+{
+  "directory_sha256": "151d1a3ee428419b93186b627ebc72a575c74987075373786a32f695fc943a55",
+  "numpy": "2.5.4",
+  "pandas": "3.1.0",
+  "prefixes": {
+    "candidates": 61597,
+    "games": 130,
+    "node": "v24.13.1",
+    "plays": 61862,
+    "revised": [
+      {
+        "event": "401584741",
+        "plays": 342
+      },
+      {
+        "event": "401584901",
+        "plays": 253
+      },
+      {
+        "event": "401585268",
+        "plays": 230
+      },
+      {
+        "event": "401585510",
+        "plays": 426
+      },
+      {
+        "event": "401585530",
+        "plays": 178
+      }
+    ],
+    "status": {
+      "in_progress": 40874,
+      "next": 20646,
+      "offense_unknown": 77,
+      "over": 265
+    }
+  },
+  "python": "3.14.7",
+  "reconstruction": {
+    "agreement": {
+      "after_timeout": {
+        "agree": 26077,
+        "compared": 26081
+      },
+      "clock exact, 1:00 or more left": {
+        "agree": 23714,
+        "compared": 23719
+      },
+      "clock exact, last minute of a period": {
+        "agree": 241,
+        "compared": 2362
+      },
+      "clock within 2 s": {
+        "agree": 26078,
+        "compared": 26081
+      },
+      "defense counted fouls so far": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "defense max personal fouls": {
+        "agree": 20916,
+        "compared": 20916
+      },
+      "defense on-court five": {
+        "agree": 20914,
+        "compared": 20916
+      },
+      "defense penalty state": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "defense rest days": {
+        "agree": 3341,
+        "compared": 3341
+      },
+      "defense season opener": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "defense summed personal fouls": {
+        "agree": 20915,
+        "compared": 20916
+      },
+      "defense team fouls": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "history: any non-shooting foul": {
+        "agree": 25951,
+        "compared": 25951
+      },
+      "history: any shooting foul": {
+        "agree": 25951,
+        "compared": 25951
+      },
+      "history: counted fouls in the possession": {
+        "agree": 25951,
+        "compared": 25951
+      },
+      "offense counted fouls so far": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "offense max personal fouls": {
+        "agree": 20545,
+        "compared": 20545
+      },
+      "offense on-court five": {
+        "agree": 20543,
+        "compared": 20545
+      },
+      "offense penalty state": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "offense rest days": {
+        "agree": 3341,
+        "compared": 3341
+      },
+      "offense season opener": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "offense team fouls": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "playoff": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "playoff game number": {
+        "agree": 4263,
+        "compared": 4263
+      },
+      "possessions found in both": {
+        "agree": 26081,
+        "compared": 26082
+      },
+      "possessions so far exact": {
+        "agree": 26050,
+        "compared": 26081
+      },
+      "possessions so far within 1": {
+        "agree": 26081,
+        "compared": 26081
+      },
+      "prev_end": {
+        "agree": 26080,
+        "compared": 26081
+      },
+      "previous possession seconds within 2": {
+        "agree": 25520,
+        "compared": 25526
+      },
+      "score margin": {
+        "agree": 26081,
+        "compared": 26081
+      }
+    },
+    "aligned": 26081,
+    "def_known_in_study": 20916,
+    "def_known_in_study_but_unavailable_in_reader": 0,
+    "equal_count": 129,
+    "equal_crews": 120,
+    "games": 130,
+    "incomplete_games": 2,
+    "off_known_in_study": 20546,
+    "off_known_in_study_but_unavailable_in_reader": 1,
+    "reader_only": 0,
+    "reader_possessions": 26081,
+    "study_minus_reader": {
+      "0022300783": 1
+    },
+    "study_only": 1,
+    "study_possessions": 26082,
+    "uncertain_starts": 1
+  },
+  "sample_sha256": {
+    "games.csv": "6e529bdfc5e4564205970418b550391f26d971287649d781e66743494893a33c",
+    "games_new.csv": "9f2cece8aa7b10b71c03853d9c10f45914fbfccdba555a2f72798e29941a062f"
+  },
+  "season": "2023-24",
+  "source_sha256": {
+    "forecast/data/model.json": "9b50d1a44d6c8d2d8723d4c835d477b746f8fe8daa173dc0061b3c555f1b83ed",
+    "forecast/data/priors.json": "755e478e33be85019a44b2be2327de563caadcac6f6ade8be17c756b1f835f99",
+    "forecast/engine.js": "262fb1cba1ea12e8305cd9048c9d560d1046010509bd0738e1e170426765843e",
+    "forecast/live.js": "a6187a22831be50d1202ccc3e0aea30eccba98a9ec62bded5274778b63b95b48",
+    "forecast/trees.js": "22955350cc44584e54f4e809341826e64ebf4bad3d67cab271d20899be18e718",
+    "research/foul_simulator_2026_12_23/event_history.py": "9367eb9093dd1b65012069c9a76c8fa771ada0748728d91ae5283db306b10163",
+    "research/foul_simulator_2026_12_23/harness.py": "822a878c5eb9e3f3add3018e8935af27ac1cb7c5de8f3fc59dc63cea21b51c7f",
+    "research/foul_simulator_2026_12_23/recheck_live.py": "12294c2bcaa9c18d92c9ac3734384e3fca5d77b9d4bf14a2b0564155de5e7fcd",
+    "research/foul_simulator_2026_12_23/recheck_prefixes.cjs": "451b5413738df25e91d6ace7f3969a032ea45c3f3e7208e8c3d761ec850d200b",
+    "research/foul_simulator_2026_12_23/validate_live.py": "870d79c689e2b069a4712b239b47f75749be8a3a51acbcd91e2445efc75c8932",
+    "src/whistle_research/possessions.py": "9ee7d5e81b5a99f0b42bf94e617269104bcb90e47f796af02fa4d0bb256d991f"
+  },
+  "study_sha256": {
+    "events": {
+      "2023-24.cdnnba_2023.npz": "d504f97615acb3d3ccd3b6c9dc31bab836eb84f809d9d6d53591d8ef14ab977e",
+      "2023-24.cdnnba_po_2023.npz": "f9d732a6ee9c7f70b2c749ef4f6c6d3c39d02804afe28b62ca0b2b2b52484464"
+    },
+    "features": {
+      "2023-24.pkl": "2ad36d31ec9b6ee7566391579d3460a2c40cc85b830638889c01a04cc2d800b9"
+    },
+    "lineups": {
+      "2023-24.pkl": "c1cba2fb7967226b51e4bc656bd8eeed7a1bb61c9461895e0b95829214efeefb"
+    },
+    "state": {
+      "2023-24.pkl": "8adf5264e77a0aaab7b93abb158fd53988fb1c4850d342835155ca8a2f6c48fc"
+    },
+    "targets": {
+      "2023-24": "3a6eba5de2aa36389b4e2b8367a6c575f1dba0bb560fd1823dd9d2e4b126d213"
+    }
+  },
+  "summary_map_sha256": "5124e8bab2134c99862272c339fd8128b5d4cc94d0238f4276c5181a2fe426ed"
+}

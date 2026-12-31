@@ -22,6 +22,7 @@ from ESPN's public feed. `harness.py` refuses 2024-25 and 2025-26 unless a scrip
 | `build_replays.py`, `replay.cjs` | Write `forecast/data/replays/` with the page's own reader and engine |
 | `check_engine.py`, `situations.py` | Compare the browser engine with the study's table and LightGBM |
 | `validate_live.py` | Compare the live-game reader with the study's reconstruction of the same games |
+| `recheck_live.py`, `recheck_prefixes.cjs` | [Repeat the comparison from the original 130 archived games and test partial feeds](LIVE_RECHECK_2026-12-31.md) |
 | `CONTRACT.md` | The object that describes a possession start |
 
 On macOS, LightGBM needs scikit-learn's OpenMP library on the path:
