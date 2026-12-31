@@ -743,3 +743,21 @@ Reason: Ryan's instructions in chat: less explanatory text on the page, and an a
 
 - **Text.** Removed the introduction, the notes under the reasons and the what-if charts, the detail line under each reason, and three statements of the track record (`export_record.py` and `record.json`). Several headings are shorter. The limits stay in `docs/FOUL_FORECAST.md`, Section 7. No number, model file, rating or replay changed.
 - **Address.** https://foulforecast.vercel.app serves `forecast/` at its root (`vercel.json`, Vercel project `foulforecast`, redeployed from `main`). Every other path is passed through from the GitHub Pages site under the same address: `/predictor/`, `/docs/`, and the game explorer at `/explorer/`. GitHub Pages stays up, so old links work; `explorer/` there forwards to its front page.
+
+## 2026-12-31 — Preparing the fixed-page comparison before the season is archived
+
+[Section 6](FOUL_FORECAST.md#6-2026-27) calls for scoring code before the 2026–27 archive and v1 result exist.
+The [external scorer](../research/foul_simulator_2026_12_23/prospective/README.md) uses v1's frozen loaders and
+the original page model, ratings and JavaScript. No refit or new threshold is involved. The extra date subset uses
+metadata dates after December 23, because no game times are needed for a calendar-date cutoff. Both forecasts use
+the page study's clipping convention and paired resampling. A separate check must reproduce v1's primary arithmetic.
+
+The code requires the recorded primary result. It stops on a failed or withheld primary analysis or any integrity
+error. An unrelated secondary-analysis failure does not discard a valid primary result. The future scoring process
+must create one public start tag on an already public commit so concurrent or fresh checkouts cannot repeat the run.
+This implementation adds no record to v1 and creates no scoring tag during development. The synthetic and
+development checks verify the software only. The prospective comparison has not run.
+
+The four files come from the release commit, so a later roster edit cannot invalidate the test. After reservation,
+the scorer follows v1's recorded retry policy for refused lock checks. That makes a transient network failure
+recoverable without allowing a second attempt. The rehearsal stays within the four development seasons.
